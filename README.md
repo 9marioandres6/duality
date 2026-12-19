@@ -7,7 +7,7 @@ is required by the Spark version.
 
 ## Publish from Cloud Shell
 
-Use Node 22 or 24 and Java 21 for the official Firestore emulator.
+Use Node 22 or 24 and Java 21. The check pins firebase-tools 14.27.0 for the Firestore emulator. Deployment uses a separate CLI version and does not launch Java.
 From a checkout of the duality-release branch run:
 
 ```sh

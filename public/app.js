@@ -1,3 +1,4 @@
+import {commands, replay, RoomError} from './spark.js'
 import {start, moves, act, scores, randomMove, colors, leaveSeat} from './game.js'
 
 const $ = id => document.getElementById(id)
@@ -28,7 +29,7 @@ function disconnect() {
 }
 
 function failure(err) {
-  $('notice').textContent = err.code==='functions/failed-precondition' ? err.message :
+  $('notice').textContent = err instanceof RoomError ? err.message :
     'Online rooms unavailable. Check the connection and Firebase deployment. Local play is available.'
 }
 
@@ -40,7 +41,10 @@ async function send(action,params={}) {
   try {
     await call({action,code,...params})
   } catch (err) {
-    if (session===generation) failure(err)
+    if (session===generation) {
+      if (action==='join' && err.code==='permission-denied') $('notice').textContent='Check the code. That room may have started.'
+      else failure(err)
+    }
   } finally {
     if (session===generation) busy=false
   }
@@ -60,14 +64,11 @@ async function rooms() {
   play.innerHTML='<p>Connecting…</p><button id="local">Local play</button>'
   $('local').onclick=backToLocal
   try {
-    const [fs,fn]=await Promise.all([
-      import('https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js'),
-      import('https://www.gstatic.com/firebasejs/11.10.0/firebase-functions.js')
-    ])
+    const fs=await import('https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js')
     if (session!==generation) return
     const db=fs.getFirestore(firebaseApp)
-    call=fn.httpsCallable(fn.getFunctions(firebaseApp),'duality')
-    stopProfile=fs.onSnapshot(fs.doc(db,'dualityProfiles',uid),snap=>{
+    call=commands(fs,db,uid)
+    stopProfile=fs.onSnapshot(fs.doc(db,'sparkProfiles',uid),snap=>{
       if (session!==generation) return
       profile=snap.data()
       if (!profile) {
@@ -91,14 +92,14 @@ async function rooms() {
       play.innerHTML='<p>Opening room…</p><button id="local">Local play</button>'
       $('local').onclick=backToLocal
       const watching=code
-      stopRoom=fs.onSnapshot(fs.doc(db,'dualityRooms',code),snapshot=>{
+      stopRoom=fs.onSnapshot(fs.doc(db,'sparkRooms',code),snapshot=>{
         if (session!==generation || watching!==code || !snapshot.exists()) return
         $('notice').textContent=''
-        room=snapshot.data()
+        const current=replay(snapshot.data())
+        room=current.room
         selected=null
-        game=JSON.parse(room.state)
+        game=current.game
         if (!game) return lobby()
-        game.bots=new Set(colors.filter((c,i)=>room.roles[i]==='Random'))
         draw()
       },err=>{ if(session===generation && code===watching) failure(err) })
     },failure)
@@ -216,7 +217,7 @@ function draw() {
       return `<button class="${state}${cell.length===2?' full':''}" aria-label="${'ABCDEFGH'[i%8]}${1+(i>>3)} ${cell.at(-1)||'empty'}${cell.length===2?' full':''}" ${target||source?'':'disabled'}>${token(cell.at(-1))}</button>`
     }).join('')}</div>
     ${!over && passed.length?`<p>Passed: ${passed.join(', ')}</p>`:''}
-    <button id="reset">${over?'New game':'Leave game'}</button>`
+    <button id="reset">${over?online?'Close results':'New game':'Leave game'}</button>`
   play.querySelectorAll('.board button').forEach((btn,i)=>btn.onclick=()=>{
     if (busy) return
     if (legal.some(m=>m.from===selected && m.to===i)) {

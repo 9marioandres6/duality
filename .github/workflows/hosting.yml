@@ -20,7 +20,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: node --test game.test.mjs
+      - run: node --test game.test.mjs spark.test.mjs
       - uses: google-github-actions/auth@v3
         with:
           project_id: dualidad-1cd03

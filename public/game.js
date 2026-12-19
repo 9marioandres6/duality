@@ -1,12 +1,12 @@
 // Each cell holds its colors from bottom to top.
-export function start(colors, hidden) {
+export function start(colors, hidden, random = Math.random) {
   const seats = [...colors]
   for (let i = seats.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
+    const j = Math.floor(random() * (i + 1))
     ;[seats[i], seats[j]] = [seats[j], seats[i]]
   }
   return { seats, hidden, board: Array.from({length:64}, () => []),
-    turn: Math.floor(Math.random() * seats.length), over:false, passed:[] }
+    turn: Math.floor(random() * seats.length), over:false, passed:[] }
 }
 
 function adjacent(a,b) {

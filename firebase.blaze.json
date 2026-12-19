@@ -1,0 +1,9 @@
+{
+  "hosting":{"public":"public"},
+  "functions":{
+    "source":"functions",
+    "codebase":"duality",
+    "predeploy":["cp public/game.js functions/game.js"]
+  },
+  "firestore":{"rules":"firestore.blaze.rules"}
+}

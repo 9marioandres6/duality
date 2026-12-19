@@ -1,62 +1,65 @@
-# Duality
+# Duality on Firebase Spark
 
-Local play supports one device with humans and random opponents. Google sign-in
-uses the Firebase Hosting web configuration. Local games do not affect online points.
+Local play supports humans and random opponents sharing a device. Google sign-in
+uses the Firebase Hosting web configuration. Online play uses the default
+Firestore database. No Cloud Functions, service account key or billing upgrade
+is required by the Spark version.
 
-## Online rooms
+## Publish from Cloud Shell
 
-Choose Online rooms, reserve a unique handle, then join with a code or create a
-room. Each non-Off color takes one seat. The creator takes the first Human seat,
-then invitees take the remaining Human seats in order. The last join starts play.
-The random seating order determines neighbors. Bots count as players and take
-consecutive turns on the server. Scores hidden during play are still derivable
-from the board.
-
-A signed-in account has at most one online room. Reopen Online rooms to resume.
-Disconnecting keeps a seat, so a disconnected player can stall a game. Leaving
-before start frees a seat. Leaving after start removes single pieces, leaves
-stacks locked and closes the seating circle. Below three seats the match ends
-without points. An empty room is deleted when its last human leaves. Completed
-online games add each remaining human's signed final score once, including
-games against bots. This is casual history, not a competitive rating.
-
-Each device listens to its own profile and one room document. The callable
-function validates each command in a Firestore transaction, including membership,
-turn and revision checks. There is no global game queue. Before a large public
-launch, load test, monitor billing, and add abuse protection and room expiry.
-
-## Deployment
-
-The existing GitHub workflow publishes Hosting only. Online play additionally
-needs a default Firestore database, the Blaze plan for Cloud Functions, and
-deployment permissions for Firestore rules and Functions. Use an authorized
-project account. The Hosting service account alone is insufficient.
-
-Review existing Firestore rules first. Deploying rules replaces the project's
-current rules. If the database serves other apps, merge their rules into
-firestore.rules and check for broad grants covering Duality collections.
-All client writes to dualityRooms, dualityProfiles and dualityHandles must be denied.
-
-From the repository root in Cloud Shell with Node 22 or 24:
+Use Node 22 or 24 and Java 21 for the official Firestore emulator.
+From a checkout of the duality-release branch run:
 
 ```sh
-npm ci --prefix functions &&
-node --test game.test.mjs &&
-npx --yes firebase-tools@16.0.1 deploy --only functions:duality,firestore:rules,hosting --project dualidad-1cd03
+bash check-spark.sh
 ```
 
-The predeploy hook copies the shared game engine into the function bundle.
-For local-only hosting updates use --only hosting. Online rooms require the
-backend. No service-account key is needed.
-
-## Tests
-
-Run `node --test game.test.mjs`. For transaction tests after installing function
-dependencies, start a local Firestore emulator and run from the repository root:
+This runs offline tests, installs test dependencies in a temporary directory
+and checks rules against a local demo project. The production deployment
+**replaces** the current Firestore rules. Review the existing rules in the
+Firebase console first. If other apps share the database, merge their grants
+with firestore.rules, avoiding any broad match that allows unrestricted
+access to the Spark collections. Publish after the checks pass:
 
 ```sh
-cp public/game.js functions/game.js
-FIRESTORE_EMULATOR_HOST=127.0.0.1:8080 GCLOUD_PROJECT=demo-duality node --test functions/rooms.test.js
+npx --yes firebase-tools@16.0.1 deploy --only firestore:rules,hosting --project dualidad-1cd03
 ```
 
-These tests use the Admin SDK and do not validate client security rules.
+The optional GitHub workflow only updates Hosting. Manual deployment of rules
+requires an authorized project account. Test online play with two Google
+accounts and a bot in the same room.
+
+## How rooms work
+
+Choose Online rooms, reserve a unique handle and join with a code or create a
+room. The creator takes the first Human seat, then invitees take the remaining
+Human seats in order. The last join starts play. Settings lock on creation.
+Anyone signed in with a code can read its waiting lobby, including handles and
+Firebase user IDs. Only members can read a started game. Room listing is denied.
+
+Each account has at most one online room. Reopen Online rooms to resume.
+Disconnecting keeps a seat, so a disconnected player can stall a game.
+Leaving before start frees a seat. Leaving after start removes single pieces,
+leaves stacks locked and closes the seating circle. Below three seats the match
+closes without points. The last human to leave deletes the room. Closing a
+completed game's results adds the signed final score to the player's profile.
+
+Clients listen to their profile and their room. Each human turn uses a Firestore
+transaction to append an action. Every device replays the same moves and seeded
+random bot turns. Keep replay semantics stable for active matches. Rules protect
+settings, player identity and past actions. Clients ignore illegal or out-of-turn
+moves during replay. Rules cannot independently verify the board or final score.
+An abusive member can append junk actions up to the 512-entry move limit, and
+a modified client can misreport its own score by up to 64 points per match.
+Bots are predictable and hidden scores are derivable. Use with trusted friends.
+
+Watch Firestore reads, writes and storage in the Firebase console. Listener
+updates and rules lookups also consume quota. Exhausting Spark quotas can
+interrupt online play. There has been no large-scale load test.
+
+## Development
+
+Run `node --test game.test.mjs spark.test.mjs` without dependencies.
+The earlier backend is preserved in functions/, firebase.blaze.json and
+firestore.blaze.rules. Its matching callable client is in commit 178c0de.
+It uses separate collections and is not a drop-in upgrade for live Spark games.

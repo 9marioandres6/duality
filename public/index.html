@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Duality</title>
+<link rel="stylesheet" href="style.css">
+<body>
+<main id="welcome">
+  <div class="art" aria-hidden="true"><div id="tiles"></div></div>
+  <h1>Duality</h1>
+  <p>A strategy game for 3–7 players</p>
+  <button id="login">
+    <svg width="20" height="20" viewBox="0 0 18 18" aria-hidden="true">
+      <path fill="#4285f4" d="M17.6 9.2q0-.9-.16-1.7H9v3.4h4.82a4.1 4.1 0 0 1-1.79 2.69v2.23h2.89Q17.6 13.4 17.6 9.2"/>
+      <path fill="#34a853" d="M9 18q3.56 0 5.92-2.18l-2.89-2.23A5.4 5.4 0 0 1 3.9 10.7H.92v2.3A9 9 0 0 0 9 18"/>
+      <path fill="#fbbc05" d="M3.9 10.7a5.5 5.5 0 0 1 0-3.4V5H.92a9 9 0 0 0 0 8z"/>
+      <path fill="#ea4335" d="M9 3.55q2 0 3.42 1.34L15 2.32A9 9 0 0 0 .92 5L3.9 7.3A5.4 5.4 0 0 1 9 3.55"/>
+    </svg>Continue with Google
+  </button>
+  <div role="alert" id="error"></div>
+</main>
+<section hidden id="app">
+  <header><strong>Duality</strong><nav><button aria-pressed="true">Main</button><button aria-pressed="false">Rules</button></nav><button id="logout">Sign out</button></header>
+  <main id="play"></main>
+  <article id="rules" hidden>
+    <small>HOW TO PLAY</small>
+    <h2>Rules</h2>
+    <h3>Win with your neighbors</h3>
+    <p>Count the visible tokens of the player on your left, then subtract those of the player on your right. Your own tokens and all other colors are worth zero to you. For example, 8 on your left and 5 on your right give you 3 points.</p>
+    <h3>Set up</h3>
+    <p>Set your color to Human and each opponent to Human or Random. Random players choose uniformly among legal moves and pause while you read the rules. Set unused colors to Off. Choose distinct colors for 3–7 players (5 recommended). Seating and the first turn are random. Play clockwise on an empty 8 × 8 board with unlimited tokens. The next player is on your left.</p>
+    <h3>Take one action</h3>
+    <p><b>Place.</b> Tap an empty square next to any visible token of your color. Diagonals count. If you have no visible tokens, choose any empty square.</p>
+    <p><b>Capture.</b> Select a single token of yours, then an adjacent single opponent token, including diagonally. Move onto it, leaving the original square empty. Tap your selected token again to cancel.</p>
+    <h3>Stacks are permanent</h3>
+    <p>Neither token in a stack can move or be captured. Only the top token counts for scoring and adjacent placements. Two tokens fill a square.</p>
+    <h3>End of play</h3>
+    <p>Turns pass automatically only when no move is possible. When nobody can place or capture, reveal all scores. Everyone tied for the highest score wins.</p>
+  </article>
+</section>
+<script type="module" src="app.js"></script>
+</body>
+</html>

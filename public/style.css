@@ -1,0 +1,49 @@
+* {box-sizing:border-box}
+body {margin:0;background:#0d0e1c radial-gradient(ellipse at 50% 28%,#29204e,transparent 56%) fixed;color:#faf9ff;font:16px/1.5 system-ui,sans-serif;text-align:center;min-height:100svh}
+[hidden]{display:none!important}
+button {font:inherit;font-weight:600;color:inherit;background:transparent;border:1px solid transparent;border-radius:12px;padding:10px 16px;cursor:pointer}
+button:enabled:hover{background:#ffffff13}
+button:disabled{cursor:default}
+#welcome {min-height:100svh;display:flex;align-items:center;justify-content:center;flex-direction:column;padding:36px 12px 62px}
+.art {position:relative;width:min(360px,92vw);aspect-ratio:1.58;display:grid;place-items:center;background:radial-gradient(ellipse,#8855ff44,transparent 70%)}
+.art:before,.art:after{position:absolute;content:'✦';font-size:22px;color:#b49bff;top:14%;left:14%;text-shadow:220px 118px #ac95ff,34px 152px #7460c4}
+.art:after{left:80%;font-size:13px;top:18%;color:#64efd3;text-shadow:-260px 86px #ff9476}
+#tiles {width:60%;aspect-ratio:1;transform:scaleY(.66) rotate(45deg);display:grid;grid-template-columns:repeat(4,1fr);gap:3px;padding:5px;background:#211d40;border:2px solid #9081dd;border-radius:17px;box-shadow:2px 2px #6957af,6px 6px #473486,10px 10px #342665,11px 11px #7561bf,24px 24px 35px #08061799}
+#tiles div,.board button{position:relative;background:linear-gradient(135deg,#51487b,#393360);border-radius:7px}
+#tiles div:nth-child(8n+1),#tiles div:nth-child(8n+3),#tiles div:nth-child(8n+6),#tiles div:nth-child(8n+8){background:#686096}
+i {display:inline-block;width:19px;aspect-ratio:1;border-radius:50%;background:linear-gradient(145deg,#ffffff66,transparent 57%),var(--color);box-shadow:inset 0 1px 2px #fff9,0 3px color-mix(in srgb,var(--color) 65%,black)}
+#tiles i,.board i{position:absolute;width:74%;top:10%;left:13%}
+#tiles i{transform:translate(-16%,-16%) rotate(-45deg);box-shadow:inset 0 2px 3px #fffb,0 5px var(--color),0 11px color-mix(in srgb,var(--color) 62%,black),0 16px 7px #13112788}
+h1 {font-size:clamp(64px,10vw,88px);letter-spacing:-.07em;margin:18px 0 0;line-height:1.05}
+p {color:#bbb9d3;margin:12px 0 22px}
+#welcome p{font-size:18px;margin:14px 0 36px}
+#login,#start{background:white;color:#171625;width:min(310px,90vw);padding:16px;display:flex;align-items:center;justify-content:center;gap:14px;border-radius:15px;box-shadow:0 8px 26px #09091355}
+#login:hover,#start:hover{background:#ebe7ff}
+#error{color:#ffc0ba;max-width:340px;margin-top:16px}
+header,nav,.scores,.scores span {display:flex;align-items:center;justify-content:center;gap:10px}
+header{justify-content:space-between;max-width:1040px;margin:auto;padding:20px 3%;border-bottom:1px solid #ffffff20}
+strong{font-size:24px;letter-spacing:-1px}
+[aria-pressed=true],.active {background:#8569ff35;border-color:#ac97ff}
+#play,article{max-width:660px;margin:auto;padding:36px 16px}
+article{text-align:left}
+small{letter-spacing:3px;color:#bbabff;font-weight:bold}
+h2{font-size:34px;letter-spacing:-1px;margin:8px 0}
+h3{margin:24px 0 6px}
+.scores{flex-wrap:wrap;margin:16px auto}
+.scores span{border:1px solid #ffffff30;border-radius:12px;padding:9px 12px}
+.scores .active{border-color:#ae99ff}
+input{accent-color:#986bff}
+#start{margin:24px auto 0;background:#b5a3ff}
+#start:disabled{opacity:.45}
+.board{width:min(100%,55vh);display:grid;grid-template-columns:repeat(8,1fr);gap:3px;margin:auto}
+.board button{padding:0;aspect-ratio:1;border-radius:10%}
+.board button:enabled:hover{background:#7766a5}
+.board .dot:after{content:'';position:absolute;inset:43%;background:#cac0fa;border-radius:50%}
+.board .target,.board .selected{border:2px solid white}
+.board i:first-child:not(:last-child){top:20%}
+.board i+i{top:0;box-shadow:0 3px 2px #16152688}
+#reset{margin-top:14px}
+@media(max-width:540px){header,nav{gap:3px;font-size:14px}header button{padding:8px}strong{font-size:19px}.scores span{font-size:13px;padding:6px}.board{width:100%}}
+.roster {max-width:380px;margin:auto}
+.roster label {display:flex;align-items:center;gap:12px;padding:5px 0;border-bottom:1px solid #ffffff18}
+.roster select {margin-left:auto;background:#26253f;color:inherit;font:inherit;border:1px solid #ffffff38;padding:7px 12px;border-radius:9px;min-width:130px}

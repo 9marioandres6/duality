@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {start, moves, act, scores, randomMove} from './public/game.js'
+import {start, moves, act, scores, randomMove, leaveSeat} from './public/game.js'
 
 function fixture() {
   return {...start(['A','B','C'],false),seats:['A','B','C'],turn:0}
@@ -72,4 +72,19 @@ test('random opponents can finish a full match',()=>{
     assert.ok(act(game,from,to))
     assert.ok(++count<=190)
   }
+})
+
+test('leaving closes the circle and preserves permanent stacks',()=>{
+  const game={...fixture(),seats:['A','B','C','D'],turn:2}
+  game.board[0]=['B']
+  game.board[1]=['A','B']
+  game.board[2]=['A']
+  leaveSeat(game,'B')
+  assert.deepEqual(game.seats,['A','C','D'])
+  assert.equal(game.seats[game.turn],'C')
+  assert.deepEqual(game.board[0],[])
+  assert.equal(game.board[1].length,2)
+  assert.deepEqual(scores(game),[0,-1,1])
+  leaveSeat(game,'C')
+  assert.ok(game.over && game.cancelled)
 })

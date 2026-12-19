@@ -40,10 +40,25 @@ input{accent-color:#986bff}
 .board button:enabled:hover{background:#7766a5}
 .board .dot:after{content:'';position:absolute;inset:43%;background:#cac0fa;border-radius:50%}
 .board .target,.board .selected{border:2px solid white}
-.board i:first-child:not(:last-child){top:20%}
-.board i+i{top:0;box-shadow:0 3px 2px #16152688}
 #reset{margin-top:14px}
 @media(max-width:540px){header,nav{gap:3px;font-size:14px}header button{padding:8px}strong{font-size:19px}.scores span{font-size:13px;padding:6px}.board{width:100%}}
 .roster {max-width:380px;margin:auto}
 .roster label {display:flex;align-items:center;gap:12px;padding:5px 0;border-bottom:1px solid #ffffff18}
 .roster select {margin-left:auto;background:#26253f;color:inherit;font:inherit;border:1px solid #ffffff38;padding:7px 12px;border-radius:9px;min-width:130px}
+.board{background:#252638;padding:4px;border-radius:12px}
+.board button{background:#090c16}
+.board button:enabled:hover{background:#343649}
+.board .full{background:#c2b8a1}
+.board i{width:91%;left:4.5%;top:3%;box-shadow:inset 0 2px 3px #ffffff87,inset 0 -3px 4px #0003,0 1px 2px #0009}
+.board .dot:after{background:#85889e}
+#identity:not(:empty),#notice:not(:empty){margin:18px auto 0;padding:0 12px;color:#cbc3ff}
+#notice:not(:empty){color:#ffadab}
+.modes,form{display:flex;justify-content:center;align-items:center;gap:6px;margin:0 auto 20px}
+form{flex-wrap:wrap}
+form input{font:inherit;border-radius:10px;border:1px solid #645e88;padding:11px;background:#0c0d19;color:white;width:180px}
+form button,#copy{background:#baa8ff;color:#17122b}
+form button:hover:enabled,#copy:hover{background:#d0c6ff}
+.roster b{margin-left:auto;overflow-wrap:anywhere}
+.code{letter-spacing:3px;font-size:clamp(22px,6vw,34px)}
+h2{overflow-wrap:anywhere}
+.scores span{max-width:100%;overflow-wrap:anywhere}

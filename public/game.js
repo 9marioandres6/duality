@@ -56,3 +56,29 @@ export function randomMove(game, random = Math.random) {
   if (!options.length) return null
   return options[Math.floor(random() * options.length)]
 }
+
+export const colors = ['Violet','Coral','Mint','Gold','Blue','Pink','Lime']
+
+export function leaveSeat(game,color) {
+  const index = game.seats.indexOf(color)
+  if (index < 0 || game.over) return
+  game.seats.splice(index,1)
+  // Clear single pieces. Permanent stacks stay locked and stop scoring.
+  game.board = game.board.map(cell => cell.length===1 && cell[0]===color ? [] : cell)
+  if (index < game.turn) game.turn--
+  game.turn %= game.seats.length
+  game.passed = []
+  if (game.seats.length < 3) {
+    game.over = true
+    game.cancelled = true
+    return
+  }
+  while (!moves(game).length) {
+    game.passed.push(game.seats[game.turn])
+    game.turn = (game.turn+1)%game.seats.length
+    if (game.passed.length===game.seats.length) {
+      game.over=true
+      break
+    }
+  }
+}

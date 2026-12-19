@@ -21,6 +21,7 @@
 </main>
 <section hidden id="app">
   <header><strong>Duality</strong><nav><button aria-pressed="true">Main</button><button aria-pressed="false">Rules</button></nav><button id="logout">Sign out</button></header>
+  <div id="identity"></div><div id="notice" role="alert"></div>
   <main id="play"></main>
   <article id="rules" hidden>
     <small>HOW TO PLAY</small>
@@ -28,12 +29,16 @@
     <h3>Win with your neighbors</h3>
     <p>Count the visible tokens of the player on your left, then subtract those of the player on your right. Your own tokens and all other colors are worth zero to you. For example, 8 on your left and 5 on your right give you 3 points.</p>
     <h3>Set up</h3>
-    <p>Set your color to Human and each opponent to Human or Random. Random players choose uniformly among legal moves and pause while you read the rules. Set unused colors to Off. Choose distinct colors for 3–7 players (5 recommended). Seating and the first turn are random. Play clockwise on an empty 8 × 8 board with unlimited tokens. The next player is on your left.</p>
+    <p>Set your color to Human and each opponent to Human or Random. Random players choose uniformly among legal moves. Only local play pauses on the Rules tab. Set unused colors to Off. Choose distinct colors for 3–7 players (5 recommended). Seating and the first turn are random. Play clockwise on an empty 8 × 8 board with unlimited tokens. The next player is on your left.</p>
     <h3>Take one action</h3>
     <p><b>Place.</b> Tap an empty square next to any visible token of your color. Diagonals count. If you have no visible tokens, choose any empty square.</p>
     <p><b>Capture.</b> Select a single token of yours, then an adjacent single opponent token, including diagonally. Move onto it, leaving the original square empty. Tap your selected token again to cancel.</p>
     <h3>Stacks are permanent</h3>
     <p>Neither token in a stack can move or be captured. Only the top token counts for scoring and adjacent placements. Two tokens fill a square.</p>
+    <h3>Online rooms</h3>
+    <p>Share the code with friends. Settings lock on creation. Open Online rooms again to reconnect. The host has no special powers after creation. Career points add your final scores from completed online matches.</p>
+    <h3>Leaving</h3>
+    <p>Leaving clears your single tokens. Full squares stay locked, marked by a light background. Your neighbors become adjacent. With fewer than three players, including bots, the match closes without points. On a shared device, leave on your turn.</p>
     <h3>End of play</h3>
     <p>Turns pass automatically only when no move is possible. When nobody can place or capture, reveal all scores. Everyone tied for the highest score wins.</p>
   </article>

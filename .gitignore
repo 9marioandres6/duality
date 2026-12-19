@@ -1,0 +1,4 @@
+node_modules/
+functions/game.js
+.firebase/
+*-debug.log

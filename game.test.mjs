@@ -103,16 +103,25 @@ test('a full tile scores but cannot anchor a placement',()=>{
   assert.equal(act(game,null,28),true)
 })
 
-test('a packed board stays playable until all captures are exhausted',()=>{
-  const g=fixture()
-  g.board=g.board.map(()=>['C','B'])
-  g.board[0]=['A']
-  g.board[1]=['B']
-  g.board[2]=[]
-  assert.deepEqual(moves(g),[{from:0,to:1}])
-  g.board[2]=['A','C']
-  assert.ok(act(g,0,1))
-  assert.equal(g.over,false)
-  assert.ok(act(g,null,0))
-  assert.equal(g.over,true)
+test('the last empty square ends play even with adjacent enemies',()=>{
+  const game=fixture()
+  game.board=game.board.map(()=>['C','B'])
+  game.board[0]=['A']
+  game.board[1]=['B']
+  game.board[8]=[]
+  assert.ok(act(game,null,8))
+  assert.ok(game.over)
+  assert.equal(act(game,1,0),false)
+})
+
+test('a target checks every score after each move, including a neighbor winning',()=>{
+  for (const target of [5,10,15]) {
+    const game=fixture()
+    game.target=target
+    for (let i=0;i<target-1;i++) game.board[i]=['A']
+    assert.ok(act(game,null,target-1))
+    assert.equal(scores(game)[2],target)
+    assert.ok(game.over)
+    assert.deepEqual(moves(game),[])
+  }
 })

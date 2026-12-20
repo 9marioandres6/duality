@@ -40,6 +40,15 @@ try {
   await assertFails(fs.updateDoc(ref(actor),{log:[]}))
   await assertFails(fs.updateDoc(ref('alice'),{round:1,log:[{uid:'alice',kind:'back'}]}))
   for(const uid of ids.slice(0,4)) await send(uid,'away',{code,round:0})
+  const mine=uid=>fs.query(fs.collection(db[uid],'sparkRooms'),fs.where('members','array-contains',uid))
+  const other=await send('alice','create',{capacity:3,color:'Blue',hidden:false,target:5})
+  const second=fs.doc(db.alice,'sparkRooms',other)
+  await assertFails(fs.updateDoc(second,{target:6}))
+  await send('alice','start',{code:other})
+  assert.equal((await fs.getDocs(mine('alice'))).size,2)
+  assert.equal((await fs.getDocs(mine('eve'))).size,0)
+  await assertFails(fs.getDocs(fs.query(fs.collection(db.eve,'sparkRooms'),fs.where('members','array-contains','alice'))))
+  await assertFails(fs.updateDoc(second,{target:7}))
   await send('bob','back',{code,round:0})
   await send('bob','away',{code,round:0})
   for(let i=0;i<190;i++){
@@ -47,6 +56,8 @@ try {
     if(replay(doc).game.over) break
     await send('alice','bot',{code,round:0,revision:doc.log.length})
   }
+  await send('alice','away',{code:other,round:0})
+  for (const uid of ids.slice(0,4)) await send(uid,'view',{code})
   await send('alice','again',{code,round:0})
   await send('bob','again',{code,round:0})
   await send('cara','leave',{code,round:0})
@@ -56,6 +67,12 @@ try {
   await assertFails(fs.updateDoc(ref('bob'),{'names.cara':'changed'}))
   assert.equal((await fs.getDoc(ref('bob'))).data().round,1)
   await assertFails(fs.getDoc(fs.doc(db.eve,'sparkRooms',code,'rounds','0')))
+  await env.withSecurityRulesDisabled(async context=>{
+    await fs.setDoc(fs.doc(context.firestore(),'sparkProfiles','legacy'),{room:null,points:12,name:'legacy'})
+  })
+  const oldDb=env.authenticatedContext('legacy').firestore()
+  await commands(fs,oldDb,'legacy')({action:'migrate'})
+  assert.equal((await fs.getDoc(fs.doc(oldDb,'sparkProfiles','legacy'))).data().points,12)
   console.log('Spark rules checks passed')
 } finally {
   await env.cleanup()

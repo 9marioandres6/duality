@@ -21,8 +21,8 @@ service cloud.firestore {
       function register(p) {
         let key = 'handle-' + p.name;
         let handle = /databases/$(database)/documents/sparkHandles/$(key);
-        return p.keys().hasOnly(['name','points','room'])
-          && p.name.matches('^[a-z0-9_]{3,18}$') && p.points == 0 && p.room == null
+        return p.keys().hasOnly(['name','points','room','legacy'])
+          && p.name.matches('^[a-z0-9_]{3,18}$') && p.points == 0 && p.room == null && p.legacy == null
           && !exists(handle) && existsAfter(handle);
       }
       function rename(old,p) {
@@ -41,8 +41,7 @@ service cloud.firestore {
       function exitRoom(old,p) {
         let path = room(old.room);
         let r = get(path).data;
-        return me() in r.members && p.points is int
-          && p.points >= old.points-64 && p.points <= old.points+64
+        return me() in r.members && p.points == old.points
           && (p.room == null
             ? (p.round == 0 && (started(r) || (p.points == old.points &&
                 (!existsAfter(path) || !(me() in getAfter(path).data.members)))))
@@ -51,9 +50,13 @@ service cloud.firestore {
       }
       function change(old,p) {
         let changed=p.diff(old).affectedKeys();
-        return changed.hasOnly(['name']) ? rename(old,p)
-          : (changed.hasOnly(['room','points','round']) && p.round is int
-            && (old.room == null ? enter(old,p) : exitRoom(old,p)));
+        return !('legacy' in old)
+          ? (changed.hasOnly(['legacy','room','round'])
+            && p.legacy == {'room':old.room,'round':old.get('round',0)}
+            && (changed.hasOnly(['legacy']) || (p.room == null && p.round == 0)))
+          : (changed.hasOnly(['name']) ? rename(old,p)
+            : (changed.hasOnly(['room','round']) && p.round is int
+              && (old.room == null ? enter(old,p) : exitRoom(old,p))));
       }
       allow get: if signed() && me() == uid;
       allow create: if signed() && me() == uid && register(request.resource.data);
@@ -77,7 +80,8 @@ service cloud.firestore {
       }
       function createRoom(r) {
         return code.matches('^[0-9]{6}$')
-          && r.keys().hasOnly(['players','capacity','members','seed','hidden','log','started','picks'])
+          && r.keys().hasOnly(['players','capacity','members','seed','hidden','log','started','picks','target'])
+          && r.target is int && (r.target == 0 || (r.target>=5 && r.target<=15))
           && r.capacity is int && r.capacity >= 3 && r.capacity <= 7 && r.started == false
           && r.seed is int && r.seed>=0 && r.seed<=4294967295 && r.hidden is bool
           && r.log == [] && r.members == [me()] && r.players is list
@@ -86,7 +90,7 @@ service cloud.firestore {
       function lobby(old,r) {
         let i = old.players.size();
         let changed = r.diff(old).affectedKeys();
-        return (me() == old.members[0] && changed.hasOnly(['started','version']) && r.started == true && r.version == 4)
+        return (me() == old.members[0] && changed.hasOnly(['started','version']) && r.started == true && r.version == 5)
           || (changed.hasOnly(['players','members','picks'])
             && validPicks(r) && r.picks.diff(old.picks).affectedKeys().hasOnly([me()])
             && !(me() in old.members) && i < old.capacity
@@ -110,6 +114,7 @@ service cloud.firestore {
       function append(old,r) {
         let event = r.log[old.log.size()];
         return event.uid == me() && old.log.size()<1024
+          && (event.kind=='bot' || (event.kind=='away' ? leaving() : linked(r)))
           && r.log == old.log.concat([event])
           && (event.kind == 'move'
             ? (event.keys().hasOnly(['uid','kind','from','to'])
@@ -120,15 +125,16 @@ service cloud.firestore {
         let id = string(old.get('round',0));
         let history = /databases/$(database)/documents/sparkRooms/$(code)/rounds/$(id);
         return r.round == old.get('round',0)+1
-          && (old.get('version',0) != 4 || old.log.size()>=64)
+          && linked(r) && r.version == 5
+          && (old.get('version',0)<4 || old.log.size()>=(old.get('target',0)>0 ? old.target : 64))
           && r.log == [{'uid':me(),'kind':'back'}]
           && !exists(history) && getAfter(history).data.log == old.log;
       }
       function play(old,r) {
         let changed=r.diff(old).affectedKeys();
-        return linked(r) && changed.hasOnly(['log','round','names'])
+        return me() in old.members && changed.hasOnly(['log','round','names','version'])
           && (!changed.hasAny(['names']) || updateName(old,r))
-          && (changed.hasAny(['round']) ? restart(old,r) : append(old,r));
+          && (changed.hasAny(['round']) ? restart(old,r) : (!changed.hasAny(['version']) && append(old,r)));
       }
       function updateName(old,r) {
         return me() in old.members && getAfter(profile()).data.room == code
@@ -138,7 +144,8 @@ service cloud.firestore {
       match /rounds/{id} {
         function archive(data) {
           let before=get(room(code)).data;
-          return me() in before.members && data.keys().hasOnly(['round','log'])
+          return me() in before.members && data.keys().hasOnly(['round','log','version'])
+            && data.version==before.get('version',0)
             && data.round==before.get('round',0) && id==string(data.round)
             && data.log==before.log && getAfter(room(code)).data.round==data.round+1;
         }
@@ -152,6 +159,7 @@ service cloud.firestore {
             : (me() in old.members && !(me() in r.members)
               ? leaveLobby(old,r) : ('started' in old && lobby(old,r)))));
       }
+      allow list: if signed() && me() in resource.data.members;
       allow get: if signed() && validCode(code) && (resource == null
         || me() in resource.data.members || !started(resource.data));
       allow create: if signed() && createRoom(request.resource.data);

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {commands,replay,automatic,defaultName} from './public/spark.js'
+import {commands,replay,automatic,defaultName,standings,finalScores,readRound} from './public/spark.js'
 import {scores} from './public/game.js'
 
 // Minimal transactional adapter for offline tests. The same cases can run
@@ -96,6 +96,10 @@ test('bots cover absent seats, rematches preserve results, points settle once',a
   }
   const result=replay(await room()).game
   assert.ok(result.over && result.board.every(cell=>cell.length))
+  const first=await room()
+  const before=standings(first,replay(first),[],{},code,b)
+  assert.equal(before.earned,scores(result)[result.seats.indexOf('Mint')])
+  for (const uid of [a,b]) await send(uid,'view',{code})
   await send(a,'again',{code,round:0})
   const next=replay(await room()).game
   assert.ok(next.board.every(cell=>!cell.length))
@@ -104,13 +108,14 @@ test('bots cover absent seats, rematches preserve results, points settle once',a
   assert.deepEqual(replay({...await room(),...archived}).game,result)
   await assert.rejects(send(a,'again',{code,round:0}),/changed/)
   await send(b,'leave',{code,round:0})
-  const points=scores(result)[result.seats.indexOf('Mint')]
-  assert.equal((await read('sparkProfiles',b)).points,points)
+  const history=[{...archived,result:finalScores(readRound(await room(),archived).game)}]
+  const after=async()=>standings(await room(),replay(await room()),history,{},code,b)
+  assert.deepEqual(await after(),before)
   await send(b,'rename',{name:'new_'+b})
   await send(b,'rejoin',{code})
   assert.equal(replay(await room()).room.players[1].name,'new_'+b)
   assert.equal(replay(await room()).game.away.size,0)
-  assert.equal((await read('sparkProfiles',b)).points,points)
+  assert.deepEqual(await after(),before)
   await assert.rejects(send(a,'move',{code,round:0,revision:2,from:null,to:0}),/changed/)
 })
 
@@ -144,4 +149,42 @@ test('ten-character games preserve the earlier assignment and rules',()=>{
   assert.ok(game.seats.includes('Violet'))
   assert.equal(room.players[0].color,'Violet')
   assert.equal(game.seats.length,3)
+})
+
+test('several simultaneous games allow one active seat and independent bot turns',async t=>{
+  const {users:[a],send,room,code,read}=await setup(t,1)
+  await send(a,'start',{code})
+  await send(a,'away',{code,round:0})
+  for(const target of [4,16,5.5]) await assert.rejects(
+    send(a,'create',{capacity:3,color:'Mint',hidden:false,target}),/target/)
+  const other=await send(a,'create',{capacity:3,color:'Mint',hidden:false,target:5})
+  await send(a,'start',{code:other})
+  await assert.rejects(send(a,'back',{code}),/unavailable/)
+  await send(a,'bot',{code,round:0,revision:1})
+  assert.equal((await room()).log.length,2)
+  assert.equal((await read('sparkProfiles',a)).room,other)
+  await send(a,'away',{code:other,round:0})
+  await send(a,'back',{code})
+  const second=async()=>read('sparkRooms',other)
+  for(let i=0;i<190;i++){
+    const {room:r,game}=replay(await second())
+    if(game.over) break
+    assert.equal(finalScores(game),null)
+    await send(a,'bot',{code:other,round:0,revision:r.revision})
+  }
+  const finished=replay(await second()).game
+  assert.ok(finished.over && (Math.max(...scores(finished))>=5 || finished.board.every(c=>c.length)))
+  await send(a,'away',{code,round:0})
+  await send(a,'rejoin',{code:other})
+  assert.equal(replay(await second()).game.target,5)
+  assert.equal((await second()).round,1)
+})
+
+test('legacy settled points stay in profile while unclaimed results count once',()=>{
+  const room={round:1,players:[{uid:'u',color:'Gold'}]}
+  const history=[{round:0,version:4,result:{Gold:6}},{round:1,version:5,result:{Gold:3}}]
+  const compute=legacy=>standings({}, {room}, history,{legacy},'123456','u')
+  assert.equal(compute(null).earned,3)
+  assert.equal(compute(null).totals.Gold,9)
+  assert.equal(compute({room:'123456',round:0}).earned,9)
 })

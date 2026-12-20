@@ -1,4 +1,4 @@
-import {start, colors, act, randomMove, leaveSeat, scores} from './game.js?v=4'
+import {start, colors, act, randomMove, leaveSeat, scores} from './game.js?v=5'
 
 export class RoomError extends Error {}
 function requireThat(ok, message) {
@@ -34,17 +34,18 @@ export function archived(fs,db,code,round) {
 }
 
 export function replay(doc) {
-  const {roles, hidden, seed, log, capacity, round=0} = doc
+  const {roles, hidden, seed, log, capacity, round=0, target=0} = doc
   const humans = roles ? colors.filter((c,i)=>roles[i]==='Human') : doc.players.map(p=>doc.picks[p.uid])
   const players = doc.players.map((p,i)=>({...p,name:doc.names?.[p.uid] ?? p.name,color:humans[i]}))
-  const room = {players, capacity:capacity ?? roles.filter(r=>r!=='Off').length, hidden, revision:log.length, round}
+  const room = {players, target, capacity:capacity ?? roles.filter(r=>r!=='Off').length, hidden, revision:log.length, round}
   if (roles ? players.length < humans.length : !doc.started) return {room,game:null}
 
   const random = stream(seed+round)
   const spare = colors.filter(c=>!humans.includes(c))
   const bots = new Set(roles ? colors.filter((c,i)=>roles[i]==='Random') :
     spare.slice(0,capacity-humans.length))
-  const game = start([...humans,...bots],hidden,random)
+  const game = start([...humans,...bots],hidden,random,target)
+  game.legacyEnd=doc.version!==5
   game.bots = bots
   game.away = new Set(round ? humans : [])
 
@@ -54,7 +55,7 @@ export function replay(doc) {
     act(game,move.from,move.to)
   }
   let index=0
-  if (doc.version!==4 && round===0) {
+  if (!doc.version && round===0) {
     game.oldPlacement=true
     game.legacyStacks=!!roles
     while (true) {
@@ -79,7 +80,37 @@ export function replay(doc) {
     if (event.kind==='bot' && automatic(game)) botMove()
     if (event.kind==='move' && color===turn && !automatic(game)) act(game,event.from,event.to)
   }
+  delete game.legacyEnd
+  if (game.board.every(cell=>cell.length)) game.over=true
   return {room,game}
+}
+
+// The archive is immutable. Count it once per round, then include the current
+// board only after it ends. Older profiles already include settled pre-v5 games.
+export function standings(doc, state, history, profile, code, uid) {
+  const totals=Object.fromEntries(colors.map(c=>[c,0]))
+  const seat=state.room.players.find(p=>p.uid===uid)?.color
+  let earned=0
+  function include(round,version,result) {
+    if(!result) return
+    for(const [color,points] of Object.entries(result)) totals[color]+=points
+    if(version===5 || (profile.legacy?.room===code && profile.legacy.round===round))
+      earned+=result[seat]??0
+  }
+  history.forEach(({round,version,result})=>include(round,version,result))
+  include(state.room.round,doc.version,finalScores(state.game))
+  return {totals,earned}
+}
+
+export function finalScores(game) {
+  if(!game?.over || game.cancelled) return null
+  const values=scores(game)
+  return Object.fromEntries(game.seats.map((color,i)=>[color,values[i]]))
+}
+
+export function readRound(doc,saved) {
+  // Archives written before version 5 only contained a log and round number.
+  return replay({...doc,...saved,version:saved.version ?? (doc.version===5?4:doc.version)})
 }
 
 export function automatic(game) {
@@ -91,9 +122,24 @@ export function commands(fs,db,uid) {
   const profile = fs.doc(db,'sparkProfiles',uid)
   const handle = name=>fs.doc(db,'sparkHandles','handle-'+name)
   return async data => {
-    const {action,name,capacity,hidden} = data
+    const {action,name,capacity,hidden,target=0} = data
     const code = action==='create' ? inviteCode() : data.code
     return fs.runTransaction(db,async tx=>{
+      if (action==='migrate') {
+        const user=(await tx.get(profile)).data()
+        if(!user || user.legacy!==undefined) return
+        const legacy={room:user.room,round:user.round??0}
+        let away=false
+        if(user.room) {
+          const doc=(await tx.get(fs.doc(db,'sparkRooms',user.room))).data()
+          if(doc && (doc.round??0)===legacy.round) {
+            const {room,game}=replay(doc)
+            away=game?.away.has(room.players.find(p=>p.uid===uid)?.color)
+          }
+        }
+        tx.update(profile,away?{legacy,room:null,round:0}:{legacy})
+        return
+      }
       if (action==='register' || action==='rename') {
         requireThat(/^[a-z0-9_]{3,18}$/.test(name),'Choose 3–18 letters, digits or underscores.')
         const previous=(await tx.get(profile)).data()
@@ -106,7 +152,7 @@ export function commands(fs,db,uid) {
         const ref=previous?.room && fs.doc(db,'sparkRooms',previous.room)
         const doc=ref && (await tx.get(ref)).data()
         tx.set(handle(next),{reserved:true})
-        if (!previous) tx.set(profile,{name:next,room:null,points:0})
+        if (!previous) tx.set(profile,{name:next,room:null,points:0,legacy:null})
         else {
           tx.delete(handle(previous.name))
           tx.update(profile,{name:next})
@@ -121,10 +167,10 @@ export function commands(fs,db,uid) {
       const append=event=>tx.update(ref,{log:[...doc.log,{uid,...event}]})
       if (action==='start') {
         requireThat(doc && !doc.started && doc.members[0]===uid,'Only the host can start.')
-        tx.update(ref,{started:true,version:4})
+        tx.update(ref,{started:true,version:5})
         return
       }
-      if (['move','bot','away','back'].includes(action)) {
+      if (['move','bot','away'].includes(action)) {
         requireThat(doc?.members.includes(uid) && round===data.round,'Round changed.')
         const {room,game}=replay(doc)
         const color=room.players.find(p=>p.uid===uid).color
@@ -132,8 +178,11 @@ export function commands(fs,db,uid) {
           if (room.revision===data.revision && automatic(game)) append({kind:'bot'})
           return
         }
-        if (action==='away' || action==='back') {
-          if (game.away.has(color)!==(action==='away') && (!game.over || action==='back')) append({kind:action})
+        if (action==='away') {
+          const user=(await tx.get(profile)).data()
+          requireThat(user.room===code && (user.round??0)===round,'Room changed.')
+          if (!game.over && !game.away.has(color)) append({kind:'away'})
+          tx.update(profile,{room:null,round:0})
           return
         }
         const {from,to}=data
@@ -152,7 +201,8 @@ export function commands(fs,db,uid) {
           requireThat(!doc,'Code collision. Try again.')
           const seed=crypto.getRandomValues(new Uint32Array(1))[0]
           requireThat(Number.isInteger(capacity) && capacity>=3 && capacity<=7 && typeof hidden==='boolean','Invalid game settings.')
-          tx.set(ref,{capacity,hidden,seed,players:[player],members:[uid],log:[],started:false,picks:{[uid]:data.color}})
+          requireThat(target===0 || (Number.isInteger(target) && target>=5 && target<=15),'Choose a target from 5 to 15.')
+          tx.set(ref,{capacity,hidden,target,seed,players:[player],members:[uid],log:[],started:false,picks:{[uid]:data.color}})
         } else {
           requireThat(available(doc).includes(data.color),'That color was just taken. Choose another.')
           tx.update(ref,{players:[...doc.players,player],members:[...doc.members,uid],picks:{...doc.picks,[uid]:data.color}})
@@ -177,34 +227,32 @@ export function commands(fs,db,uid) {
         }
         return
       }
-      // Each player settles their own results once, even if others already restarted.
-      let points=user.points
-      if (action==='rejoin') {
-        requireThat(!user.room && current.game,'Room unavailable.')
-      } else {
-        const viewed=user.round ?? 0
-        requireThat(['again','leave'].includes(action) && user.room===code && viewed===data.round,'Round changed.')
-        const result=viewed===round ? current :
-          replay({...doc,...(await tx.get(archived(fs,db,code,viewed))).data()})
-        requireThat(result.game?.over,'This game is still in progress.')
-        const color=result.room.players.find(p=>p.uid===uid).color
-        if (!result.game.cancelled) points+=scores(result.game)[result.game.seats.indexOf(color)]
+      if (action==='leave' || action==='again') {
+        const viewed=user.round??0
+        requireThat(user.room===code && viewed===data.round,'Round changed.')
+        requireThat(viewed<round || current.game?.over,'This game is still in progress.')
         if (action==='leave') {
-          tx.update(profile,{room:null,round:0,points})
+          tx.update(profile,{room:null,round:0})
+          return
+        }
+      } else {
+        requireThat(['rejoin','back','view'].includes(action) && !user.room && current.game,'Room unavailable.')
+        if(action==='view' || action==='back' && current.game.over) {
+          requireThat(current.game.over,'Round changed.')
+          tx.update(profile,{room:code,round})
           return
         }
       }
-      // A player may have renamed their profile after leaving the results screen.
       const returning=current.room.players.find(p=>p.uid===uid)
       const names=returning.name===user.name ? {} : {names:{...doc.names,[uid]:user.name}}
       const back={uid,kind:'back'}
       if (current.game.over) {
-        tx.set(archived(fs,db,code,round),{round,log:doc.log})
-        tx.update(ref,{...names,round:round+1,log:[back]})
-        tx.update(profile,{room:code,round:round+1,points})
+        tx.set(archived(fs,db,code,round),{round,log:doc.log,version:doc.version??0})
+        tx.update(ref,{...names,version:5,round:round+1,log:[back]})
+        tx.update(profile,{room:code,round:round+1})
       } else {
         tx.update(ref,{...names,log:[...doc.log,back]})
-        tx.update(profile,{room:code,round,points})
+        tx.update(profile,{room:code,round})
       }
     })
   }

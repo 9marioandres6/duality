@@ -1,11 +1,11 @@
 // Each cell holds its colors from bottom to top.
-export function start(colors, hidden, random = Math.random) {
+export function start(colors, hidden, random = Math.random, target = 0) {
   const seats = [...colors]
   for (let i = seats.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1))
     ;[seats[i], seats[j]] = [seats[j], seats[i]]
   }
-  return { seats, hidden, board: Array.from({length:64}, () => []),
+  return { seats, hidden, target, board: Array.from({length:64}, () => []),
     turn: Math.floor(random() * seats.length), over:false, passed:[] }
 }
 
@@ -40,6 +40,14 @@ export function act(game,from,to) {
   if (from !== null) game.board[from].pop()
   game.board[to].push(game.seats[game.turn])
   game.passed = []
+  // New rounds end immediately, even with a capture still available.
+  if (!game.legacyEnd) {
+    game.over = game.board.every(cell=>cell.length>0) ||
+      (game.target>0 && scores(game).some(n=>n>=game.target))
+    if (!game.over) game.turn = (game.turn+1)%game.seats.length
+    return true
+  }
+  // Replay old logs through their original final move for historical scores.
   for (let i=0; i<game.seats.length; i++) {
     game.turn = (game.turn+1)%game.seats.length
     if (moves(game).length) return true

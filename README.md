@@ -5,7 +5,32 @@ uses the Firebase Hosting web configuration. Online play uses the default
 Firestore database. No Cloud Functions, service account key or billing upgrade
 is required by the Spark version.
 
-## Publish from Cloud Shell
+## Automated releases
+
+From an authorized Google Cloud Shell in the release checkout, run
+`bash connect-github.sh` once. This requires a project administrator who
+can enable IAM APIs, manage workload identity pools and custom roles, and
+grant access on the project and the existing duality-deployer account.
+It does not change the Spark billing plan or generate private keys.
+
+The dedicated duality-releases pool accepts GitHub push identities for this
+repository, owner, release branch and hosting.yml only. Keep that pool
+dedicated. Treat write access to duality-release as production access and
+restrict it to trusted maintainers. The deployer gets Firebase Hosting Admin
+and a custom rules publisher role. Rules can change who can read and write
+the database. Keep the Firestore rules in this repository authoritative.
+
+A push to duality-release runs game tests and the Firestore emulator checks
+without deployment credentials. On success, a separate job authenticates
+with a short-lived Google identity, publishes Hosting and Firestore rules,
+then compares the five public files with the release commit. Follow the
+[release runs](https://github.com/9marioandres6/duality/actions/workflows/hosting.yml).
+A head commit containing `[checks only]` skips publication. To pause all
+releases, disable the workflow in GitHub. To revoke access, disable the
+duality-releases provider or remove the workloadIdentityUser binding for
+that pool from the service account.
+
+## Manual fallback from Cloud Shell
 
 Use Node 22 or 24 and Java 21. The check pins firebase-tools 14.27.0 for the Firestore emulator. Deployment uses a separate CLI version and does not launch Java.
 From a checkout of the duality-release branch run:
@@ -25,7 +50,7 @@ access to the Spark collections. Publish after the checks pass:
 npx --yes firebase-tools@16.0.1 deploy --only firestore:rules,hosting --project dualidad-1cd03
 ```
 
-Pushing to duality-release triggers the emulator checks. The optional manual publishing workflow only updates Hosting. Manual deployment of rules
+Manual deployment of rules
 requires an authorized project account. Test online play with two Google
 accounts and a bot in the same room.
 

@@ -1,29 +1,65 @@
-name: Publish Duality
+name: Release Duality
 on:
-  workflow_dispatch:
-    inputs:
-      project_number:
-        description: Google Cloud project number for dualidad-1cd03
-        required: true
-        type: string
+  push:
+    branches: [duality-release]
+
 permissions:
   contents: read
-  id-token: write
+
 jobs:
-  hosting:
-    if: github.ref == 'refs/heads/main'
+  check:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
-      - run: node --test game.test.mjs spark.test.mjs
+          package-manager-cache: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - run: bash check-spark.sh
+
+  publish:
+    needs: check
+    if: github.repository_id == '1503347976' && !contains(github.event.head_commit.message, '[checks only]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    concurrency:
+      group: duality-production
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Install the release CLI before signing in
+        run: npm install --prefix "$RUNNER_TEMP/cli" --no-audit --no-fund firebase-tools@16.0.1
+      - name: Check that this is still the latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: test "$(gh api "repos/$GITHUB_REPOSITORY/commits/duality-release" --jq .sha)" = "$GITHUB_SHA"
       - uses: google-github-actions/auth@v3
         with:
           project_id: dualidad-1cd03
-          workload_identity_provider: projects/${{ inputs.project_number }}/locations/global/workloadIdentityPools/duality-github/providers/github
+          workload_identity_provider: projects/168382719681/locations/global/workloadIdentityPools/duality-releases/providers/github
           service_account: duality-deployer@dualidad-1cd03.iam.gserviceaccount.com
-      - run: npx --yes firebase-tools@16.0.1 deploy --only hosting --project dualidad-1cd03 --non-interactive
+      - name: Publish rules and website
+        run: |
+          "$RUNNER_TEMP/cli/node_modules/.bin/firebase" deploy \
+            --project dualidad-1cd03 --only firestore:rules,hosting --non-interactive
+      - name: Check the published game
+        run: |
+          for file in index.html app.js game.js spark.js style.css; do
+            curl --fail --silent --show-error --retry 3 "https://dualidad-1cd03.web.app/$file?v=$GITHUB_SHA" | cmp - "public/$file"
+          done

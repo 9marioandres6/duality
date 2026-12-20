@@ -1,14 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {commands,replay} from './public/spark.js'
-import {moves,scores} from './public/game.js'
+import {commands,replay,automatic,defaultName} from './public/spark.js'
+import {scores} from './public/game.js'
 
 // Minimal transactional adapter for offline tests. The same cases can run
 // against the Firestore Web SDK with a local emulator.
 function memory(){
   const data=new Map()
   const fs={
-    doc:(_,collection,id)=>collection+'/'+id,
+    doc:(_, ...path)=>path.join('/'),
     runTransaction:async (_,work)=>{
       const copy=structuredClone(data)
       const result=await work({
@@ -67,57 +67,71 @@ test('join, locked settings, deterministic replay, stale moves and departures',a
   assert.deepEqual(replay(doc),replay(structuredClone(doc)))
   const {game,room:r}=replay(doc)
   const actor=r.players.find(p=>p.color===game.seats[game.turn]).uid
-  const params={code,revision:0,from:null,to:0}
-  await assert.rejects(send(actor===b?c:b,'move',params),/Invalid/)
+  const params={code,round:0,revision:0,from:null,to:0}
+  await assert.rejects(send(actor===b?c:b,'move',params),/changed/)
   await send(actor,'move',params)
   await assert.rejects(send(actor,'move',params),/changed/)
-  await send(b,'leave',{code})
-  assert.equal(replay(await room()).game.seats.length,3)
-  await send(c,'leave',{code})
-  assert.ok(replay(await room()).game.cancelled)
-  await send(d,'leave',{code})
-  assert.equal((await read('sparkProfiles',d)).points,0)
-  await send(e,'leave',{code})
-  assert.equal(await room(),undefined)
+  await send(b,'away',{code,round:0})
+  const left=replay(await room()).game
+  assert.equal(left.seats.length,4)
+  assert.ok(left.away.has('Blue'))
+  await send(b,'back',{code,round:0})
+  assert.equal(replay(await room()).game.away.size,0)
+  await assert.rejects(send(b,'leave',{code,round:0}),/progress/)
 })
 
-test('bots replay identically and a completed score is credited once',async t=>{
-  const {users,send,code,read}=await setup(t,1)
-  const [uid]=users
-  await send(uid,'leave',{code})
-  const match=await send(uid,'create',{capacity:3,color:'Violet',hidden:false})
-  await send(uid,'start',{code:match})
-  for(let i=0;i<191;i++){
-    const doc=await read('sparkRooms',match)
-    const {room,game}=replay(doc)
-    assert.deepEqual(game,replay(structuredClone(doc)).game)
-    if(game.over){
-      const expected=scores(game)[game.seats.indexOf('Violet')]
-      await send(uid,'leave',{code:match})
-      await assert.rejects(send(uid,'leave',{code:match}))
-      assert.equal((await read('sparkProfiles',uid)).points,expected)
-      return
-    }
-    await send(uid,'move',{code:match,revision:room.revision,...moves(game)[0]})
+test('bots cover absent seats, rematches preserve results, points settle once',async t=>{
+  const {users:[a,b],send,code,read,room}=await setup(t,2)
+  await send(b,'join',{code,color:'Mint'})
+  await send(a,'start',{code})
+  for(const uid of [a,b]) await send(uid,'away',{code,round:0})
+  for(let i=0;i<190;i++){
+    const {room:r,game}=replay(await room())
+    if(game.over)break
+    assert.ok(automatic(game))
+    const tick={code,round:0,revision:r.revision}
+    await send(a,'bot',tick)
+    await send(b,'bot',tick)
+    assert.equal((await room()).log.length,r.revision+1)
   }
-  assert.fail('game did not finish')
+  const result=replay(await room()).game
+  assert.ok(result.over && result.board.every(cell=>cell.length))
+  await send(a,'again',{code,round:0})
+  const next=replay(await room()).game
+  assert.ok(next.board.every(cell=>!cell.length))
+  assert.ok(next.away.has('Mint'))
+  const archived=await read('sparkRooms',code+'/rounds/0')
+  assert.deepEqual(replay({...await room(),...archived}).game,result)
+  await assert.rejects(send(a,'again',{code,round:0}),/changed/)
+  await send(b,'leave',{code,round:0})
+  const points=scores(result)[result.seats.indexOf('Mint')]
+  assert.equal((await read('sparkProfiles',b)).points,points)
+  await send(b,'rejoin',{code})
+  assert.equal(replay(await room()).game.away.size,0)
+  assert.equal((await read('sparkProfiles',b)).points,points)
+  await assert.rejects(send(a,'move',{code,round:0,revision:2,from:null,to:0}),/changed/)
 })
 
-test('a solo host can start every room size, with one frame per automated turn',()=>{
-  for (let capacity=3;capacity<=7;capacity++){
+test('names come from the email prefix and stay unique across edits',async t=>{
+  const {users:[a,b],send,room,read}=await setup(t,2)
+  assert.equal(defaultName('Alex.R@example.com'),'alex_r')
+  await send('other','register',{name:a,auto:true})
+  assert.notEqual((await read('sparkProfiles','other')).name,a)
+  await assert.rejects(send(a,'rename',{name:b}),/taken/)
+  await send(a,'rename',{name:'u_'+a})
+  assert.equal(replay(await room()).room.players[0].name,'u_'+a)
+  assert.equal(await read('sparkHandles','handle-'+a),undefined)
+})
+
+test('each room size fills missing seats with bots',()=>{
+  for(let capacity=3;capacity<=7;capacity++){
     const doc={capacity,seed:12345,players:[{uid:'a',name:'abc'}],members:['a'],
-      picks:{a:'Lime'},started:true,hidden:true,log:[]}
-    const {game,frames}=replay(doc,true)
+      picks:{a:'Lime'},started:true,hidden:true,version:4,log:[]}
+    const {game}=replay(doc)
     assert.equal(game.seats.length,capacity)
     assert.equal(game.bots.size,capacity-1)
-    assert.equal(game.seats[game.turn],'Lime')
     assert.equal(game.hidden,true)
-    for (const [i,frame] of frames.entries()) {
-      assert.equal(frame.board.flat().length,i)
-      assert.ok(frame.bots.has(frame.seats[frame.turn]))
-    }
-    assert.equal(frames.length,game.board.flat().length)
-    assert.deepEqual(game,replay(doc).game)
+    assert.deepEqual(game,replay(structuredClone(doc)).game)
   }
 })
 
@@ -125,7 +139,7 @@ test('ten-character games preserve the earlier assignment and rules',()=>{
   const doc={roles:['Human','Random','Random','Off','Off','Off','Off'],
     players:[{name:'abc',uid:'a'}],hidden:false,log:[],seed:42}
   const {game,room}=replay(doc)
-  assert.ok(game.legacyStacks)
+  assert.ok(game.seats.includes('Violet'))
   assert.equal(room.players[0].color,'Violet')
   assert.equal(game.seats.length,3)
 })

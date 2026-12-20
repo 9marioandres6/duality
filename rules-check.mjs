@@ -23,6 +23,8 @@ try {
   await assertFails(fs.updateDoc(fs.doc(db.alice,'sparkProfiles','alice'),{points:50}))
   await assertFails(fs.updateDoc(ref('alice'),{hidden:false}))
   await send('bob','join',{code,color:'Blue'})
+  await send('bob','rename',{name:'bobby'})
+  await assertFails(fs.deleteDoc(fs.doc(db.eve,'sparkHandles','handle-bobby')))
   await send('bob','leave',{code})
   for (const [i,uid] of ids.slice(1,4).entries()) await send(uid,'join',{code,color:['Blue','Gold','Pink'][i]})
   await assertFails(fs.updateDoc(ref('bob'),{started:true}))
@@ -34,9 +36,23 @@ try {
   const {room,game}=replay((await fs.getDoc(ref('alice'))).data())
   const actor=room.players.find(p=>p.color===game.seats[game.turn]).uid
   await assertFails(fs.updateDoc(ref('bob'),{log:[{uid:'alice',from:null,to:0}]}))
-  await send(actor,'move',{code,revision:0,from:null,to:0})
+  await send(actor,'move',{code,round:0,revision:0,from:null,to:0})
   await assertFails(fs.updateDoc(ref(actor),{log:[]}))
-  for (const uid of ids.slice(0,4)) await send(uid,'leave',{code})
+  await assertFails(fs.updateDoc(ref('alice'),{round:1,log:[{uid:'alice',kind:'back'}]}))
+  for(const uid of ids.slice(0,4)) await send(uid,'away',{code,round:0})
+  await send('bob','back',{code,round:0})
+  await send('bob','away',{code,round:0})
+  for(let i=0;i<190;i++){
+    const doc=(await fs.getDoc(ref('alice'))).data()
+    if(replay(doc).game.over) break
+    await send('alice','bot',{code,round:0,revision:doc.log.length})
+  }
+  await send('alice','again',{code,round:0})
+  await send('bob','again',{code,round:0})
+  await send('cara','leave',{code,round:0})
+  await send('cara','rejoin',{code})
+  assert.equal((await fs.getDoc(ref('bob'))).data().round,1)
+  await assertFails(fs.getDoc(fs.doc(db.eve,'sparkRooms',code,'rounds','0')))
   console.log('Spark rules checks passed')
 } finally {
   await env.cleanup()

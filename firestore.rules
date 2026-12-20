@@ -10,10 +10,12 @@ service cloud.firestore {
 
     match /sparkHandles/{key} {
       allow get: if signed();
-      allow create: if signed() && !exists(profile())
+      allow create: if signed() && (!exists(profile()) || key != 'handle-' + get(profile()).data.name)
         && key == 'handle-' + getAfter(profile()).data.name
         && request.resource.data.keys().hasOnly(['reserved'])
         && request.resource.data.reserved == true;
+      allow delete: if signed() && key == 'handle-' + get(profile()).data.name
+        && key != 'handle-' + getAfter(profile()).data.name;
     }
     match /sparkProfiles/{uid} {
       function register(p) {
@@ -23,23 +25,39 @@ service cloud.firestore {
           && p.name.matches('^[a-z0-9_]{3,18}$') && p.points == 0 && p.room == null
           && !exists(handle) && existsAfter(handle);
       }
+      function rename(old,p) {
+        let key = 'handle-' + p.name;
+        let oldKey = 'handle-' + old.name;
+        let handle = /databases/$(database)/documents/sparkHandles/$(key);
+        return p.name.matches('^[a-z0-9_]{3,18}$')
+          && !exists(handle) && existsAfter(handle)
+          && !existsAfter(/databases/$(database)/documents/sparkHandles/$(oldKey));
+      }
       function enter(old,p) {
-        return old.room == null && validCode(p.room) && p.points == old.points
-          && me() in getAfter(room(p.room)).data.members;
+        let r = getAfter(room(p.room)).data;
+        return validCode(p.room) && p.points == old.points
+          && me() in r.members && p.round == r.get('round',0);
       }
       function exitRoom(old,p) {
         let path = room(old.room);
-        return p.room == null && me() in get(path).data.members
-          && (!existsAfter(path) || !(me() in getAfter(path).data.members))
-          && p.points is int && p.points >= old.points-64 && p.points <= old.points+64
-          && (p.points == old.points || started(get(path).data));
+        let r = get(path).data;
+        return me() in r.members && p.points is int
+          && p.points >= old.points-64 && p.points <= old.points+64
+          && (p.room == null
+            ? (p.round == 0 && (started(r) || (p.points == old.points &&
+                (!existsAfter(path) || !(me() in getAfter(path).data.members)))))
+            : (p.room == old.room && started(r) && p.round > old.get('round',0)
+               && p.round == getAfter(path).data.round));
+      }
+      function change(old,p) {
+        let changed=p.diff(old).affectedKeys();
+        return changed.hasOnly(['name']) ? rename(old,p)
+          : (changed.hasOnly(['room','points','round']) && p.round is int
+            && (old.room == null ? enter(old,p) : exitRoom(old,p)));
       }
       allow get: if signed() && me() == uid;
       allow create: if signed() && me() == uid && register(request.resource.data);
-      allow update: if signed() && me() == uid
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['room','points'])
-        && (enter(resource.data,request.resource.data)
-          || (resource.data.room != null && exitRoom(resource.data,request.resource.data)));
+      allow update: if signed() && me() == uid && change(resource.data,request.resource.data);
     }
 
     match /sparkRooms/{code} {
@@ -68,7 +86,7 @@ service cloud.firestore {
       function lobby(old,r) {
         let i = old.players.size();
         let changed = r.diff(old).affectedKeys();
-        return (me() == old.members[0] && changed.hasOnly(['started']) && r.started == true)
+        return (me() == old.members[0] && changed.hasOnly(['started','version']) && r.started == true && r.version == 4)
           || (changed.hasOnly(['players','members','picks'])
             && validPicks(r) && r.picks.diff(old.picks).affectedKeys().hasOnly([me()])
             && !(me() in old.members) && i < old.capacity
@@ -76,36 +94,68 @@ service cloud.firestore {
             && r.players == old.players.concat([r.players[i]]) && joining(r.players[i]));
       }
       function leaveLobby(old,r) {
+        let removed = old.players.removeAll(r.players);
         return me() in old.members && leaving()
           && r.members == old.members.removeAll([me()])
-          && r.players == old.players.removeAll([{'uid': me(), 'name': get(profile()).data.name}])
+          && removed.size()==1 && removed[0].uid == me() && r.players == old.players.removeAll(removed)
           && ('roles' in old ? r.diff(old).affectedKeys().hasOnly(['players','members'])
             : (r.diff(old).affectedKeys().hasOnly(['players','members','picks'])
               && validPicks(r) && r.picks.diff(old.picks).affectedKeys().hasOnly([me()])));
       }
       function square(n) { return n is int && n>=0 && n<64; }
+      function linked(r) {
+        let p = getAfter(profile()).data;
+        return me() in r.members && p.room == code && p.get('round',0) == r.get('round',0);
+      }
       function append(old,r) {
         let event = r.log[old.log.size()];
-        return me() in old.members && r.players == old.players
-          && event.keys().hasOnly(['uid','from','to']) && event.uid == me()
+        return event.uid == me() && old.log.size()<1024
           && r.log == old.log.concat([event])
-          && ((event.to == null && event.from == null && leaving()
-                && r.members == old.members.removeAll([me()]))
-            || (r.members == old.members && old.log.size()<512
-                && square(event.to) && (event.from == null || square(event.from))));
+          && (event.kind == 'move'
+            ? (event.keys().hasOnly(['uid','kind','from','to'])
+              && square(event.to) && (event.from == null || square(event.from)))
+            : (event.kind in ['bot','away','back'] && event.keys().hasOnly(['uid','kind'])));
       }
-      // Direct code lookups only. After kickoff only active members may read.
+      function restart(old,r) {
+        let id = string(old.get('round',0));
+        let history = /databases/$(database)/documents/sparkRooms/$(code)/rounds/$(id);
+        return r.round == old.get('round',0)+1
+          && (old.get('version',0) != 4 || old.log.size()>=64)
+          && r.log == [{'uid':me(),'kind':'back'}]
+          && !exists(history) && getAfter(history).data.log == old.log;
+      }
+      function play(old,r) {
+        let changed=r.diff(old).affectedKeys();
+        return linked(r) && changed.hasOnly(['log','round'])
+          && (changed.hasAny(['round']) ? restart(old,r) : append(old,r));
+      }
+      function updateName(old,r) {
+        return me() in old.members && getAfter(profile()).data.room == code
+          && r.names.diff(old.get('names',{})).affectedKeys().hasOnly([me()])
+          && r.names[me()] == getAfter(profile()).data.name;
+      }
+      match /rounds/{id} {
+        function archive(data) {
+          let before=get(room(code)).data;
+          return me() in before.members && data.keys().hasOnly(['round','log'])
+            && data.round==before.get('round',0) && id==string(data.round)
+            && data.log==before.log && getAfter(room(code)).data.round==data.round+1;
+        }
+        allow get: if signed() && me() in get(room(code)).data.members;
+        allow create: if signed() && archive(request.resource.data);
+      }
+      function updateRoom(old,r) {
+        return r.members.size()>0 && (r.diff(old).affectedKeys().hasOnly(['names'])
+          ? updateName(old,r)
+          : (started(old) ? play(old,r)
+            : (me() in old.members && !(me() in r.members)
+              ? leaveLobby(old,r) : ('started' in old && lobby(old,r)))));
+      }
       allow get: if signed() && validCode(code) && (resource == null
         || me() in resource.data.members || !started(resource.data));
       allow create: if signed() && createRoom(request.resource.data);
-      allow update: if signed() && request.resource.data.members.size()>0
-        && (started(resource.data)
-          ? (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members','log'])
-            && append(resource.data,request.resource.data))
-          : (me() in resource.data.members && !(me() in request.resource.data.members)
-            ? leaveLobby(resource.data,request.resource.data)
-            : ('started' in resource.data && lobby(resource.data,request.resource.data))));
-      allow delete: if signed() && resource.data.members == [me()] && leaving();
+      allow update: if signed() && updateRoom(resource.data, request.resource.data);
+      allow delete: if signed() && resource.data.members == [me()] && !started(resource.data) && leaving();
     }
   }
 }

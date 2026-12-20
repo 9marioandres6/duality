@@ -13,10 +13,10 @@ function adjacent(a,b) {
   return Math.max(Math.abs(a%8-b%8), Math.abs((a>>3)-(b>>3))) === 1
 }
 
-export function moves({board, seats, turn, over, legacyStacks}) {
+export function moves({board, seats, turn, over, legacyStacks, oldPlacement}) {
   if (over) return []
   const color = seats[turn]
-  const own = board.flatMap((cell,i) => cell.at(-1) === color ? [i] : [])
+  const own = board.flatMap((cell,i) => cell[cell.length-1] === color ? [i] : [])
   const result = []
   board.forEach((cell,to) => {
     if (!cell.length && (!own.length || own.some(i => (legacyStacks || board[i].length===1) && adjacent(i,to)))) {
@@ -28,6 +28,10 @@ export function moves({board, seats, turn, over, legacyStacks}) {
       }
     }
   })
+  // A blocked player can restart on any empty square. Captures count as moves.
+  if (!oldPlacement && !result.length) {
+    board.forEach((cell,to)=>{ if (!cell.length) result.push({from:null,to}) })
+  }
   return result
 }
 
@@ -46,7 +50,7 @@ export function act(game,from,to) {
 }
 
 export function scores({board,seats}) {
-  const counts = seats.map(c => board.filter(cell => cell.at(-1) === c).length)
+  const counts = seats.map(c => board.filter(cell => cell[cell.length-1] === c).length)
   return seats.map((_,i) => counts[(i+1)%seats.length] - counts.at(i-1))
 }
 

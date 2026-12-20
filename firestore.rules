@@ -126,7 +126,8 @@ service cloud.firestore {
       }
       function play(old,r) {
         let changed=r.diff(old).affectedKeys();
-        return linked(r) && changed.hasOnly(['log','round'])
+        return linked(r) && changed.hasOnly(['log','round','names'])
+          && (!changed.hasAny(['names']) || updateName(old,r))
           && (changed.hasAny(['round']) ? restart(old,r) : append(old,r));
       }
       function updateName(old,r) {

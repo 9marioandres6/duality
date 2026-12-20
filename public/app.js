@@ -37,7 +37,7 @@ $('account').onclick=()=>{
   $('name-error').textContent=''
   $('profile').showModal()
 }
-$('rename').onsubmit=async e=>{
+$('rename')?.addEventListener('submit',async e=>{
   e.preventDefault()
   const save=$('rename').querySelector('button')
   save.disabled=true
@@ -49,7 +49,7 @@ $('rename').onsubmit=async e=>{
   } finally {
     save.disabled=false
   }
-}
+})
 
 function notice(message) {
   clearTimeout(noticeTimer)

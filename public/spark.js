@@ -194,12 +194,16 @@ export function commands(fs,db,uid) {
           return
         }
       }
+      // A player may have renamed their profile after leaving the results screen.
+      const returning=current.room.players.find(p=>p.uid===uid)
+      const names=returning.name===user.name ? {} : {names:{...doc.names,[uid]:user.name}}
+      const back={uid,kind:'back'}
       if (current.game.over) {
         tx.set(archived(fs,db,code,round),{round,log:doc.log})
-        tx.update(ref,{round:round+1,log:[{uid,kind:'back'}]})
+        tx.update(ref,{...names,round:round+1,log:[back]})
         tx.update(profile,{room:code,round:round+1,points})
       } else {
-        append({kind:'back'})
+        tx.update(ref,{...names,log:[...doc.log,back]})
         tx.update(profile,{room:code,round,points})
       }
     })

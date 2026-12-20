@@ -106,7 +106,9 @@ test('bots cover absent seats, rematches preserve results, points settle once',a
   await send(b,'leave',{code,round:0})
   const points=scores(result)[result.seats.indexOf('Mint')]
   assert.equal((await read('sparkProfiles',b)).points,points)
+  await send(b,'rename',{name:'new_'+b})
   await send(b,'rejoin',{code})
+  assert.equal(replay(await room()).room.players[1].name,'new_'+b)
   assert.equal(replay(await room()).game.away.size,0)
   assert.equal((await read('sparkProfiles',b)).points,points)
   await assert.rejects(send(a,'move',{code,round:0,revision:2,from:null,to:0}),/changed/)

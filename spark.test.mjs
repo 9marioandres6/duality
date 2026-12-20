@@ -46,18 +46,22 @@ async function setup(t,count){
   const send=(uid,action,params={})=>commands(fs,db,uid)({action,...params})
   for(const uid of users) await send(uid,'register',{name:uid})
   await assert.rejects(send('another','register',{name:users[0]}),/taken/)
-  const roles=['Human','Human','Human','Human','Off','Off','Off']
-  const code=await send(users[0],'create',{roles,hidden:true})
+  const code=await send(users[0],'create',{capacity:4,color:'Violet',hidden:true})
   return {users,code,send,read,room:()=>read('sparkRooms',code)}
 }
 
 test('join, locked settings, deterministic replay, stale moves and departures',async t=>{
   const {users,code,send,room,read}=await setup(t,5)
   const [a,b,c,d,e]=users
-  await send(b,'join',{code})
+  await send(b,'join',{code,color:'Blue'})
   await send(a,'leave',{code})
   assert.equal(replay(await room()).game,null)
-  for(const uid of [c,d,e]) await send(uid,'join',{code,hidden:false})
+  assert.match(code,/^[0-9]{6}$/)
+  await assert.rejects(send(c,'join',{code,color:'Blue'}),/taken/)
+  for(const [i,uid] of [c,d,e].entries()) await send(uid,'join',{code,color:['Gold','Mint','Pink'][i],hidden:false})
+  await assert.rejects(send(c,'start',{code}),/host/)
+  assert.equal(replay(await room()).game,null)
+  await send(b,'start',{code})
   const doc=await room()
   assert.equal(doc.hidden,true)
   assert.deepEqual(replay(doc),replay(structuredClone(doc)))
@@ -81,8 +85,8 @@ test('bots replay identically and a completed score is credited once',async t=>{
   const {users,send,code,read}=await setup(t,1)
   const [uid]=users
   await send(uid,'leave',{code})
-  const roles=['Human','Random','Random','Off','Off','Off','Off']
-  const match=await send(uid,'create',{roles,hidden:false})
+  const match=await send(uid,'create',{capacity:3,color:'Violet',hidden:false})
+  await send(uid,'start',{code:match})
   for(let i=0;i<191;i++){
     const doc=await read('sparkRooms',match)
     const {room,game}=replay(doc)
@@ -97,4 +101,31 @@ test('bots replay identically and a completed score is credited once',async t=>{
     await send(uid,'move',{code:match,revision:room.revision,...moves(game)[0]})
   }
   assert.fail('game did not finish')
+})
+
+test('a solo host can start every room size, with one frame per automated turn',()=>{
+  for (let capacity=3;capacity<=7;capacity++){
+    const doc={capacity,seed:12345,players:[{uid:'a',name:'abc'}],members:['a'],
+      picks:{a:'Lime'},started:true,hidden:true,log:[]}
+    const {game,frames}=replay(doc,true)
+    assert.equal(game.seats.length,capacity)
+    assert.equal(game.bots.size,capacity-1)
+    assert.equal(game.seats[game.turn],'Lime')
+    assert.equal(game.hidden,true)
+    for (const [i,frame] of frames.entries()) {
+      assert.equal(frame.board.flat().length,i)
+      assert.ok(frame.bots.has(frame.seats[frame.turn]))
+    }
+    assert.equal(frames.length,game.board.flat().length)
+    assert.deepEqual(game,replay(doc).game)
+  }
+})
+
+test('ten-character games preserve the earlier assignment and rules',()=>{
+  const doc={roles:['Human','Random','Random','Off','Off','Off','Off'],
+    players:[{name:'abc',uid:'a'}],hidden:false,log:[],seed:42}
+  const {game,room}=replay(doc)
+  assert.ok(game.legacyStacks)
+  assert.equal(room.players[0].color,'Violet')
+  assert.equal(game.seats.length,3)
 })

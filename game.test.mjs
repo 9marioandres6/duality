@@ -17,19 +17,24 @@ test('diagonal capture locks a stack and permits free re-entry',()=>{
   assert.deepEqual(scores(game),[0,-1,1])
   assert.ok(act(game,null,63))
   assert.ok(act(game,null,10))
+  assert.ok(game.passed.includes('A'))
+  game.turn=0
+  assert.deepEqual(moves(game),[])
+  game.board[63]=['A']
   assert.equal(act(game,9,10),false)
-  assert.ok(act(game,null,18))
+  assert.equal(act(game,null,18),false)
+  assert.ok(act(game,null,62))
 })
 
 test('skip blocked players and finish only when everyone is blocked',()=>{
   const game=fixture()
   game.board=game.board.map(()=>['A','B'])
-  game.board[1]=['A','C']
+  game.board[1]=['B','B']
   game.board[8]=['B','A']
-  game.board[9]=['A','C']
+  game.board[9]=['B','A']
   game.board[0]=[]
   game.board[2]=[]
-  game.board[3]=['B','A']
+  game.board[3]=['A']
   assert.ok(act(game,null,2))
   assert.deepEqual(game.passed,['B'])
   assert.ok(act(game,null,0))
@@ -87,4 +92,14 @@ test('leaving closes the circle and preserves permanent stacks',()=>{
   assert.deepEqual(scores(game),[0,-1,1])
   leaveSeat(game,'C')
   assert.ok(game.over && game.cancelled)
+})
+
+test('a full tile scores but cannot anchor a placement or give free re-entry',()=>{
+  const game=fixture()
+  game.board[27]=['C','A']
+  assert.deepEqual(scores(game),[0,-1,1])
+  assert.equal(moves(game).length,0)
+  game.board[29]=['A']
+  assert.equal(act(game,null,26),false)
+  assert.equal(act(game,null,28),true)
 })

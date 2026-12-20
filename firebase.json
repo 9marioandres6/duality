@@ -1,4 +1,4 @@
 {
-  "hosting":{"public":"public"},
+  "hosting":{"public":"public","headers":[{"source":"**","headers":[{"key":"Cache-Control","value":"no-cache"}]}]},
   "firestore":{"rules":"firestore.rules"}
 }

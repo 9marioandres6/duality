@@ -13,13 +13,13 @@ function adjacent(a,b) {
   return Math.max(Math.abs(a%8-b%8), Math.abs((a>>3)-(b>>3))) === 1
 }
 
-export function moves({board, seats, turn, over}) {
+export function moves({board, seats, turn, over, legacyStacks}) {
   if (over) return []
   const color = seats[turn]
   const own = board.flatMap((cell,i) => cell.at(-1) === color ? [i] : [])
   const result = []
   board.forEach((cell,to) => {
-    if (!cell.length && (!own.length || own.some(i => adjacent(i,to)))) {
+    if (!cell.length && (!own.length || own.some(i => (legacyStacks || board[i].length===1) && adjacent(i,to)))) {
       result.push({from:null,to})
     }
     if (cell.length === 1 && cell[0] !== color) {

@@ -1,6 +1,6 @@
 # Duality on Firebase Spark
 
-Local play supports humans and random opponents sharing a device. Google sign-in
+Play solo with bots or invite friends on separate devices. Google sign-in
 uses the Firebase Hosting web configuration. Online play uses the default
 Firestore database. No Cloud Functions, service account key or billing upgrade
 is required by the Spark version.
@@ -25,19 +25,26 @@ access to the Spark collections. Publish after the checks pass:
 npx --yes firebase-tools@16.0.1 deploy --only firestore:rules,hosting --project dualidad-1cd03
 ```
 
-The optional GitHub workflow only updates Hosting. Manual deployment of rules
+Pushing to duality-release triggers the emulator checks. The optional manual publishing workflow only updates Hosting. Manual deployment of rules
 requires an authorized project account. Test online play with two Google
 accounts and a bot in the same room.
 
 ## How rooms work
 
-Choose Online rooms, reserve a unique handle and join with a code or create a
-room. The creator takes the first Human seat, then invitees take the remaining
-Human seats in order. The last join starts play. Settings lock on creation.
-Anyone signed in with a code can read its waiting lobby, including handles and
-Firebase user IDs. Only members can read a started game. Room listing is denied.
+Choose a handle on first sign-in. New game opens the seat count (3–7),
+color and score settings. Share the six-digit code from the lobby.
+Guests enter the code and choose a remaining color. The first member is host.
+If the host leaves the lobby, the next member becomes host. Only the host
+can start. Unfilled seats become random players. The turn wheel keeps you
+at the bottom with your scoring neighbors on either side.
 
-Each account has at most one online room. Reopen Online rooms to resume.
+Signed-in users with the code can read the lobby, including handles and Firebase
+user IDs. Six digits are guessable. Use this for casual games. Only members
+can read a started match. Room listing is denied. Existing ten-character
+matches keep the previous rules and seating. Old waiting rooms can be left
+to create a new six-digit room.
+
+Each account has at most one online room. Sign back in to resume.
 Disconnecting keeps a seat, so a disconnected player can stall a game.
 Leaving before start frees a seat. Leaving after start removes single pieces,
 leaves stacks locked and closes the seating circle. Below three seats the match
@@ -46,7 +53,7 @@ completed game's results adds the signed final score to the player's profile.
 
 Clients listen to their profile and their room. Each human turn uses a Firestore
 transaction to append an action. Every device replays the same moves and seeded
-random bot turns. Keep replay semantics stable for active matches. Rules protect
+random bot turns. Each new bot turn is shown for two seconds. Keep replay semantics stable for active matches. Rules protect
 settings, player identity and past actions. Clients ignore illegal or out-of-turn
 moves during replay. Rules cannot independently verify the board or final score.
 An abusive member can append junk actions up to the 512-entry move limit, and

@@ -56,34 +56,43 @@ accounts and a bot in the same room.
 
 ## How rooms work
 
-Choose a handle on first sign-in. New game opens the seat count (3–7),
-color and score settings. Share the six-digit code from the lobby.
+Your first handle comes from the part of your Google email before the @ sign.
+A suffix breaks ties. Change it in My profile. Create Room opens the seat
+count (3–7), color and score settings. Share the six-digit code from the lobby.
 Guests enter the code and choose a remaining color. The first member is host.
 If the host leaves the lobby, the next member becomes host. Only the host
 can start. Unfilled seats become random players. The turn wheel keeps you
 at the bottom with your scoring neighbors on either side.
 
+If neither adjacent placement nor capture is possible, play on any empty
+square. With no empty squares, players without a capture pass. The game ends
+when the board has no empty squares and nobody can capture.
+
+Each account has one current room. Leave game hands your seat to a bot.
+Return from the home card to take control again. Closing the browser or
+signing out without choosing Leave game can stall the game on your turn.
+Bots run from connected browsers, including the home card, with a one-second
+delay per turn. Background tabs, connectivity and transaction time can add
+latency. Play pauses when nobody has the game or card open.
+
+Leave and Play again both add your completed round's score to your profile.
+The first rematch archives the previous log and starts a new round under
+the same code. Everyone else keeps their results and a bot covers their
+color until they join. Members who left the results can enter the code again.
+
 Signed-in users with the code can read the lobby, including handles and Firebase
-user IDs. Six digits are guessable. Use this for casual games. Only members
-can read a started match. Room listing is denied. Existing ten-character
-matches keep the previous rules and seating. Old waiting rooms can be left
-to create a new six-digit room.
+user IDs. Six digits are guessable. Only room members can read started games
+and archives. Listing is denied. Rooms and archived rounds persist for reentry.
+Older logs use their original rules to reconstruct previously played moves.
 
-Each account has at most one online room. Sign back in to resume.
-Disconnecting keeps a seat, so a disconnected player can stall a game.
-Leaving before start frees a seat. Leaving after start removes single pieces,
-leaves stacks locked and closes the seating circle. Below three seats the match
-closes without points. The last human to leave deletes the room. Closing a
-completed game's results adds the signed final score to the player's profile.
-
-Clients listen to their profile and their room. Each human turn uses a Firestore
-transaction to append an action. Every device replays the same moves and seeded
-random bot turns. Each new bot turn is shown for two seconds. Keep replay semantics stable for active matches. Rules protect
-settings, player identity and past actions. Clients ignore illegal or out-of-turn
-moves during replay. Rules cannot independently verify the board or final score.
-An abusive member can append junk actions up to the 512-entry move limit, and
-a modified client can misreport its own score by up to 64 points per match.
-Bots are predictable and hidden scores are derivable. Use with trusted friends.
+Each turn uses a Firestore transaction to append an action. Every device
+replays the same moves and seeded bot turns. Keep replay semantics stable.
+Rules protect settings, player identity and past actions. Clients ignore
+illegal or out-of-turn moves during replay. Rules cannot independently verify
+the board, end of play or final score. A modified client can submit spurious
+actions up to the 1,024-entry limit, restart a game early or falsify its own
+points. Bots are predictable and hidden scores are derivable. Use with trusted
+friends.
 
 Watch Firestore reads, writes and storage in the Firebase console. Listener
 updates and rules lookups also consume quota. Exhausting Spark quotas can

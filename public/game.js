@@ -51,7 +51,7 @@ export function act(game,from,to) {
 
 export function scores({board,seats}) {
   const counts = seats.map(c => board.filter(cell => cell[cell.length-1] === c).length)
-  return seats.map((_,i) => counts[(i+1)%seats.length] - counts.at(i-1))
+  return seats.map((_,i) => counts[(i+1)%seats.length] - counts[(i+seats.length-1)%seats.length])
 }
 
 // Each legal placement and each distinct capture has equal probability.

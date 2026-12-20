@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Duality</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=4">
 <body>
 <main id="welcome">
   <div class="art" aria-hidden="true"><div id="tiles"></div></div>
@@ -42,7 +42,11 @@
   <dialog id="profile" aria-label="My profile">
     <form method="dialog"><button aria-label="Close">×</button></form>
     <small>My profile</small>
-    <h2 id="username"></h2>
+    <form id="rename">
+      <label class="field">@<input id="username" aria-label="Username" pattern="[a-zA-Z0-9_]{3,18}" minlength="3" maxlength="18" required title="3–18 letters, digits or underscores" autocomplete="username"></label>
+      <div id="name-error" role="alert"></div>
+      <button class="primary">Save name</button>
+    </form>
     <p id="points"></p>
   </dialog>
   <dialog id="rules" aria-label="Rules">
@@ -52,22 +56,22 @@
     <h3>Win with your neighbors</h3>
     <p>Count the visible tokens of the player on your left, then subtract those of the player on your right. Your own tokens and all other colors are worth zero to you. For example, 8 on your left and 5 on your right give you 3 points.</p>
     <h3>Set up</h3>
-    <p>Pick 3–7 players and your token color. Share the six-digit code so friends can choose an available color. The host starts the game and bots fill open seats. Each bot takes two seconds.</p>
+    <p>Pick 3–7 players and your token color. Share the six-digit code so friends can choose an available color. The host starts the game and bots fill open seats. Bots move once per second.</p>
     <p>Seating and the first turn are random. You sit at the bottom of the circle. Play goes clockwise toward your left. The separated slice shows whose turn it is.</p>
     <h3>Take one action</h3>
-    <p><b>Place.</b> Tap an empty square next to a single token of your color. Diagonals count. If you have no visible tokens, choose any empty square.</p>
+    <p><b>Place.</b> Tap an empty square next to a single token of your color. Diagonals count. If you have no legal placement or capture, you may place on any empty square.</p>
     <p><b>Capture.</b> Select a single token of yours, then an adjacent single opponent token, including diagonally. Move onto it, leaving the original square empty. Tap your selected token again to cancel.</p>
     <h3>Stacks are permanent</h3>
-    <p>Neither token in a stack can move or be captured. The top token counts for scoring. You cannot place next to a stack unless a single token of your color also borders the square. If your only visible tokens are on stacks, you must pass. Two tokens fill a square.</p>
+    <p>Neither token in a stack can move or be captured. The top token counts for scoring. Stacks never anchor placements. Two tokens fill a square.</p>
     <h3>Online rooms</h3>
-    <p>Settings lock on creation. Sign back in to resume. Close the results to add your final score to your career points. These are casual scores.</p>
+    <p>Settings lock on creation. Choose Leave or Play again to add the finished round’s score to your career points. These are casual scores.</p>
     <h3>Leaving</h3>
-    <p>Leaving clears your single tokens. Full squares stay locked, marked by a light background. Your neighbors become adjacent. With fewer than three players, including bots, the match closes without points.</p>
+    <p>Leave game lets a bot play your color. Return from the card on your home screen. Play again starts another round under the same code. Other players keep their results until they join. If you leave after a round, enter the same code to return.</p>
     <h3>End of play</h3>
-    <p>Turns pass automatically only when no move is possible. When nobody can place or capture, reveal all scores. Everyone tied for the highest score wins.</p>
+    <p>While empty squares remain, nobody passes. When the board has no empty squares, players without a capture pass. The game ends only when no square is empty and nobody can capture. Everyone tied for the highest score wins.</p>
   </dialog>
 </section>
 <div id="notice" role="alert"></div>
-<script type="module" src="app.js"></script>
+<script type="module" src="app.js?v=4"></script>
 </body>
 </html>

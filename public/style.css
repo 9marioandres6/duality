@@ -36,9 +36,9 @@ nav button {text-align:left;width:100%;font-weight:500;padding:12px 14px}
 #logout {color:#ffaea8}
 dialog {width:min(540px,92vw);max-height:85dvh;text-align:left;padding:24px;color:inherit;overflow-wrap:anywhere}
 dialog::backdrop {background:#050414bb;backdrop-filter:blur(6px)}
-dialog form {position:sticky;float:right;top:0}
-dialog button {background:#3a3759;font-size:23px;padding:2px 12px}
-dialog button:hover:enabled {background:#4f4d70}
+dialog form[method=dialog] {position:sticky;float:right;top:0}
+dialog form[method=dialog] button {background:#3a3759;font-size:23px;padding:2px 12px}
+dialog form[method=dialog] button:hover:enabled {background:#4f4d70}
 small {text-transform:uppercase;letter-spacing:.14em;color:#c7baff;font-weight:700;font-size:12px}
 h2 {font-size:clamp(30px,5vw,40px);letter-spacing:-.05em;line-height:1.18;margin:0 0 32px}
 dialog h2 {margin:8px 0 16px}
@@ -85,10 +85,9 @@ legend {text-align:left;font-size:15px;font-weight:600;color:#d2cce6;margin-bott
 #play:has(.match) {padding:0 10px;align-items:start}
 .match {width:100%;min-width:0;--diameter:clamp(166px,25svh,230px)}
 .wheel {display:block;height:var(--diameter);max-width:100%;margin:0 auto 10px;overflow:visible}
-.slice path {stroke:#100f21;stroke-width:3;stroke-linejoin:round}
+.slice path {stroke:none}
 .slice text {font-size:15px;font-weight:620;dominant-baseline:central}
 .slice .score {fill:#120f24;font-size:20px;font-weight:800;text-anchor:middle}
-.slice.active path {stroke:#fff;stroke-width:2}
 .board {display:grid;grid-template-columns:repeat(8,1fr);gap:3px;width:min(100%,580px,max(300px,100svh - var(--bar) - var(--diameter) - 75px));padding:5px;border-radius:14px;background:#282739;margin:auto;box-shadow:0 16px 50px #0003}
 .board button {padding:0;aspect-ratio:1;border-radius:12%;background:#080b15}
 .board button:enabled:hover {background:#343649}
@@ -111,4 +110,28 @@ legend {text-align:left;font-size:15px;font-weight:600;color:#d2cce6;margin-bott
   .colors {gap:2px}
   .colors input:checked+i {outline-offset:3px}
   #back {top:-4px}
+}
+#resume {display:flex;align-items:center;width:100%;gap:16px;text-align:left;background:#ffffff0d;border:1px solid #ad9cfa70;padding:20px;border-radius:18px}
+#resume i {flex:0 0 36px}
+#resume b {display:block;font-size:19px;margin-top:3px}
+#resume span:last-child {margin-left:auto;font-size:24px}
+#again {width:min(100%,280px);min-height:48px;margin:16px auto 0}
+#rename {margin-top:28px}
+#name-error {color:#ffa6a3}
+#name-error:not(:empty) {margin-top:10px}
+#play {grid-template-columns:minmax(0,1fr)}
+#profile,#rules {max-width:94vw}
+dialog:not([open]) {display:none}
+@supports not (height:100svh) {
+  #play {min-height:calc(100vh - var(--bar))}
+  #welcome {min-height:100vh}
+  .board {width:min(100%,55vh)}
+  dialog {max-height:85vh}
+}
+@media(max-width:360px) {
+  #resume {padding:16px 12px;gap:10px}
+  #resume small {font-size:10px;letter-spacing:.08em}
+  #resume b {font-size:17px}
+  .panel h2 {font-size:25px}
+  #back {padding:5px}
 }

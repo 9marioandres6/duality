@@ -1,7 +1,9 @@
-import {commands, replay, RoomError, available} from './spark.js'
-import {moves, scores, colors} from './game.js'
+import {commands, replay, RoomError, available, archived, automatic, defaultName} from './spark.js?v=4'
+import {moves, scores, colors} from './game.js?v=4'
 
 const $ = id => document.getElementById(id)
+// An older cached HTML shell can still request the unversioned script.
+if (!$('rename') && location.search!=='?v=4') location.replace('/?v=4')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#1ec9ff', Pink:'#ff80cf', Lime:'#aff16a'}
 
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''
@@ -9,7 +11,7 @@ const pattern = {1:'Mint',4:'Violet',6:'Coral',9:'Mint',11:'Violet',14:'Coral'}
 $('tiles').innerHTML = Array.from({length:16},(_,i)=>`<div>${token(pattern[i])}</div>`).join('')
 const play = $('play')
 let uid, profile, db, fs, sendCommand
-let stopProfile, stopRoom, stopPreview, botTimer, noticeTimer
+let stopProfile, stopRoom, stopPreview, botTimer, noticeTimer, loadTimer
 let code, room, game, selected
 let session=0, busy=false
 
@@ -29,9 +31,24 @@ document.addEventListener('keydown',e=>{
 })
 $('how').onclick=()=>$('rules').showModal()
 $('account').onclick=()=>{
-  $('username').textContent=profile?'@'+profile.name:'Choose your name'
-  $('points').textContent=profile?profile.points+' career points':''
+  if (!profile) return
+  $('username').value=profile.name
+  $('points').textContent=profile.points+' career points'
+  $('name-error').textContent=''
   $('profile').showModal()
+}
+$('rename').onsubmit=async e=>{
+  e.preventDefault()
+  const save=$('rename').querySelector('button')
+  save.disabled=true
+  try {
+    await sendCommand({action:'rename',name:$('username').value.toLowerCase().trim()})
+    $('profile').close()
+  } catch(err) {
+    $('name-error').textContent=err instanceof RoomError?err.message:'Could not save. Try again.'
+  } finally {
+    save.disabled=false
+  }
 }
 
 function notice(message) {
@@ -51,12 +68,13 @@ function clearRoom() {
   stopRoom=stopPreview=game=room=code=selected=null
 }
 function disconnect() {
+  clearTimeout(loadTimer)
   session++
   clearRoom()
   stopProfile?.()
   stopProfile=profile=null
   busy=false
-  play.replaceChildren()
+  play.textContent=''
   menu(false)
   document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close())
   notice('')
@@ -66,76 +84,137 @@ async function send(action,params={}) {
   const current=session
   busy=true
   try {
-    await sendCommand({action,code,...params})
+    await sendCommand({action,code,round:room?.round??0,...params})
   } catch(err) {
     if (current===session) failure(err)
   } finally {
     if (current===session) busy=false
   }
 }
+function loading() {
+  clearTimeout(loadTimer)
+  play.innerHTML='<div class="loader" role="status" aria-label="Loading"></div>'
+  loadTimer=setTimeout(()=>{
+    if (play.querySelector('.loader')) recover()
+  },12000)
+}
+function recover(err) {
+  if(err) console.error(err)
+  play.innerHTML='<section class="panel"><p>Could not load the game.</p><button class="primary">Retry</button></section>'
+  play.querySelector('button').onclick=()=>location.reload()
+}
+function scheduleBot(lastEvent) {
+  clearTimeout(botTimer)
+  if (!game || !automatic(game)) return
+  const current=session, revision=room.revision, round=room.round
+  const watching=code
+  // Give one device the first attempt. Other players cover a sleeping tab.
+  const priority=p=>(game.away.has(p.color)?2:0)+(lastEvent?.uid===p.uid?0:1)
+  const rank=[...room.players].sort((a,b)=>priority(a)-priority(b)).findIndex(p=>p.uid===uid)
+  const unchanged=()=>current===session && watching===code && room?.round===round && room.revision===revision
+  botTimer=setTimeout(async()=>{
+    if (!unchanged()) return
+    try {
+      await sendCommand({action:'bot',code,round,revision})
+    } catch(err) {
+      if (unchanged()) failure(err)
+    }
+    // An interrupted request or temporarily disconnected listener can retry safely.
+    if (unchanged()) scheduleBot(lastEvent)
+  },1000+rank*400)
+}
+
+function watchRoom(current,watching,viewed) {
+  const active=()=>current===session && watching===code && viewed===(profile?.round??0)
+  stopRoom=fs.onSnapshot(fs.doc(db,'sparkRooms',watching),async snapshot=>{
+    if(!active()) return
+    try {
+      let doc=snapshot.data()
+      if (!doc?.members.includes(uid)) return recover()
+      if ((doc.round??0)<viewed) return
+      if ((doc.round??0)>viewed) {
+        // This round is immutable. The profile listener follows the player into the next one.
+        stopRoom()
+        stopRoom=null
+        const saved=await fs.getDoc(archived(fs,db,watching,viewed))
+        if(!active()) return
+        if(!saved.exists()) return recover()
+        doc={...doc,...saved.data()}
+      }
+      const state=replay(doc)
+      room=state.room
+      game=state.game
+      selected=null
+      if (!game) return lobby(doc)
+      scheduleBot(doc.log[doc.log.length-1])
+      const me=room.players.find(p=>p.uid===uid).color
+      if (game.away.has(me) && !(game.over && $('again'))) return home(me)
+      draw()
+    } catch(err) { if (active()) recover(err) }
+  },err=>{ if(active()) recover(err) })
+}
+
 function signIn(user) {
   uid=user.uid
   sendCommand=commands(fs,db,uid)
   const current=session
-  play.innerHTML='<div class="loader" role="status" aria-label="Loading"></div>'
-  stopProfile=fs.onSnapshot(fs.doc(db,'sparkProfiles',uid),snap=>{
+  loading()
+  stopProfile=fs.onSnapshot(fs.doc(db,'sparkProfiles',uid),async snap=>{
     if (current!==session) return
-    profile=snap.data()
-    if (!profile) return register()
-    if (profile.room && code===profile.room) return
-    clearRoom()
-    if (!profile.room) return home()
-    code=profile.room
-    const watching=code
-    stopRoom=fs.onSnapshot(fs.doc(db,'sparkRooms',code),snapshot=>{
-      if (current!==session || watching!==code || !snapshot.exists()) return
-      const doc=snapshot.data()
-      if (!doc.members.includes(uid)) return
-      clearTimeout(botTimer)
-      const state=replay(doc,true)
-      room=state.room
-      selected=null
-      if (!state.game) return lobby(doc)
-      function advance() {
-        game=state.frames.shift() ?? state.game
-        draw()
-        if (game!==state.game) botTimer=setTimeout(advance,2000)
+    try {
+      const previous=profile
+      profile=snap.data()
+      if (!profile) {
+        await sendCommand({action:'register',name:defaultName(user.email),auto:true})
+        return
       }
-      advance()
-    },err=>{
-      if (current===session && code===watching) failure(err)
-    })
-  },err=>{
-    if (current!==session) return
-    failure(err)
-    play.innerHTML='<button class="primary">Retry</button>'
-    play.firstChild.onclick=()=>signIn(user)
-  })
+      const viewed=profile.round??0
+      if (code && code===profile.room && viewed===(previous?.round??0)) {
+        if ($('greeting')) $('greeting').textContent='@'+profile.name
+        return
+      }
+      if (previous && !code && !profile.room && previous.name!==profile.name) {
+        if ($('greeting')) $('greeting').textContent='@'+profile.name
+        return
+      }
+      clearRoom()
+      if (!profile.room) return home()
+      loading()
+      code=profile.room
+      watchRoom(current,code,viewed)
+    } catch(err) { if(current===session) recover(err) }
+  },err=>{ if(current===session) recover(err) })
 }
-function register() {
-  play.innerHTML=`<section class="panel">
-    <h2>Choose your name</h2>
-    <form id="register">
-      <label class="field">@<input aria-label="Username" required pattern="[a-zA-Z0-9_]{3,18}" maxlength="18"
-        title="3–18 letters, digits or underscores" placeholder="your_name" autocomplete="username"></label>
-      <button class="primary">Save profile</button>
-    </form></section>`
-  $('register').onsubmit=e=>{
-    e.preventDefault()
-    send('register',{name:e.target.querySelector('input').value.toLowerCase()})
-  }
-}
-function home() {
+
+function home(me) {
   stopPreview?.()
   stopPreview=null
+  const card=me && game
+  if (card && $('resume')) {
+    $('return-label').textContent=game.over?'View results':'Return to game'
+    return
+  }
   play.innerHTML=`<section class="home">
-    <h2>Hello, <span>@${profile.name}</span></h2>
+    <h2>Hello, <span id="greeting">@${profile.name}</span></h2>
+    ${card?`<button id="resume">
+      ${token(me)}
+      <span><small>Room ${code} · Round ${room.round+1}</small>
+      <b id="return-label">${game.over?'View results':'Return to game'}</b></span>
+      <span aria-hidden="true">→</span>
+    </button>`:`
     <form class="field" id="join">
       <input aria-label="Room code" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Enter room code" autocomplete="off">
       <button aria-label="Join room" title="Join room">→</button>
     </form>
-    <button id="new" class="primary"><span aria-hidden="true">＋</span> New game</button>
+    <button id="new" class="primary"><span aria-hidden="true">＋</span> Create Room</button>`}
     </section>`
+  if (card) {
+    $('resume').onclick=()=>{
+      if(game.over) draw()
+      else send('back')
+    }
+    return
+  }
   $('new').onclick=()=>configure()
   const input=$('join').querySelector('input')
   input.oninput=()=>input.value=input.value.replace(/\D/g,'')
@@ -155,7 +234,13 @@ function preview(invite) {
   stopPreview=fs.onSnapshot(fs.doc(db,'sparkRooms',invite),snap=>{
     if (code || !profile) return
     const doc=snap.data()
-    if (doc?.members.includes(uid)) return
+    if (doc?.members.includes(uid)) {
+      if (doc.started) {
+        stopPreview?.()
+        send('rejoin',{code:invite})
+      }
+      return
+    }
     try {
       const options=available(doc)
       pick=configure(invite,options,pick?.value)
@@ -166,7 +251,7 @@ function configure(invite,options=colors,previous) {
   const chosen=options.includes(previous)?previous:options[0]
   play.innerHTML=`<section class="panel">
     <button id="back" aria-label="Back">←</button>
-    <h2>${invite?'Room '+invite:'New game'}</h2>
+    <h2>${invite?'Room '+invite:'Create Room'}</h2>
     <form id="config">
       ${invite?'':`<fieldset><legend>Players</legend><div class="counts">
         ${[3,4,5,6,7].map(n=>`<label><input type="radio" name="count" value="${n}" ${n===5?'checked':''}><span>${n}</span></label>`).join('')}
@@ -175,9 +260,9 @@ function configure(invite,options=colors,previous) {
         ${options.map(c=>`<label title="${c}"><input type="radio" aria-label="${c}" name="color" value="${c}" ${chosen===c?'checked':''}>${token(c)}</label>`).join('')}
       </div></fieldset>
       ${invite?'':'<label class="toggle"><input type="checkbox" name="hide"> Hide scores until the end</label>'}
-      <button class="primary">${invite?'Join room':'Create room'}</button>
+      <button class="primary">${invite?'Join room':'Create Room'}</button>
     </form></section>`
-  $('back').onclick=home
+  $('back').onclick=()=>home()
   const fields=$('config').elements
   $('config').onsubmit=e=>{
     e.preventDefault()
@@ -212,7 +297,7 @@ function lobby(doc) {
 
 function playerName(color) {
   const p=room.players.find(p=>p.color===color)
-  return p?'@'+p.name:color+' bot'
+  return p?'@'+p.name+(game.away.has(color)&&!game.over?' · bot':''):color+' bot'
 }
 
 // SVG angles increase clockwise. The next seat is left of the bottom seat.
@@ -255,9 +340,10 @@ function draw() {
       const target=legal.some(m=>m.from===selected && m.to===i)
       const source=legal.some(m=>m.from===i)
       const state=i===selected?'selected':target?cell.length?'target':'dot':source?'source':''
-      return `<button class="${state}${cell.length===2?' full':''}" aria-label="${'ABCDEFGH'[i%8]}${1+(i>>3)} ${cell.at(-1)||'empty'}${cell.length===2?' full':''}" ${target||source?'':'disabled'}>${token(cell.at(-1))}</button>`
+      return `<button class="${state}${cell.length===2?' full':''}" aria-label="${'ABCDEFGH'[i%8]}${1+(i>>3)} ${cell[cell.length-1]||'empty'}${cell.length===2?' full':''}" ${target||source?'':'disabled'}>${token(cell[cell.length-1])}</button>`
     }).join('')}</div>
-    <button id="leave">${over?'Close results':'Leave game'}</button>
+    ${over?'<button class="primary" id="again">Play again</button>':''}
+    <button id="leave">${over?'Leave':'Leave game'}</button>
   </section>`
   play.querySelectorAll('.board button').forEach((btn,i)=>btn.onclick=()=>{
     if (busy) return
@@ -267,9 +353,8 @@ function draw() {
     selected=selected===i?null:i
     draw()
   })
-  $('leave').onclick=()=>{
-    if (over || confirm('Leave this game? You cannot rejoin.')) send('leave')
-  }
+  if (over) $('again').onclick=()=>send('again')
+  $('leave').onclick=()=>send(over?'leave':'away')
 }
 
 async function connect() {
@@ -288,7 +373,9 @@ async function connect() {
     $('app').hidden = !user
     $('error').textContent = ''
     disconnect()
-    if (user) signIn(user)
+    if (user) {
+      try { signIn(user) } catch(err) { recover(err) }
+    }
   })
   $('logout').onclick = () => authSDK.signOut(auth).catch(()=>alert('Sign-out failed. Please try again.'))
   return () => authSDK.signInWithPopup(auth,new authSDK.GoogleAuthProvider())

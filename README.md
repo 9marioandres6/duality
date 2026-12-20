@@ -57,32 +57,41 @@ accounts and a bot in the same room.
 ## How rooms work
 
 Your first handle comes from the part of your Google email before the @ sign.
-A suffix breaks ties. Change it in My profile. Create Room opens the seat
-count (3–7), color and score settings. Share the six-digit code from the lobby.
+A suffix breaks ties. Edits in My profile autosave. Create Room opens the seat
+count (3–7), color, win condition and score visibility. Share the six-digit code from the lobby.
 Guests enter the code and choose a remaining color. The first member is host.
 If the host leaves the lobby, the next member becomes host. Only the host
 can start. Unfilled seats become random players. The turn wheel keeps you
 at the bottom with your scoring neighbors on either side.
 
 If neither adjacent placement nor capture is possible, play on any empty
-square. With no empty squares, players without a capture pass. The game ends
-when the board has no empty squares and nobody can capture.
+square. Filling the last empty square immediately ends the round, even if
+a capture is possible. A host can also set a target of 5–15 points. Each move
+checks every player's score against that target. Settings lock at creation.
 
-Each account has one current room. Leave game hands your seat to a bot.
-Return from the home card to take control again. Closing the browser or
-signing out without choosing Leave game can stall the game on your turn.
-Bots run from connected browsers, including the home card, with a one-second
-delay per turn. Background tabs, connectivity and transaction time can add
-latency. Play pauses when nobody has the game or card open.
+Each account may belong to multiple rooms. Only one is open at a time.
+Leave game hands your seat to a bot. The home page keeps Join and Create
+Room available above the cards for current and finished rooms. Closing the
+browser or signing out without choosing Leave game can stall play on your turn.
+Connected members run bot turns for all their rooms with a one-second delay.
+Background tabs, connectivity and transaction time can add latency. Play pauses
+when no member is connected.
 
-Leave and Play again both add your completed round's score to your profile.
+Room cards show every seat's current score unless the host chose to hide it.
+Room and career totals include only completed rounds, including turns covered
+by bots. Each archived round is replayed once per session and combined with
+the latest round when it finishes. Existing profiles keep their pre-upgrade
+career balance. The one outstanding pre-upgrade round, if any, is recorded
+during migration so previously settled rounds are not counted twice.
+
 The first rematch archives the previous log and starts a new round under
 the same code. Everyone else keeps their results and a bot covers their
 color until they join. Members who left the results can enter the code again.
 
 Signed-in users with the code can read the lobby, including handles and Firebase
 user IDs. Six digits are guessable. Only room members can read started games
-and archives. Listing is denied. Rooms and archived rounds persist for reentry.
+and archives. Users may only list rooms where they are members. Rooms and
+archived rounds persist for reentry.
 Older logs use their original rules to reconstruct previously played moves.
 
 Each turn uses a Firestore transaction to append an action. Every device
@@ -90,8 +99,7 @@ replays the same moves and seeded bot turns. Keep replay semantics stable.
 Rules protect settings, player identity and past actions. Clients ignore
 illegal or out-of-turn moves during replay. Rules cannot independently verify
 the board, end of play or final score. A modified client can submit spurious
-actions up to the 1,024-entry limit, restart a game early or falsify its own
-points. Bots are predictable and hidden scores are derivable. Use with trusted
+actions up to the 1,024-entry limit or restart a game early. Bots are predictable and hidden scores are derivable. Use with trusted
 friends.
 
 Watch Firestore reads, writes and storage in the Firebase console. Listener

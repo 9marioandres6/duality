@@ -110,7 +110,8 @@ export function finalScores(game) {
 
 export function readRound(doc,saved) {
   // Archives written before version 5 only contained a log and round number.
-  return replay({...doc,...saved,version:saved.version ?? (doc.version===5?4:doc.version)})
+  const legacy=saved.round===0 && (doc.roles || !saved.log[0]?.kind)
+  return replay({...doc,...saved,version:saved.version ?? (legacy?0:4)})
 }
 
 export function automatic(game) {

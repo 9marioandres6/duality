@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Duality</title>
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 <body>
 <main id="welcome">
   <div class="art" aria-hidden="true"><div id="tiles"></div></div>
@@ -45,7 +45,7 @@
     <form id="rename">
       <label class="field">@<input id="username" aria-label="Username" pattern="[a-zA-Z0-9_]{3,18}" minlength="3" maxlength="18" required title="3–18 letters, digits or underscores" autocomplete="username"></label>
       <div id="name-error" role="alert"></div>
-      <button class="primary">Save name</button>
+      <div id="name-status" role="status"></div>
     </form>
     <p id="points"></p>
   </dialog>
@@ -60,18 +60,18 @@
     <p>Seating and the first turn are random. You sit at the bottom of the circle. Play goes clockwise toward your left. The separated slice shows whose turn it is.</p>
     <h3>Take one action</h3>
     <p><b>Place.</b> Tap an empty square next to a single token of your color. Diagonals count. If you have no legal placement or capture, you may place on any empty square.</p>
-    <p><b>Capture.</b> Select a single token of yours, then an adjacent single opponent token, including diagonally. Move onto it, leaving the original square empty. Tap your selected token again to cancel.</p>
+    <p><b>Capture.</b> Select one of your dotted tokens, then an adjacent single opponent token, including diagonally. Move onto it, leaving the original square empty. Tap your selected token again to cancel.</p>
     <h3>Stacks are permanent</h3>
     <p>Neither token in a stack can move or be captured. The top token counts for scoring. Stacks never anchor placements. Two tokens fill a square.</p>
     <h3>Online rooms</h3>
-    <p>Settings lock on creation. Choose Leave or Play again to add the finished round’s score to your career points. These are casual scores.</p>
+    <p>The host sets the win condition and score visibility when creating the room. Settings then lock. Each finished round adds your score to your room and career totals, including when a bot plays for you. Hidden scores appear at the end. Room totals are always visible.</p>
     <h3>Leaving</h3>
-    <p>Leave game lets a bot play your color. Return from the card on your home screen. Play again starts another round under the same code. Other players keep their results until they join. If you leave after a round, enter the same code to return.</p>
+    <p>Leave game lets a bot play your color. You can join or create other rooms and return from the cards on your home screen. Play again starts another round under the same code. Other players keep their results until they join. If you leave after a round, enter the same code to return.</p>
     <h3>End of play</h3>
-    <p>While empty squares remain, nobody passes. When the board has no empty squares, players without a capture pass. The game ends only when no square is empty and nobody can capture. Everyone tied for the highest score wins.</p>
+    <p>The round ends as soon as the last empty square is filled, even if captures are possible. In points mode, the round also ends as soon as anyone reaches the target of 5–15 points. Another player’s move can make you win. Everyone tied for the highest score wins.</p>
   </dialog>
 </section>
 <div id="notice" role="alert"></div>
-<script type="module" src="app.js?v=4"></script>
+<script type="module" src="app.js?v=5"></script>
 </body>
 </html>

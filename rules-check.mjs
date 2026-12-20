@@ -57,6 +57,16 @@ try {
     await send('alice','bot',{code,round:0,revision:doc.log.length})
   }
   await send('alice','away',{code:other,round:0})
+  for(let i=0;i<190;i++){
+    const doc=(await fs.getDoc(second)).data()
+    if(replay(doc).game.over) break
+    await send('alice','bot',{code:other,round:0,revision:doc.log.length})
+  }
+  await send('alice','rejoin',{code:other})
+  const restarted=(await fs.getDoc(second)).data()
+  assert.equal(restarted.round,1)
+  assert.equal(restarted.target,5)
+  await send('alice','away',{code:other,round:1})
   for (const uid of ids.slice(0,4)) await send(uid,'view',{code})
   await send('alice','again',{code,round:0})
   await send('bob','again',{code,round:0})

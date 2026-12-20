@@ -87,7 +87,7 @@ legend {text-align:left;font-size:15px;font-weight:600;color:#d2cce6;margin-bott
 .wheel {display:block;height:var(--diameter);max-width:100%;margin:0 auto 10px;overflow:visible}
 .slice path {stroke:none}
 .slice text {font-size:15px;font-weight:620;dominant-baseline:central}
-.slice .score {fill:#120f24;font-size:20px;font-weight:800;text-anchor:middle}
+.slice .score {fill:white;paint-order:stroke;stroke:#100d3055;stroke-width:2px;font-size:24px;font-weight:800;text-anchor:middle}
 .board {display:grid;grid-template-columns:repeat(8,1fr);gap:3px;width:min(100%,580px,max(300px,100svh - var(--bar) - var(--diameter) - 75px));padding:5px;border-radius:14px;background:#282739;margin:auto;box-shadow:0 16px 50px #0003}
 .board button {padding:0;aspect-ratio:1;border-radius:12%;background:#080b15}
 .board button:enabled:hover {background:#343649}
@@ -111,10 +111,6 @@ legend {text-align:left;font-size:15px;font-weight:600;color:#d2cce6;margin-bott
   .colors input:checked+i {outline-offset:3px}
   #back {top:-4px}
 }
-#resume {display:flex;align-items:center;width:100%;gap:16px;text-align:left;background:#ffffff0d;border:1px solid #ad9cfa70;padding:20px;border-radius:18px}
-#resume i {flex:0 0 36px}
-#resume b {display:block;font-size:19px;margin-top:3px}
-#resume span:last-child {margin-left:auto;font-size:24px}
 #again {width:min(100%,280px);min-height:48px;margin:16px auto 0}
 #rename {margin-top:28px}
 #name-error {color:#ffa6a3}
@@ -129,9 +125,41 @@ dialog:not([open]) {display:none}
   dialog {max-height:85vh}
 }
 @media(max-width:360px) {
-  #resume {padding:16px 12px;gap:10px}
-  #resume small {font-size:10px;letter-spacing:.08em}
-  #resume b {font-size:17px}
   .panel h2 {font-size:25px}
   #back {padding:5px}
+}
+#career {margin:-26px 0 26px;color:#d6cce9;font-weight:550}
+#name-status {color:#84edd7;font-size:14px;min-height:22px;margin-top:6px}
+#rooms {display:flex;flex-direction:column;gap:16px;text-align:left}
+#rooms:not(:empty) {margin-top:32px}
+.home:has(.room-card) {margin-top:24px;align-self:start}
+.room-card {border:1px solid #b69df74a;border-radius:20px;background:linear-gradient(135deg,#252038,#19182a);padding:18px 20px}
+.room-card.finished {order:1}
+.room-card header {height:auto;padding:0;gap:6px}
+.room-card h3 {margin:0;font-size:19px;letter-spacing:-.03em}
+.room-card small {color:#75efcf;font-size:11px;letter-spacing:.08em}
+.finished small {color:#c8badf}
+.card-meta,.conditions {color:#c6bddb;font-size:14px}
+.score-row {display:grid;grid-template-columns:minmax(0,1fr) 19% 33%;align-items:center;min-height:32px;font-variant-numeric:tabular-nums;text-align:right;font-size:15px}
+.score-row>span:first-child {display:flex;gap:9px;align-items:center;text-align:left;min-width:0}
+.score-row span span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.score-row i {flex:0 0 14px}
+.score-row.self {font-weight:720;color:#d4c3ff}
+.headings {font-size:13px;font-weight:550;color:#beb5d6;border-bottom:1px solid var(--line);margin:10px 0 5px}
+.room-actions {margin-top:14px;display:flex;gap:8px}
+.room-actions button {font-weight:680;font-size:15px;min-height:44px}
+.room-actions .resume {background:#c0a9ff1f;color:#deceff;flex:1}
+.room-actions .resume:hover {background:#c0a9ff34}
+.results {border-color:#ffffff33}
+.win span {font-size:16px}
+#target-control {display:flex;justify-content:center;gap:12px;align-items:center;margin-top:14px}
+#target-control select {font:inherit;font-weight:700;padding:8px 12px;border:1px solid #776693;border-radius:10px;background:#272243;color:white}
+.sign circle {fill:#19172b;stroke:#ffffff66}
+.sign text {dominant-baseline:central;fill:white;font-size:21px;text-anchor:middle;font-weight:700}
+.board .source:after {content:'';position:absolute;inset:42%;background:#151028;border-radius:50%;box-shadow:0 0 0 1.5px #ffffffb0}
+@media(max-width:360px) {
+  .room-card {padding:14px}
+  .score-row {font-size:14px}
+  .headings {font-size:12px}
+  .room-actions button {padding-inline:10px}
 }

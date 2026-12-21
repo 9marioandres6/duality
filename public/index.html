@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Duality</title>
-<link rel="stylesheet" href="style.css?v=6">
+<link rel="stylesheet" href="style.css?v=7">
 <body>
 <main id="welcome">
   <div class="art" aria-hidden="true"><div id="tiles"></div></div>
@@ -26,7 +26,7 @@
       <circle cx="30" cy="10" r="8" fill="#5ceac7"/>
       <circle cx="10" cy="30" r="8" fill="#ff867d"/>
       <rect x="22" y="22" width="16" height="16" rx="5" fill="#b699ff"/>
-    </svg>Duality</strong>
+    </svg>Duality <span id="room-number"></span></strong>
     <div id="actions">
       <button id="more" aria-label="Menu" aria-expanded="false" aria-controls="menu">
         <svg width="6" height="24" fill="currentColor" aria-hidden="true"><circle cx="3" cy="4" r="2"/><circle cx="3" cy="12" r="2"/><circle cx="3" cy="20" r="2"/></svg>
@@ -77,18 +77,20 @@
       </li>
       <li><h3>Stuck? You can still win</h3>
         <p>If you can’t place or capture on your turn, you’re out for the rest of this round. Your slice fades and your turns stop. Your tokens stay, your score keeps changing, and you can still win.</p>
+        <p>When only one player can still take turns, the game fills the squares they can reach automatically. It stops at the point target, a full board, or when no moves are left.</p>
       </li>
       <li><h3>Finish with the most points</h3>
-        <p>The round ends when the last empty square fills or nobody can move. In points mode, it also ends as soon as anyone reaches the host’s target of 5–15 points.</p>
+        <p>The round ends when the last empty square fills or nobody can move. In points mode, it also ends as soon as anyone reaches the host’s target. New rooms offer 6, 9, 12 or 15 points.</p>
         <p>The highest score wins. Tied players share the win. Hidden scores appear now, and everyone’s score goes into their room and career totals.</p>
       </li>
     </ol>
-    <h3>Taking a break</h3>
+    <h3>Restarting or taking a break</h3>
+    <p><b>Restart</b> clears this round without scoring it. If you’re playing with bots alone, it happens right away. With friends, every human player must agree. If anyone declines, play resumes from the same turn.</p>
     <p><b>Leave</b> pauses a round for everyone. Choose <b>Return to game</b> on the home screen to come back. Play resumes when everyone is back.</p>
     <p><b>Play again</b> uses the same room code, colors and settings. The new round waits for all human players to return.</p>
   </dialog>
 </section>
 <div id="notice" role="alert"></div>
-<script type="module" src="app.js?v=6"></script>
+<script type="module" src="app.js?v=7"></script>
 </body>
 </html>

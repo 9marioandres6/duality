@@ -68,10 +68,12 @@ Each player's first token must be isolated, even diagonally. After that, place
 next to a round token of your color or capture a neighboring single opponent.
 A locked stack shows only the top color as a square. A player without a legal
 move on their turn stops playing for the round. The seating circle, tokens
-and scores stay in play. Even an eliminated player can win.
+and scores stay in play. Even an eliminated player can win. When only one
+player remains, the game automatically plays their remaining legal moves,
+preferring placements and checking the win condition after each move.
 
 Filling the last empty square or running out of moves ends the round. A host
-can also set a target of 5–15 points. Each move checks every player's score
+can also set a target of 6, 9, 12 or 15 points. Each move checks every player's score
 against that target. Settings lock at creation.
 
 Each account may belong to multiple rooms. Only one is open at a time.
@@ -80,8 +82,9 @@ without selecting Leave does not send a departure event. The game still
 waits for the disconnected player on their turn. Connected browsers schedule
 bot turns with a one-second delay. Network latency and throttling can add time.
 
-Home shows all ongoing rooms and five finished rooms at a time. New moves
-record the server time for sorting. Older rooms without timestamps follow.
+Home shows all ongoing rooms and five finished rooms at a time. Games
+are ordered by the most recent activity, including starting, leaving and
+returning. Older rooms without timestamps follow.
 Pagination limits the cards rendered. Computing career totals still reads
 all member rooms and their past rounds.
 
@@ -91,6 +94,11 @@ is replayed once per session and combined with
 the latest round when it finishes. Existing profiles keep their pre-upgrade
 career balance. The one outstanding pre-upgrade round, if any, is recorded
 during migration so previously settled rounds are not counted twice.
+
+Restart keeps the room, seating and round number. It clears the board
+without changing any career or room totals. Solo players restart immediately.
+A shared game pauses until every human agrees or one declines. Leaving
+during a vote cancels the proposal and pauses play as usual.
 
 The first rematch archives the previous log and starts a new round under
 the same code. Everyone else keeps their results. The new round waits for
@@ -102,7 +110,7 @@ user IDs. Six digits are guessable. Only room members can read started games
 and archives. Users may only list rooms where they are members. Rooms and
 archived rounds persist for reentry.
 Older logs use their original rules to reconstruct previously played moves.
-For games in progress, the first event with rules set to 6 marks the change
+For games in progress, the first event with rules set to 6 or later marks the change
 to the new movement, bot and pause rules.
 
 Each turn uses a Firestore transaction to append an action. Every device

@@ -73,7 +73,7 @@ legend {text-align:left;font-size:15px;font-weight:600;color:#d2cce6;margin-bott
 .colors input:checked+i {outline:2px solid white;outline-offset:4px}
 .counts input:focus-visible+span,.colors input:focus-visible+i {box-shadow:0 0 0 4px #75ffed}
 .toggle {gap:9px;cursor:pointer;margin:0 0 30px}
-.toggle input {width:19px;height:19px}
+.toggle input {width:27px;height:27px;flex:none;margin:0}
 #copy {font-size:clamp(30px,6vw,42px);margin:0 auto;gap:12px;letter-spacing:.12em;font-variant-numeric:tabular-nums;padding:0 12px}
 .roster {margin:18px 0 22px}
 .roster div {border-bottom:1px solid var(--line);height:46px;gap:12px;font-weight:550}
@@ -97,8 +97,8 @@ legend {text-align:left;font-size:15px;font-weight:600;color:#d2cce6;margin-bott
 .board .full i {border-radius:16%}
 .board i {width:91%;left:4.5%;top:3%;box-shadow:inset 0 2px 3px #ffffff87,inset 0 -3px 4px #0003,0 1px 2px #0009}
 .board .dot:after {content:'';position:absolute;inset:43%;background:#85889e;border-radius:50%}
-.board .selected,.board .target {outline:2px solid white;outline-offset:-1px}
-.board .source:hover i {outline:1px solid white}
+.board button.target,.board button.target:enabled:hover {background:#9085ba;box-shadow:none}
+.board button.selected:enabled:hover {background:#080b15}
 #notice:not(:empty) {position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#f2edff;color:#171230;padding:12px 20px;border-radius:15px;font-weight:600;box-shadow:0 8px 30px #0006;z-index:3;width:max-content;max-width:92vw}
 .loader {border:3px solid #ffffff22;border-top-color:var(--accent);width:32px;height:32px;border-radius:50%;animation:spin 1s linear infinite}
 @keyframes spin {to{transform:rotate(360deg)}}
@@ -114,10 +114,15 @@ legend {text-align:left;font-size:15px;font-weight:600;color:#d2cce6;margin-bott
   .colors input:checked+i {outline-offset:3px}
   #back {top:-4px}
 }
-.table {width:min(100%,580px,max(300px,100svh - var(--bar) - var(--diameter) - 95px));margin:auto}
+.table {width:min(100%,580px,max(300px,100svh - var(--bar) - var(--diameter) - 109px));margin:auto}
 .board-area {position:relative}
 .match-actions {display:flex;align-items:center;justify-content:space-between;min-height:48px;margin:12px 0 16px}
-.match-actions #leave {margin:0 0 0 auto;font-size:16px;min-width:86px}
+.match-actions #leave {margin:0;font-size:16px}
+#restart {display:flex;align-items:center;gap:7px;color:#c9b8ff}
+#restart:disabled {opacity:.45}
+.table>.conditions {text-align:left;line-height:1.25;margin:0;padding:0}
+#room-number {font-size:.8em;color:#c5bfd9;font-weight:520;font-variant-numeric:tabular-nums;letter-spacing:.02em}
+#room-number:empty {display:none}
 #again {min-height:44px;width:min(56%,180px);margin:0;font-size:16px}
 #rename {margin-top:28px}
 #name-error {color:#ffa6a3}
@@ -159,8 +164,13 @@ dialog:not([open]) {display:none}
 .room-actions .resume:hover {background:#c0a9ff34}
 .results {border-color:#ffffff33}
 .win span {font-size:16px}
-#target-control {display:flex;justify-content:center;gap:12px;align-items:center;margin-top:14px}
-#target-control select {font:inherit;font-weight:700;padding:8px 12px;border:1px solid #776693;border-radius:10px;background:#272243;color:white}
+#target-control {margin-top:-10px}
+#vote h3 {margin:8px 0;line-height:1.22}
+#vote h3 span {display:block;font-size:16px;color:#e0d6ff}
+#vote p,.finish-note {font-size:14px;color:#c6bddb;margin:8px 0 0;font-weight:450}
+.vote-actions {display:flex;gap:10px;margin-top:17px}
+.vote-actions button {margin:0;min-height:44px;font-size:16px;padding:8px;flex:1}
+#decline {border-color:#ffffff33}
 .sign circle {fill:#19172b;stroke:#ffffff66}
 .sign text {dominant-baseline:central;fill:white;font-size:21px;text-anchor:middle;font-weight:700}
 .board .source:after {content:'';position:absolute;inset:42%;background:#080810;border-radius:50%}
@@ -170,7 +180,7 @@ dialog:not([open]) {display:none}
   .headings {font-size:12px}
   .room-actions button {padding-inline:10px}
 }
-.board .last {box-shadow:inset 0 0 0 2px #f7f4ff}
+.board .last {box-shadow:inset 0 0 0 1.5px #797a88}
 .board .last i {width:85%;left:7.5%;top:6%}
 @keyframes play-token {
   from {transform:scale(.65)}
@@ -195,7 +205,7 @@ dialog:not([open]) {display:none}
 #result .trophy {display:block;width:62px;margin:0 auto 10px;color:var(--winner)}
 #result form {float:none;position:absolute;right:12px;top:12px}
 #result form button {width:36px;height:36px;line-height:1;padding:0;border-radius:50%;background:#ffffff12}
-#result h3 {font-size:clamp(21px,4vw,28px);letter-spacing:-.035em;line-height:1.15;margin:7px 0 12px}
+#result h3 {font-size:clamp(17px,5vw,27px);letter-spacing:-.035em;line-height:1.15;margin:7px 0 12px}
 #result b {font-size:17px;color:var(--winner)}
 #steps {padding:0;list-style:none;counter-reset:step}
 #steps li {counter-increment:step;margin-bottom:20px}

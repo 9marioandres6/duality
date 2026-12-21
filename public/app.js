@@ -1,9 +1,9 @@
-import {commands, replay, RoomError, available, archived, automatic, defaultName, standings, finalScores, readRound} from './spark.js?v=6'
-import {moves, scores, colors, paused} from './game.js?v=6'
+import {commands, replay, RoomError, available, archived, automatic, defaultName, standings, finalScores, readRound, targets} from './spark.js?v=7'
+import {moves, scores, colors, paused} from './game.js?v=7'
 
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('steps') && location.search!=='?v=6') location.replace('/?v=6')
+if (!$('room-number') && location.search!=='?v=7') location.replace('/?v=7')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#1ec9ff', Pink:'#ff80cf', Lime:'#aff16a'}
 
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''
@@ -100,6 +100,7 @@ function disconnect() {
   stopProfile?.()
   stopProfile=profile=null
   busy=false
+  $('room-number').textContent=''
   play.textContent=''
   menu(false)
   document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close())
@@ -244,6 +245,7 @@ function signIn(user) {
       stopPreview?.()
       stopPreview=null
       room=game=selected=null
+      $('room-number').textContent=''
       code=profile.room
       if (!code) home()
       else showActive()
@@ -275,10 +277,16 @@ function updateCards(changed) {
   const list=$('rooms')
   if (!list) return
   const entries=[...rooms].filter(([,entry])=>entry.game && entry.totals)
+  // Limit finished rooms only, keeping both lists in one chronological order.
   const recent=entry=>entry.doc.playedAt?.toMillis?.()??0
-  const past=entries.filter(([,entry])=>entry.game.over).sort((a,b)=>recent(b[1])-recent(a[1]))
-  const visible=entries.filter(([,entry])=>!entry.game.over).concat(past.slice(0,pastLimit))
-  $('load-more').hidden=past.length<=pastLimit
+  entries.sort((a,b)=>recent(b[1])-recent(a[1]))
+  let finished=0
+  const visible=entries.filter(([,entry])=>{
+    if (!entry.game.over) return true
+    finished++
+    return finished<=pastLimit
+  })
+  $('load-more').hidden=finished<=pastLimit
   const ids=new Set(visible.map(([id])=>id))
   for(const el of [...list.children]) if(!ids.has(el.dataset.room)) el.remove()
   for(const [index,[id,entry]] of visible.entries()) {
@@ -377,9 +385,12 @@ function configure(invite,options=colors,previous,settings) {
             <label><input type="radio" name="condition" value="board" checked><span>Full board</span></label>
             <label><input type="radio" name="condition" value="points"><span>Points</span></label>
           </div>
-          <label id="target-control" hidden>First to <select name="target" aria-label="Point target">
-            ${Array.from({length:11},(_,i)=>`<option ${i===5?'selected':''}>${5+i}</option>`).join('')}
-          </select> points</label>
+        </fieldset>
+        <fieldset id="target-control" hidden>
+          <legend>First to</legend>
+          <div class="counts">
+            ${targets.map(n=>`<label><input type="radio" name="target" value="${n}" ${n===9?'checked':''}><span>${n}</span></label>`).join('')}
+          </div>
         </fieldset>
         <label class="toggle"><input type="checkbox" name="hide"> Hide scores until the end</label>`}
       <button class="primary">${invite?'Join room':'Create Room'}</button>
@@ -476,7 +487,23 @@ function resultPopup(points) {
     <small>Round ${room.round+1} complete</small>
     <h3 id="result-title" role="status">${title}</h3>
     ${game.cancelled?'':`<b>${high} ${high===1?'point':'points'}</b>`}
+    ${game.filled?`<div class="finish-note">${game.filled} automatic ${game.filled===1?'move':'moves'}</div>`:''}
   </dialog>`
+}
+
+function restartVote(vote) {
+  const proposer=room.players.find(p=>p.uid===vote.yes[0])
+  const agreed=vote.yes.includes(uid)
+  const message=agreed?'Waiting for other players':`<span>@${proposer.name}</span> wants to restart`
+  return `<div id="vote" class="waiting" role="dialog" aria-labelledby="vote-title">
+    <small aria-live="polite">${vote.yes.length} of ${room.players.length} agreed</small>
+    <h3 id="vote-title">${message}</h3>
+    <p>Restarting clears this board. No points are awarded.</p>
+    <div class="vote-actions">
+      <button id="decline">${agreed?'Cancel request':'Decline'}</button>
+      ${agreed?'':'<button id="agree" class="primary">Agree</button>'}
+    </div>
+  </div>`
 }
 
 function draw(animate=false) {
@@ -485,10 +512,11 @@ function draw(animate=false) {
   const points=scores(game)
   const legal=seats[turn]===me?moves(game):[]
   const waiting=paused(game)
+  $('room-number').textContent='/ '+code
   play.innerHTML=`<section class="match">
-    ${room.target?`<div class="conditions">${goal(room.target)}</div>`:''}
     ${wheel(me,points)}
     <div class="table">
+      <div class="conditions">${goal(room.target)}</div>
       <div class="board-area">
         <div class="board">${board.map((cell,i)=>{
           const target=legal.some(m=>m.from===selected && m.to===i)
@@ -497,12 +525,17 @@ function draw(animate=false) {
           const last=lastMove?.to===i
           return `<button class="${state}${cell.length===2?' full':''}${last?' last':''}${last&&animate?' pulse':''}" aria-label="${'ABCDEFGH'[i%8]}${1+(i>>3)} ${cell[cell.length-1]||'empty'}${cell.length===2?' full':''}${source?' can capture':''}${last?' last move':''}" ${target||source?'':'disabled'}>${token(cell[cell.length-1])}</button>`
         }).join('')}</div>
-        ${waiting?`<div class="waiting" role="status"><small>Paused</small>Waiting for ${[...game.away].map(playerName).join(', ')}</div>`:''}
+        ${game.vote?restartVote(game.vote):waiting?`<div class="waiting" role="status"><small>Paused</small>Waiting for ${[...game.away].map(playerName).join(', ')}</div>`:''}
         ${over?resultPopup(points):''}
       </div>
       <div class="match-actions">
-        ${over?'<button class="primary" id="again">Play again</button>':''}
         <button id="leave">Leave</button>
+        ${over?'<button class="primary" id="again">Play again</button>':`
+          <button id="restart" ${waiting?'disabled':''}>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/>
+            </svg>Restart
+          </button>`}
       </div>
     </div>
   </section>`
@@ -515,6 +548,12 @@ function draw(animate=false) {
     draw()
   })
   if (over) $('again').onclick=()=>send('again')
+  else $('restart').onclick=()=>send('restart',{revision:room.revision})
+  if (game.vote) {
+    const proposal=game.vote.id
+    $('decline').onclick=()=>send('decline',{proposal})
+    if ($('agree')) $('agree').onclick=()=>send('agree',{proposal})
+  }
   $('leave').onclick=()=>send(over?'leave':'away')
 }
 

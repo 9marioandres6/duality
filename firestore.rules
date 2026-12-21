@@ -81,7 +81,7 @@ service cloud.firestore {
       function createRoom(r) {
         return code.matches('^[0-9]{6}$')
           && r.keys().hasOnly(['players','capacity','members','seed','hidden','log','started','picks','target'])
-          && r.target is int && (r.target == 0 || (r.target>=5 && r.target<=15))
+          && r.target is int && r.target in [0,6,9,12,15]
           && r.capacity is int && r.capacity >= 3 && r.capacity <= 7 && r.started == false
           && r.seed is int && r.seed>=0 && r.seed<=4294967295 && r.hidden is bool
           && r.log == [] && r.members == [me()] && r.players is list
@@ -90,7 +90,7 @@ service cloud.firestore {
       function lobby(old,r) {
         let i = old.players.size();
         let changed = r.diff(old).affectedKeys();
-        return (me() == old.members[0] && changed.hasOnly(['started','version']) && r.started == true && r.version == 6)
+        return (me() == old.members[0] && changed.hasOnly(['started','version','playedAt']) && r.playedAt == request.time && r.started == true && r.version == 6)
           || (changed.hasOnly(['players','members','picks'])
             && validPicks(r) && r.picks.diff(old.picks).affectedKeys().hasOnly([me()])
             && !(me() in old.members) && i < old.capacity
@@ -113,31 +113,34 @@ service cloud.firestore {
       }
       function append(old,r) {
         let event = r.log[old.log.size()];
-        return event.uid == me() && event.rules==6 && old.log.size()<1024
-          && (event.kind in ['move','bot'] ? r.playedAt == request.time
-            : r.get('playedAt',null) == old.get('playedAt',null))
+        return event.uid == me() && event.rules==7 && old.log.size()<1024
+          && r.playedAt == request.time
           && (event.kind=='away' ? leaving() : linked(r))
           && r.log == old.log.concat([event])
           && (event.kind == 'move'
             ? (event.keys().hasOnly(['uid','rules','kind','from','to'])
               && square(event.to) && (event.from == null || square(event.from)))
-            : (event.kind in ['bot','away','back'] && event.keys().hasOnly(['uid','rules','kind'])));
+            : (event.kind in ['agree','decline']
+              ? (event.keys().hasOnly(['uid','rules','kind','proposal']) && event.proposal is int
+                && event.proposal>0 && event.proposal<=old.log.size())
+              : (event.kind in ['bot','away','back','restart']
+                && event.keys().hasOnly(['uid','rules','kind']))));
       }
-      function restart(old,r) {
+      function rematch(old,r) {
         let id = string(old.get('round',0));
         let history = /databases/$(database)/documents/sparkRooms/$(code)/rounds/$(id);
         return r.round == old.get('round',0)+1
           && linked(r) && r.version == 6
           && (old.get('version',0)<4 || old.log.size()>=old.get('capacity',3))
-          && r.get('playedAt',null) == old.get('playedAt',null)
-          && r.log == [{'uid':me(),'kind':'back','rules':6}]
+          && r.playedAt == request.time
+          && r.log == [{'uid':me(),'kind':'back','rules':7}]
           && !exists(history) && getAfter(history).data.log == old.log;
       }
       function play(old,r) {
         let changed=r.diff(old).affectedKeys();
         return me() in old.members && changed.hasOnly(['log','round','names','version','playedAt'])
           && (!changed.hasAny(['names']) || updateName(old,r))
-          && (changed.hasAny(['round']) ? restart(old,r) : (!changed.hasAny(['version']) && append(old,r)));
+          && (changed.hasAny(['round']) ? rematch(old,r) : (!changed.hasAny(['version']) && append(old,r)));
       }
       function updateName(old,r) {
         return me() in old.members && getAfter(profile()).data.room == code

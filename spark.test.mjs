@@ -173,9 +173,9 @@ test('other rooms remain paused when playing elsewhere',async t=>{
   const {users:[a],send,room,code,read}=await setup(t,1)
   await send(a,'start',{code})
   await send(a,'away',{code,round:0})
-  for(const target of [4,16,5.5]) await assert.rejects(
+  for(const target of [4,5,7,10,13,16,5.5]) await assert.rejects(
     send(a,'create',{capacity:3,color:'Mint',hidden:false,target}),/target/)
-  const other=await send(a,'create',{capacity:3,color:'Mint',hidden:false,target:5})
+  const other=await send(a,'create',{capacity:3,color:'Mint',hidden:false,target:6})
   await send(a,'start',{code:other})
   await assert.rejects(send(a,'back',{code}),/unavailable/)
   await send(a,'bot',{code,round:0,revision:1})
@@ -188,11 +188,11 @@ test('other rooms remain paused when playing elsewhere',async t=>{
   await send(a,'away',{code,round:0})
   await send(a,'back',{code:other})
   const finished=await finish(second,send,other,a)
-  assert.ok(finished.over && (Math.max(...scores(finished))>=5 ||
+  assert.ok(finished.over && (Math.max(...scores(finished))>=6 ||
     finished.board.every(c=>c.length) || finished.eliminated.size===3))
   await send(a,'leave',{code:other,round:0})
   await send(a,'rejoin',{code:other})
-  assert.equal(replay(await second()).game.target,5)
+  assert.equal(replay(await second()).game.target,6)
   assert.equal((await second()).round,1)
 })
 
@@ -217,4 +217,59 @@ test('a pre-upgrade room preserves prior moves but stops replacing absent people
   doc.log.push({uid:'a',kind:'back',rules:6})
   assert.equal(paused(replay(doc).game),false)
   assert.deepEqual(replay(doc).game.board,before.board)
+})
+
+test('three humans, one bot: restarting requires all humans, even after a reload',async t=>{
+  const {users:[a,b,c],code,send,room,read}=await setup(t,3)
+  await send(b,'join',{code,color:'Gold'})
+  await send(c,'join',{code,color:'Blue'})
+  await send(a,'start',{code})
+  const {room:r,game}=replay(await room())
+  const tick={code,round:0,revision:0}
+  if(automatic(game)) await send(a,'bot',tick)
+  else await send(r.players.find(p=>p.color===game.seats[game.turn]).uid,'move',{...tick,from:null,to:12})
+  const original=replay(await room()).game
+  await send(b,'restart',{...tick,revision:1})
+  const vote={code,round:0,proposal:2}
+  assert.deepEqual(replay(await room()).game.vote,{id:2,yes:[b]})
+  await send(a,'agree',vote)
+  await assert.rejects(send(a,'agree',vote),/Already/)
+  const pending=replay(await room()).game
+  assert.ok(paused(pending))
+  assert.equal(automatic(pending),false)
+  assert.deepEqual(moves(pending),[])
+  await send(a,'bot',{...tick,revision:3})
+  await assert.rejects(send(c,'move',{...tick,revision:3,from:null,to:7}),/vote/)
+  await send(c,'decline',vote)
+  assert.deepEqual(replay(await room()).game,original)
+  await send(a,'restart',{...tick,revision:4})
+  await assert.rejects(send(b,'agree',vote),/closed/)
+  await send(b,'agree',{...vote,proposal:5})
+  await send(c,'agree',{...vote,proposal:5})
+  const result=replay(await room())
+  assert.deepEqual(result.game,game)
+  assert.equal(result.room.round,0)
+  assert.equal(result.room.revision,7)
+  assert.equal(await read('sparkRooms',code+'/rounds/0'),undefined)
+  assert.equal(finalScores(result.game),null)
+  assert.ok(result.room.hidden)
+  await send(a,'restart',{...tick,revision:7})
+  await send(c,'away',tick)
+  assert.equal(replay(await room()).game.vote,undefined)
+  await send(c,'back',{code})
+  assert.deepEqual(replay(await room()).game,game)
+})
+
+test('a solo player restarts immediately, with stale attempts ignored',async t=>{
+  const {users:[uid],code,send,room}=await setup(t,1)
+  await send(uid,'start',{code})
+  const initial=replay(await room()).game
+  const tick={code,round:0,revision:0}
+  if(automatic(initial)) await send(uid,'bot',tick)
+  else await send(uid,'move',{...tick,from:null,to:32})
+  await send(uid,'restart',{...tick,revision:1})
+  assert.deepEqual(replay(await room()).game,initial)
+  await assert.rejects(send(uid,'restart',{...tick,revision:1}),/changed/)
+  await send(uid,'bot',tick)
+  assert.equal((await room()).log.length,2)
 })

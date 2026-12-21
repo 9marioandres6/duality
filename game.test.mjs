@@ -34,8 +34,38 @@ test('a diagonal capture locks both tokens and skipped colors never reopen',()=>
   assert.ok(act(game,null,62))
   assert.ok(game.eliminated.has('A'))
   assert.equal(game.turn,2)
-  assert.equal(game.over,false)
+  assert.ok(game.over)
+  assert.equal(game.filled,61)
+  assert.ok(game.board.every(cell=>cell.length))
   assert.deepEqual(game.seats,['A','B','C'])
+})
+
+test('automatic placements stop on a point target even when another player wins',()=>{
+  const game=fixture()
+  game.target=6
+  game.board[0]=['A']
+  game.board[1]=['B']
+  game.board[63]=['C']
+  assert.ok(act(game,0,1))
+  assert.ok(act(game,null,62))
+  assert.equal(game.filled,5)
+  assert.equal(game.over,true)
+  assert.deepEqual(scores(game),[-7,6,1])
+  assert.ok(game.board.some(cell=>!cell.length))
+})
+
+test('automatic finish respects unreachable spaces and locked stacks',()=>{
+  const game=fixture()
+  game.board[0]=['A']
+  game.board[1]=['B']
+  game.board[63]=['C']
+  for(const i of [47,46,45,53,61]) game.board[i]=['A','B']
+  assert.ok(act(game,0,1))
+  assert.ok(act(game,null,62))
+  assert.ok(game.over)
+  assert.equal(game.filled,2)
+  assert.deepEqual(game.board[61],['A','B'])
+  assert.deepEqual(game.board[10],[])
 })
 
 test('elimination is permanent even if a later capture frees a square',()=>{

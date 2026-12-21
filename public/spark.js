@@ -1,4 +1,6 @@
-import {start, colors, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused} from './game.js?v=6'
+import {start, colors, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=7'
+
+export const targets=[6,9,12,15]
 
 export class RoomError extends Error {}
 function requireThat(ok, message) {
@@ -44,16 +46,19 @@ export function replay(doc) {
   const spare = colors.filter(c=>!humans.includes(c))
   const bots = new Set(roles ? colors.filter((c,i)=>roles[i]==='Random') :
     spare.slice(0,capacity-humans.length))
-  const game = start([...humans,...bots],hidden,random,target)
+  const newBoard=rng=>({
+    ...start([...humans,...bots],hidden,rng,target),
+    bots,away:new Set()
+  })
+  let game=newBoard(random)
   game.legacyMoves=doc.version!==6
   game.legacyEnd=!(doc.version>=5)
-  game.bots = bots
-  game.away = new Set(round ? humans : [])
+  if (round) game.away=new Set(humans)
 
   // Keep already played moves and their original random stream intact.
   function playBot() {
     const move = game.legacyMoves ? randomMove(game,random) : botMove(game,random)
-    act(game,move.from,move.to)
+    act(game,move.from,move.to,false)
   }
   let index=0
   if (!doc.version && round===0) {
@@ -66,7 +71,7 @@ export function replay(doc) {
       index++
       const color=players.find(p=>p.uid===entry.uid)?.color
       if (entry.to===null) leaveSeat(game,color)
-      else if (game.seats[game.turn]===color) act(game,entry.from,entry.to)
+      else if (game.seats[game.turn]===color) act(game,entry.from,entry.to,false)
     }
     delete game.oldPlacement
     delete game.legacyStacks
@@ -81,19 +86,37 @@ export function replay(doc) {
     if (game.board.every(cell=>cell.length)) game.over=true
     if (!game.over) selectTurn(game)
   }
-  for (const event of log.slice(index)) {
-    if (event.rules===6) upgrade()
+  for (;index<log.length;index++) {
+    const event=log[index]
+    if (event.rules>=6) upgrade()
     const color=players.find(p=>p.uid===event.uid)?.color
+    if (!color || game.over) continue
     if (event.kind==='back') game.away.delete(color)
-    if (game.over) continue
-    if (event.kind==='away') game.away.add(color)
+    if (event.kind==='away') {
+      delete game.vote
+      game.away.add(color)
+    }
+    // Each vote is signed by the member who appended it. A proposal's log
+    // position identifies it even if several votes arrive concurrently.
+    if (event.kind==='restart' && !paused(game)) {
+      game.vote={id:index+1,yes:[event.uid]}
+    } else if (game.vote && game.vote.id===event.proposal) {
+      if (event.kind==='decline') delete game.vote
+      if (event.kind==='agree' && !game.vote.yes.includes(event.uid)) game.vote.yes.push(event.uid)
+    }
+    if (game.vote?.yes.length===players.length) {
+      // Same seating, first turn, room and round. No score or archive.
+      game=newBoard(stream(seed+round))
+    }
     const turn=game.seats[game.turn]
     if (event.kind==='bot' && automatic(game)) playBot()
-    if (event.kind==='move' && color===turn && !automatic(game)) act(game,event.from,event.to)
+    if (event.kind==='move' && color===turn && !automatic(game)) act(game,event.from,event.to,false)
   }
   upgrade()
   delete game.legacyEnd
   delete game.legacyMoves
+  // Replay recorded moves first so pre-upgrade results never change.
+  finishAlone(game)
   return {room,game}
 }
 
@@ -177,14 +200,27 @@ export function commands(fs,db,uid) {
       const ref = fs.doc(db,'sparkRooms',code)
       const doc = (await tx.get(ref)).data()
       const round=doc?.round ?? 0
-      const append=event=>{
-        const update={log:[...doc.log,{uid,rules:6,...event}]}
-        if(event.kind!=='away') update.playedAt=fs.serverTimestamp?.() ?? Date.now()
-        tx.update(ref,update)
-      }
+      const timestamp=()=>fs.serverTimestamp?.() ?? Date.now()
+      const append=event=>tx.update(ref,{
+        log:[...doc.log,{uid,rules:7,...event}],playedAt:timestamp()
+      })
       if (action==='start') {
         requireThat(doc && !doc.started && doc.members[0]===uid,'Only the host can start.')
-        tx.update(ref,{started:true,version:6})
+        tx.update(ref,{started:true,version:6,playedAt:timestamp()})
+        return
+      }
+      if (['restart','agree','decline'].includes(action)) {
+        requireThat(doc?.members.includes(uid) && round===data.round,'Round changed.')
+        const {game,room}=replay(doc)
+        requireThat(game && !game.over && !game.away.size,'Restart is unavailable.')
+        if (action==='restart') {
+          requireThat(!game.vote && room.revision===data.revision,'Board changed. Try again.')
+          append({kind:'restart'})
+        } else {
+          requireThat(game.vote && game.vote.id===data.proposal,'This vote is closed.')
+          requireThat(action==='decline' || !game.vote.yes.includes(uid),'Already voted.')
+          append({kind:action,proposal:data.proposal})
+        }
         return
       }
       if (['move','bot','away'].includes(action)) {
@@ -202,6 +238,7 @@ export function commands(fs,db,uid) {
           tx.update(profile,{room:null,round:0})
           return
         }
+        requireThat(!game.vote,'Waiting for the restart vote.')
         requireThat(!paused(game),'Waiting for everyone to return.')
         const {from,to}=data
         requireThat(room.revision===data.revision && !automatic(game) &&
@@ -219,7 +256,7 @@ export function commands(fs,db,uid) {
           requireThat(!doc,'Code collision. Try again.')
           const seed=crypto.getRandomValues(new Uint32Array(1))[0]
           requireThat(Number.isInteger(capacity) && capacity>=3 && capacity<=7 && typeof hidden==='boolean','Invalid game settings.')
-          requireThat(target===0 || (Number.isInteger(target) && target>=5 && target<=15),'Choose a target from 5 to 15.')
+          requireThat(target===0 || targets.includes(target),'Choose a target of 6, 9, 12 or 15.')
           tx.set(ref,{capacity,hidden,target,seed,players:[player],members:[uid],log:[],started:false,picks:{[uid]:data.color}})
         } else {
           requireThat(available(doc).includes(data.color),'That color was just taken. Choose another.')
@@ -263,13 +300,13 @@ export function commands(fs,db,uid) {
       }
       const returning=current.room.players.find(p=>p.uid===uid)
       const names=returning.name===user.name ? {} : {names:{...doc.names,[uid]:user.name}}
-      const back={uid,kind:'back',rules:6}
+      const back={uid,kind:'back',rules:7}
       if (current.game.over) {
         tx.set(archived(fs,db,code,round),{round,log:doc.log,version:doc.version??0})
-        tx.update(ref,{...names,version:6,round:round+1,log:[back]})
+        tx.update(ref,{...names,playedAt:timestamp(),version:6,round:round+1,log:[back]})
         tx.update(profile,{room:code,round:round+1})
       } else {
-        tx.update(ref,{...names,log:[...doc.log,back]})
+        tx.update(ref,{...names,playedAt:timestamp(),log:[...doc.log,back]})
         tx.update(profile,{room:code,round})
       }
     })

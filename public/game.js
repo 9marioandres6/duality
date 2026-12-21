@@ -14,7 +14,7 @@ function adjacent(a,b) {
 }
 
 export function paused(game) {
-  return !game.over && !game.legacyMoves && !!game.away?.size
+  return !game.over && !game.legacyMoves && !!(game.away?.size || game.vote)
 }
 
 export function moves(game) {
@@ -56,8 +56,30 @@ export function selectTurn(game) {
   game.over=true
 }
 
-export function act(game,from,to) {
+export function act(game,from,to,autoFinish=true) {
   if (!moves(game).some(m => m.from === from && m.to === to)) return false
+  applyMove(game,from,to)
+  if (autoFinish) finishAlone(game)
+  return true
+}
+
+// Only legal placements can fill reachable spaces. Resolve the entire tail
+// locally in board order, checking for the score target after every move.
+export function finishAlone(game) {
+  if (paused(game) || game.eliminated.size!==game.seats.length-1) return
+  while (!game.over) {
+    const legal=options(game)
+    if (!legal.length) {
+      selectTurn(game)
+      return
+    }
+    const move=legal.find(m=>m.from===null) ?? legal[0]
+    applyMove(game,move.from,move.to)
+    game.filled=(game.filled??0)+1
+  }
+}
+
+function applyMove(game,from,to) {
   if (from !== null) game.board[from].pop()
   game.board[to].push(game.seats[game.turn])
   game.lastMove={from,to,color:game.seats[game.turn]}
@@ -70,16 +92,15 @@ export function act(game,from,to) {
       game.turn = (game.turn+1)%game.seats.length
       if (!game.legacyMoves) selectTurn(game)
     }
-    return true
+    return
   }
   // Replay old logs through their original final move for historical scores.
   for (let i=0; i<game.seats.length; i++) {
     game.turn = (game.turn+1)%game.seats.length
-    if (moves(game).length) return true
+    if (moves(game).length) return
     game.passed.push(game.seats[game.turn])
   }
   game.over = true
-  return true
 }
 
 export function scores({board,seats}) {

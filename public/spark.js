@@ -1,4 +1,4 @@
-import {start, colors, captureModes, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=9'
+import {start, colors, captureModes, botLevels, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=10'
 
 export const targets=[6,9,12,15]
 
@@ -36,10 +36,10 @@ export function archived(fs,db,code,round) {
 }
 
 export function replay(doc) {
-  const {roles, hidden, seed, log, capacity, round=0, target=0, captureMode='move'} = doc
+  const {roles, hidden, seed, log, capacity, round=0, target=0, captureMode='move',botLevel='basic'} = doc
   const humans = roles ? colors.filter((c,i)=>roles[i]==='Human') : doc.players.map(p=>doc.picks[p.uid])
   const players = doc.players.map((p,i)=>({...p,name:doc.names?.[p.uid] ?? p.name,color:humans[i]}))
-  const room = {players, target, captureMode, capacity:capacity ?? roles.filter(r=>r!=='Off').length, hidden, revision:log.length, round}
+  const room = {players, target, captureMode, botLevel, capacity:capacity ?? roles.filter(r=>r!=='Off').length, hidden, revision:log.length, round}
   if (roles ? players.length < humans.length : !doc.started) return {room,game:null}
 
   const random = stream(seed+round)
@@ -47,7 +47,7 @@ export function replay(doc) {
   const bots = new Set(roles ? colors.filter((c,i)=>roles[i]==='Random') :
     spare.slice(0,capacity-humans.length))
   const newBoard=rng=>({
-    ...start([...humans,...bots],hidden,rng,target,captureMode),
+    ...start([...humans,...bots],hidden,rng,target,captureMode,botLevel),
     bots,away:new Set()
   })
   let game=newBoard(random)
@@ -160,7 +160,7 @@ export function commands(fs,db,uid) {
   const profile = fs.doc(db,'sparkProfiles',uid)
   const handle = name=>fs.doc(db,'sparkHandles','handle-'+name)
   return async data => {
-    const {action,name,capacity,hidden,target=0,captureMode='move'} = data
+    const {action,name,capacity,hidden,target=0,captureMode='move',botLevel='basic'} = data
     const code = action==='create' ? inviteCode() : data.code
     return fs.runTransaction(db,async tx=>{
       if (action==='migrate') {
@@ -260,7 +260,8 @@ export function commands(fs,db,uid) {
           requireThat(Number.isInteger(capacity) && capacity>=3 && capacity<=7 && typeof hidden==='boolean','Invalid game settings.')
           requireThat(target===0 || targets.includes(target),'Choose a target of 6, 9, 12 or 15.')
           requireThat(captureModes.includes(captureMode),'Choose Move, Add or Choose for captures.')
-          tx.set(ref,{capacity,hidden,target,captureMode,seed,players:[player],members:[uid],log:[],started:false,picks:{[uid]:data.color}})
+          requireThat(botLevels.includes(botLevel),'Choose a bot intelligence level.')
+          tx.set(ref,{capacity,hidden,target,captureMode,botLevel,seed,players:[player],members:[uid],log:[],started:false,picks:{[uid]:data.color}})
         } else {
           requireThat(available(doc).includes(data.color),'That color was just taken. Choose another.')
           tx.update(ref,{players:[...doc.players,player],members:[...doc.members,uid],picks:{...doc.picks,[uid]:data.color}})

@@ -80,7 +80,8 @@ service cloud.firestore {
       }
       function createRoom(r) {
         return code.matches('^[0-9]{6}$')
-          && r.keys().hasOnly(['players','capacity','members','seed','hidden','log','started','picks','target','captureMode'])
+          && r.keys().hasOnly(['players','capacity','members','seed','hidden','log','started','picks','target','captureMode','botLevel'])
+          && r.get('botLevel','basic') in ['basic','medium','advanced']
           && r.get('captureMode','move') in ['move','add','choose']
           && r.target is int && r.target in [0,6,9,12,15]
           && r.capacity is int && r.capacity >= 3 && r.capacity <= 7 && r.started == false

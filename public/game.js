@@ -1,13 +1,14 @@
 export const captureModes = ['move','add','choose']
+export const botLevels = ['basic','medium','advanced']
 
 // Each cell holds its colors from bottom to top.
-export function start(colors, hidden, random = Math.random, target = 0, captureMode = 'move') {
+export function start(colors, hidden, random = Math.random, target = 0, captureMode = 'move', botLevel = 'basic') {
   const seats = [...colors]
   for (let i = seats.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1))
     ;[seats[i], seats[j]] = [seats[j], seats[i]]
   }
-  return { seats, hidden, target, captureMode, board: Array.from({length:64}, () => []),
+  return { seats, hidden, target, captureMode, botLevel, board: Array.from({length:64}, () => []),
     turn: Math.floor(random() * seats.length), over:false, passed:[], eliminated:new Set(), lastMove:null }
 }
 
@@ -102,9 +103,15 @@ export function finishAlone(game) {
   }
 }
 
-function applyMove(game,{from,to,capture}) {
-  if (capture === 'move') game.board[from].pop()
-  game.board[to].push(game.seats[game.turn])
+// Replace cells so bots can evaluate a shallow board copy safely.
+function putToken(board,color,{from,to,capture}) {
+  if (capture==='move') board[from]=[]
+  board[to]=[...board[to],color]
+}
+
+function applyMove(game,move) {
+  const {from,to}=move
+  putToken(game.board,game.seats[game.turn],move)
   game.lastMove={from,to,color:game.seats[game.turn]}
   game.passed = []
   // New rounds end immediately, even with a capture still available.
@@ -138,11 +145,46 @@ export function randomMove(game, random = Math.random) {
   return options[Math.floor(random() * options.length)]
 }
 
-// Capturing the right neighbor gains one point. Taking the left costs one.
-// Keep some variety, and use the room's seeded stream to break ties.
+// Rate one move without advancing the turn or consuming any random draws.
+function rateMove(game,move) {
+  const {turn,seats,botLevel,target}=game
+  const me=seats[turn]
+  const board=game.board.slice()
+  putToken(board,me,move)
+  const points=scores({board,seats})
+  const rival=Math.max(...points.filter((_,i)=>i!==turn))
+  if (board.every(cell=>cell.length) || (target && Math.max(...points)>=target)) {
+    return points[turn]>rival ? 10000 : points[turn]===rival ? 5000 : -10000
+  }
+
+  // Medium favors points, keeps a playable token and expands into open space.
+  let value=points[turn]*16
+  if (!board.some(cell=>cell.length===1 && cell[0]===me)) value-=24
+  if (move.from===null) {
+    board.forEach((cell,i)=>{ if (!cell.length && adjacent(i,move.to)) value++ })
+  }
+  if (botLevel==='advanced') {
+    // Avoid helping the strongest rival or giving the left player a free point.
+    value-=rival*10
+    const left=(turn+1)%seats.length
+    if (move.from===null && !game.eliminated.has(seats[left]) &&
+        board.some((cell,i)=>cell.length===1 && cell[0]===seats[left] && adjacent(i,move.to))) {
+      value-=target && points[left]===target-1 ? 1000 : 10
+    }
+  }
+  return value
+}
+
 export function botMove(game, random = Math.random) {
   const legal=moves(game)
   if (!legal.length) return null
+  if (game.botLevel==='medium' || game.botLevel==='advanced') {
+    const values=legal.map(move=>rateMove(game,move))
+    const best=Math.max(...values)
+    const pool=legal.filter((_,i)=>values[i]===best)
+    return pool[Math.floor(random()*pool.length)]
+  }
+  // Preserve Basic's original preferences and seeded draws for existing logs.
   const {seats,turn,board}=game
   const right=seats[(turn+seats.length-1)%seats.length]
   const left=seats[(turn+1)%seats.length]

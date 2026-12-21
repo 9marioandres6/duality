@@ -203,6 +203,52 @@ test('bots favor right captures, avoid left captures and keep variety',()=>{
   assert.deepEqual(botMove(game,()=>values.shift()),{from:0,to:1,capture:'move'})
 })
 
+test('Medium preserves its last playable token and looks for open space',()=>{
+  const game={...fixture(),botLevel:'medium'}
+  assert.equal(botMove(game,()=>0).to,9)
+  game.board[0]=['A']
+  game.board[1]=['C']
+  game.board[63]=['B']
+  assert.equal(botMove(game,()=>0).from,null)
+  game.captureMode='choose'
+  assert.deepEqual(botMove(game,()=>0),{from:0,to:1,capture:'add'})
+})
+
+test('Advanced avoids offering a capture to the left player',()=>{
+  const game={...fixture(),botLevel:'medium'}
+  game.board[0]=['A']
+  game.board[2]=['B']
+  game.board[63]=['C']
+  assert.equal(botMove(game,()=>0).to,9)
+  game.botLevel='advanced'
+  assert.equal(botMove(game,()=>0).to,8)
+})
+
+test('Advanced avoids boosting a rival by adding when moving scores just as much',()=>{
+  const game={...fixture(),captureMode:'choose',botLevel:'advanced'}
+  game.board[0]=['A']
+  game.board[1]=['C']
+  game.board[60]=['A']
+  game.board[63]=['B']
+  assert.deepEqual(botMove(game,()=>0.99),{from:0,to:1,capture:'move'})
+})
+
+test('both stronger levels take an immediate win even with their last token',()=>{
+  for(const botLevel of ['medium','advanced']) {
+    const game={...fixture(),target:6,botLevel}
+    game.board[0]=['A']
+    game.board[1]=['C']
+    for(let i=20;i<26;i++) game.board[i]=['B']
+    const before=structuredClone(game)
+    const move=botMove(game,()=>0.9)
+    assert.deepEqual(game,before)
+    assert.deepEqual(move,{from:0,to:1,capture:'move'})
+    assert.ok(act(game,move.from,move.to,move))
+    assert.equal(scores(game)[0],6)
+    assert.ok(game.over)
+  }
+})
+
 test('bots use only available methods and can use both in Choose',()=>{
   const game=fixture()
   game.board[0]=['A']

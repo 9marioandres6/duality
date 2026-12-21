@@ -39,16 +39,37 @@ async function backend(){
     close:()=>sdk.deleteApp(app)}
 }
 
-async function setup(t,count,captureMode){
+async function setup(t,count,captureMode,botLevel){
   const {fs,db,read,close}=await backend()
   if(close) t.after(close)
   const users=Array.from({length:count},()=>crypto.randomUUID().slice(0,8))
   const send=(uid,action,params={})=>commands(fs,db,uid)({action,...params})
   for(const uid of users) await send(uid,'register',{name:uid})
   await assert.rejects(send('another','register',{name:users[0]}),/taken/)
-  const code=await send(users[0],'create',{capacity:4,color:'Violet',hidden:true,captureMode})
+  const code=await send(users[0],'create',{capacity:4,color:'Violet',hidden:true,captureMode,botLevel})
   return {users,code,send,read,room:()=>read('sparkRooms',code)}
 }
+
+for(const level of ['basic','medium','advanced']) test(level+' bots keep the room level through replay, restart and rematch',async t=>{
+  const {users:[a],code,send,room,read}=await setup(t,1,'choose',level)
+  assert.equal(replay(await room()).room.botLevel,level)
+  await send(a,'start',{code,botLevel:'other'})
+  await send(a,'restart',{code,round:0,revision:0})
+  assert.equal(replay(await room()).game.botLevel,level)
+  const result=await finish(room,send,code,a)
+  const doc=await room()
+  assert.ok(doc.log.some(e=>e.kind==='bot'))
+  assert.deepEqual(replay(structuredClone(doc)).game,result)
+  if (level==='basic') {
+    const legacy=structuredClone(doc)
+    delete legacy.botLevel
+    assert.deepEqual(replay(legacy).game,result)
+  }
+  await send(a,'again',{code,round:0})
+  const next=await room()
+  assert.equal(replay(next).game.botLevel,level)
+  assert.deepEqual(readRound(next,await read('sparkRooms',code+'/rounds/0')).game,result)
+})
 
 for(const mode of ['move','add','choose']) test(mode+' captures survive reloads, archives and rematches',async t=>{
   const {users:[a,b,c,d],code,send,room,read}=await setup(t,4,mode)
@@ -211,6 +232,7 @@ test('other rooms remain paused when playing elsewhere',async t=>{
   await send(a,'start',{code})
   await send(a,'away',{code,round:0})
   await assert.rejects(send(a,'create',{capacity:3,color:'Mint',hidden:false,captureMode:'other'}),/capture/)
+  await assert.rejects(send(a,'create',{capacity:3,color:'Mint',hidden:false,botLevel:'expert'}),/bot intelligence/)
   for(const target of [4,5,7,10,13,16,5.5]) await assert.rejects(
     send(a,'create',{capacity:3,color:'Mint',hidden:false,target}),/target/)
   const other=await send(a,'create',{capacity:3,color:'Mint',hidden:false,target:6})

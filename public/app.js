@@ -1,9 +1,9 @@
-import {commands, replay, RoomError, available, archived, automatic, defaultName, standings, finalScores, readRound, targets} from './spark.js?v=9'
-import {moves, boardActions, scores, colors, captureModes, paused} from './game.js?v=9'
+import {commands, replay, RoomError, available, archived, automatic, defaultName, standings, finalScores, readRound, targets} from './spark.js?v=10'
+import {moves, boardActions, scores, colors, captureModes, botLevels, paused} from './game.js?v=10'
 
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('capture-rules') && location.search!=='?v=9') location.replace('/?v=9')
+if (!document.querySelector('.score-guide') && location.search!=='?v=10') location.replace('/?v=10')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#1ec9ff', Pink:'#ff80cf', Lime:'#aff16a'}
 
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''
@@ -260,7 +260,8 @@ const captureInfo={
   choose:{label:'Choose',summary:'Move or Add',hint:'Pick Move or Add for each capture.'}
 }
 const captureRule=(mode='move')=>captureInfo[mode].summary
-const roomSettings=room=>`${goal(room.target)} · ${captureRule(room.captureMode)} · ${room.hidden?'Hidden scores':'Live scores'}`
+const botLabel=(level='basic')=>level[0].toUpperCase()+level.slice(1)
+const roomSettings=room=>`${goal(room.target)} · ${captureRule(room.captureMode)} · ${room.hidden?'Hidden scores':'Live scores'} · ${botLabel(room.botLevel)} bots`
 
 function cardContents(entry) {
   const {room,game,totals}=entry
@@ -268,7 +269,7 @@ function cardContents(entry) {
   const hide=game.hidden && !game.over
   const me=room.players.find(p=>p.uid===uid).color
   const seats=[me,...game.seats.filter(c=>c!==me)]
-  return `<div class="card-meta">Round ${room.round+1} · ${goal(room.target)} · ${captureRule(room.captureMode)}</div>
+  return `<div class="card-meta">Round ${room.round+1} · ${goal(room.target)} · ${captureRule(room.captureMode)}${game.bots.size?' · '+botLabel(room.botLevel)+' bots':''}</div>
     <div class="score-row headings"><span>Player</span><span>${game.over?'Final':hide?'Hidden':'Live'}</span><span>Room total</span></div>
     ${seats.map(color=>{
       const p=room.players.find(p=>p.color===color)
@@ -388,6 +389,11 @@ function configure(invite,options=colors,previous,settings) {
         ${options.map(c=>`<label title="${c}"><input type="radio" aria-label="${c}" name="color" value="${c}" ${chosen===c?'checked':''}>${token(c)}</label>`).join('')}
       </div></fieldset>
       ${invite?`<p class="conditions">${roomSettings(settings)}</p>`:`
+        <fieldset><legend>Bot intelligence</legend>
+          <div class="counts bot-levels">
+            ${botLevels.map(level=>`<label><input type="radio" name="botLevel" value="${level}" ${level==='basic'?'checked':''}><span>${botLabel(level)}</span></label>`).join('')}
+          </div>
+        </fieldset>
         <fieldset aria-describedby="capture-hint"><legend>Capture rule</legend>
           <div class="counts capture-modes">
             ${captureModes.map(mode=>`<label><input type="radio" name="captureMode" value="${mode}" ${mode==='move'?'checked':''}><span>${captureInfo[mode].label}</span></label>`).join('')}
@@ -420,7 +426,7 @@ function configure(invite,options=colors,previous,settings) {
     const color=fields.color.value
     if (invite) send('join',{code:invite,color})
     else send('create',{capacity:Number(fields.count.value),hidden:fields.hide.checked,color,
-      captureMode:fields.captureMode.value,target:fields.condition.value==='points'?Number(fields.target.value):0})
+      botLevel:fields.botLevel.value,captureMode:fields.captureMode.value,target:fields.condition.value==='points'?Number(fields.target.value):0})
   }
   return fields.color
 }

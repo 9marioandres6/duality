@@ -165,7 +165,8 @@ dialog:not([open]) {display:none}
 .room-actions .resume {background:#c0a9ff1f;color:#deceff;flex:1}
 .room-actions .resume:hover {background:#c0a9ff34}
 .results {border-color:#ffffff33}
-.win span,.capture-modes span {font-size:16px}
+.win span,.capture-modes span,.bot-levels span {font-size:16px}
+.bot-levels span {padding-inline:2px;font-size:clamp(14px,4.2vw,16px)}
 .capture-modes span {padding-inline:4px}
 #capture-hint {text-align:left;margin:6px 0 0 2px;color:#c6bddb;font-size:14px}
 #config fieldset {margin-bottom:21px}
@@ -212,16 +213,24 @@ dialog:not([open]) {display:none}
 #result form button {width:36px;height:36px;line-height:1;padding:0;border-radius:50%;background:#ffffff12}
 #result h3 {font-size:clamp(17px,5vw,27px);letter-spacing:-.035em;line-height:1.15;margin:7px 0 12px}
 #result b {font-size:17px;color:var(--winner)}
-#steps {padding:0;list-style:none;counter-reset:step}
-#steps li {counter-increment:step;margin-bottom:20px}
-#steps h3 {display:flex;gap:10px;align-items:center;font-size:18px}
-#steps h3:before {content:counter(step);color:#18152d;background:var(--accent);border-radius:50%;flex:none;width:26px;height:26px;line-height:26px;font-size:15px;text-align:center}
-#rules p {margin:7px 0 12px;color:#d5d1e6}
+#rules h2 {margin-top:0}
+#rules h3 {font-size:22px;letter-spacing:-.03em;margin-top:20px}
+#rules p {margin:8px 0 12px;color:#d5d1e6}
 #rules b {color:#fff}
+.capture-example {display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);padding:10px 0}
+#rules .capture-example p {margin:0;flex:1}
+.score-guide {display:grid;grid-template-columns:1fr auto;gap:7px 12px;color:#d5d1e6;background:#141329;border-radius:12px;padding:14px;margin:0 0 16px}
+.score-guide dd {margin:0;font-weight:650;text-align:right;font-variant-numeric:tabular-nums}
+.score-guide .plus {color:#72ebcf}
+.score-guide .minus {color:#ff948d}
+@media (max-width:480px) {
+  .capture-example {flex-direction:column;align-items:stretch;gap:6px}
+  .score-guide {font-size:14px;padding:10px;column-gap:6px}
+}
 .example,.example span {display:flex;align-items:center;justify-content:center;gap:12px}
-.example {font-size:23px;color:var(--accent);margin:14px auto}
+.example {font-size:18px;color:var(--accent);gap:7px}
 .example span {gap:5px;background:#0d0e1c;padding:6px;border-radius:10px}
-.example i {width:30px;box-shadow:none}
+.example i {width:23px;box-shadow:none}
 .example .mint {--color:#40e1bb}
 .example .pink {--color:#ff80cf}
 .example .locked {border-radius:16%}

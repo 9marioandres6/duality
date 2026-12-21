@@ -58,11 +58,22 @@ accounts and a bot in the same room.
 
 Your first handle comes from the part of your Google email before the @ sign.
 A suffix breaks ties. Edits in My profile autosave. Create Room opens the seat
-count (3–7), color, capture rule, win condition and score visibility. Share the six-digit code from the lobby.
+count (3–7), color, bot intelligence, capture rule, win condition and score
+visibility. Share the six-digit code from the lobby.
 Guests enter the code and choose a remaining color. The first member is host.
 If the host leaves the lobby, the next member becomes host. Only the host
-can start. Bots fill open seats and favor moves that increase their score.
+can start. Bots fill open seats.
 The ring keeps you at the bottom with your scoring neighbors on either side.
+
+The host sets one bot level for the whole room, including restarts and
+rematches. All three levels use fixed rules and the room’s seeded randomness.
+
+- **Basic** is the default. It usually favors immediate points, with some
+  random moves for variety. Existing rooms retain their original behavior.
+- **Medium** also looks for open space, tries to keep its last movable token
+  and checks for a win or loss on the current move.
+- **Advanced** also weighs the strongest rival’s score and avoids placing a
+  token where the player on its left can capture it for a point.
 
 Each player's first token must be isolated, even diagonally. After that, place
 next to a round token of your color or capture a neighboring single opponent.
@@ -79,7 +90,7 @@ one capture rule for the whole room.
 
 Both methods lock the captured square. Only the top color scores. A locked
 stack cannot move, be captured or anchor another placement or capture.
-Bots use the room's legal options and the same seeded scoring preference.
+Bots follow the same capture rule as human players.
 Restarts and rematches keep the capture rule.
 
 A player without a legal

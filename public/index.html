@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Duality</title>
-<link rel="stylesheet" href="style.css?v=9">
+<link rel="stylesheet" href="style.css?v=10">
 <body>
 <main id="welcome">
   <div class="art" aria-hidden="true"><div id="tiles"></div></div>
@@ -51,52 +51,35 @@
   </dialog>
   <dialog id="rules" aria-label="Rules">
     <form method="dialog"><button aria-label="Close">×</button></form>
-    <small>How to play</small>
-    <h2>Duality</h2>
-    <ol id="steps">
-      <li><h3>Pick your color</h3>
-        <p>3–7 players share an 8 × 8 board. Each player has one color and as many tokens as they need. The host starts the round. Bots fill any empty seats.</p>
-      </li>
-      <li><h3>Take turns around the ring</h3>
-        <p>The game picks the seats and first player at random. Find yourself at the bottom. The slice that sticks out shows whose turn it is. Take one action, then play moves clockwise, toward your left.</p>
-      </li>
-      <li><h3>Start with space</h3>
-        <p>On your first turn, tap an empty square with a white dot. Leave a gap between your token and every other token, even at the corners.</p>
-      </li>
-      <li id="capture-rules"><h3>After that, place or capture</h3>
-        <p><b>Place</b> a new token by tapping an empty square with a white dot.</p>
-        <p>You can place or capture next to any of your round tokens. Touching a side or a corner counts. The host picks the room’s capture rule.</p>
-        <p><b>Move</b> by tapping your token with a black dot, then a highlighted opponent’s token. Your old square becomes empty. Tap your own token again to cancel the selection.</p>
-        <div class="example" aria-hidden="true">
-          <span><i class="mint captor"></i><i class="pink"></i></span>→<span><i class="empty"></i><i class="mint locked"></i></span>
-        </div>
-        <p><b>Add</b> by tapping an opponent’s token with a white dot. A new token covers it. Your original token stays in place and can still play.</p>
-        <div class="example" aria-hidden="true">
-          <span><i class="mint"></i><i class="pink add-target"></i></span>→<span><i class="mint"></i><i class="mint locked"></i></span>
-        </div>
-        <p>With <b>Choose</b>, both are available. Tap their token directly to Add, or tap yours first to Move.</p>
-        <p>A <b>square token</b> means two tokens are stacked. Only the top color counts. The stack stays locked. You can’t move it, capture it, or use it to place tokens beside it.</p>
-      </li>
-      <li><h3>Count your neighbors</h3>
-        <p><b>+</b> Add one point for each visible token of the player on your left. <b>−</b> Subtract one for each on your right. Other colors, including yours, are worth zero to you.</p>
-        <p>For example, 8 on your left and 5 on your right give you 3 points. Try capturing the color on your right!</p>
-      </li>
-      <li><h3>Stuck? You can still win</h3>
-        <p>If you can’t place or capture on your turn, you’re out for the rest of this round. Your slice fades and your turns stop. Your tokens stay, your score keeps changing, and you can still win.</p>
-        <p>When only one player can still take turns, the game fills the squares they can reach automatically. It stops at the point target, a full board, or when no moves are left.</p>
-      </li>
-      <li><h3>Finish with the most points</h3>
-        <p>The round ends when the last empty square fills or nobody can move. In points mode, it also ends as soon as anyone reaches the host’s target. New rooms offer 6, 9, 12 or 15 points.</p>
-        <p>The highest score wins. Tied players share the win. Hidden scores appear now, and everyone’s score goes into their room and career totals.</p>
-      </li>
-    </ol>
-    <h3>Restarting or taking a break</h3>
-    <p><b>Restart</b> clears this round without scoring it. If you’re playing with bots alone, it happens right away. With friends, every human player must agree. If anyone declines, play resumes from the same turn.</p>
-    <p><b>Leave</b> pauses a round for everyone. Choose <b>Return to game</b> on the home screen to come back. Play resumes when everyone is back.</p>
-    <p><b>Play again</b> uses the same room code, colors and settings. The new round waits for all human players to return.</p>
+    <h2>How to play</h2>
+    <p>Each player has one color. Players take turns placing one token at a time, clockwise.</p>
+    <p>After your first move, you can only place a token next to one of your own, including diagonally. The board shows your available moves with white dots.</p>
+    <p id="capture-rules">If an opponent’s token is next to yours, you can <b>eat it</b> in one of two ways.</p>
+    <div class="capture-example">
+      <p><b>Add</b> — Place a new token on top of theirs.</p>
+      <div class="example" aria-hidden="true">
+        <span><i class="mint"></i><i class="pink add-target"></i></span>→<span><i class="mint"></i><i class="mint locked"></i></span>
+      </div>
+    </div>
+    <div class="capture-example">
+      <p><b>Move</b> — Move one of your adjacent tokens on top of theirs.</p>
+      <div class="example" aria-hidden="true">
+        <span><i class="mint captor"></i><i class="pink"></i></span>→<span><i class="empty"></i><i class="mint locked"></i></span>
+      </div>
+    </div>
+    <p>When you eat a token, the two tokens form a stack, shown as a <b>square</b>. Only the top color counts. A stack cannot move or be used to make another move.</p>
+    <h3>How to score</h3>
+    <p>Each visible token is worth a different amount to you.</p>
+    <dl class="score-guide">
+      <dt>Your color</dt><dd>0 points</dd>
+      <dt>The player on your left</dt><dd class="plus">+1 point</dd>
+      <dt>The player on your right</dt><dd class="minus">−1 point</dd>
+      <dt>Any other color</dt><dd>0 points</dd>
+    </dl>
+    <p><b>The player with the highest score wins.</b></p>
   </dialog>
 </section>
 <div id="notice" role="alert"></div>
-<script type="module" src="app.js?v=9"></script>
+<script type="module" src="app.js?v=10"></script>
 </body>
 </html>

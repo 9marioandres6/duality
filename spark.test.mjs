@@ -39,16 +39,53 @@ async function backend(){
     close:()=>sdk.deleteApp(app)}
 }
 
-async function setup(t,count){
+async function setup(t,count,captureMode){
   const {fs,db,read,close}=await backend()
   if(close) t.after(close)
   const users=Array.from({length:count},()=>crypto.randomUUID().slice(0,8))
   const send=(uid,action,params={})=>commands(fs,db,uid)({action,...params})
   for(const uid of users) await send(uid,'register',{name:uid})
   await assert.rejects(send('another','register',{name:users[0]}),/taken/)
-  const code=await send(users[0],'create',{capacity:4,color:'Violet',hidden:true})
+  const code=await send(users[0],'create',{capacity:4,color:'Violet',hidden:true,captureMode})
   return {users,code,send,read,room:()=>read('sparkRooms',code)}
 }
+
+for(const mode of ['move','add','choose']) test(mode+' captures survive reloads, archives and rematches',async t=>{
+  const {users:[a,b,c,d],code,send,room,read}=await setup(t,4,mode)
+  for(const [uid,color] of [[b,'Mint'],[c,'Gold'],[d,'Blue']]) {
+    await send(uid,'join',{code,color,captureMode:'other'})
+  }
+  assert.equal(replay(await room()).room.captureMode,mode)
+  await send(a,'start',{code})
+  async function play(from,to,capture) {
+    const {room:r,game}=replay(await room())
+    const actor=r.players.find(p=>p.color===game.seats[game.turn]).uid
+    return send(actor,'move',{code,round:0,revision:r.revision,from,to,capture})
+  }
+  for(const to of [0,2,4,6,1]) await play(null,to)
+  const method=mode==='move'?'move':'add'
+  await assert.rejects(play(2,1,mode==='choose'?undefined:mode==='move'?'add':'move'),/changed/)
+  await play(2,1,method)
+  const doc=await room()
+  assert.equal(doc.log.at(-1).capture,method)
+  const game=replay(doc).game
+  assert.equal(game.board[2].length,method==='move'?0:1)
+  assert.equal(game.board[1].length,2)
+  if(mode==='move') {
+    const legacy=structuredClone(doc)
+    delete legacy.captureMode
+    delete legacy.log.at(-1).capture
+    assert.deepEqual(replay(legacy).game,game)
+  }
+  await play(null,5)
+  await play(6,5,mode==='add'?'add':'move')
+  assert.equal(replay(await room()).game.board[6].length,mode==='add'?1:0)
+  const result=await finish(room,send,code,a)
+  await send(a,'again',{code,round:0})
+  const next=await room()
+  assert.equal(replay(next).game.captureMode,mode)
+  assert.deepEqual(readRound(next,await read('sparkRooms',code+'/rounds/0')).game,result)
+})
 
 test('join, locked settings, deterministic replay, stale moves and departures',async t=>{
   const {users,code,send,room,read}=await setup(t,5)
@@ -173,6 +210,7 @@ test('other rooms remain paused when playing elsewhere',async t=>{
   const {users:[a],send,room,code,read}=await setup(t,1)
   await send(a,'start',{code})
   await send(a,'away',{code,round:0})
+  await assert.rejects(send(a,'create',{capacity:3,color:'Mint',hidden:false,captureMode:'other'}),/capture/)
   for(const target of [4,5,7,10,13,16,5.5]) await assert.rejects(
     send(a,'create',{capacity:3,color:'Mint',hidden:false,target}),/target/)
   const other=await send(a,'create',{capacity:3,color:'Mint',hidden:false,target:6})
@@ -220,7 +258,7 @@ test('a pre-upgrade room preserves prior moves but stops replacing absent people
 })
 
 test('three humans, one bot: restarting requires all humans, even after a reload',async t=>{
-  const {users:[a,b,c],code,send,room,read}=await setup(t,3)
+  const {users:[a,b,c],code,send,room,read}=await setup(t,3,'choose')
   await send(b,'join',{code,color:'Gold'})
   await send(c,'join',{code,color:'Blue'})
   await send(a,'start',{code})

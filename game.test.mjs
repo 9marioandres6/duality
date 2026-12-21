@@ -40,6 +40,60 @@ test('a diagonal capture locks both tokens and skipped colors never reopen',()=>
   assert.deepEqual(game.seats,['A','B','C'])
 })
 
+test('Add locks the target, keeps the original token playable and counts the new top color',()=>{
+  const game={...fixture(),captureMode:'add'}
+  game.board[0]=['A']
+  game.board[9]=['B']
+  game.board[63]=['C']
+  assert.equal(act(game,0,9,{capture:'move'}),false)
+  assert.ok(act(game,0,9,{capture:'add'}))
+  assert.deepEqual(game.board[0],['A'])
+  assert.deepEqual(game.board[9],['B','A'])
+  assert.deepEqual(scores(game),[-1,-1,2])
+  assert.ok(game.eliminated.has('B'))
+  assert.ok(act(game,null,62))
+  assert.equal(game.turn,0)
+  assert.deepEqual(moves(game),[{from:null,to:1},{from:null,to:8}])
+  assert.ok(act(game,null,1))
+})
+
+test('Choose requires a legal method for each capture and respects locked squares',()=>{
+  const game={...fixture(),captureMode:'choose'}
+  game.board[0]=['A']
+  game.board[9]=['B']
+  game.board[8]=['B','C']
+  game.board[10]=['C','A']
+  game.board[63]=['C']
+  const before=structuredClone(game)
+  assert.deepEqual(moves(game).filter(m=>m.from!==null),[
+    {from:0,to:9,capture:'move'},{from:0,to:9,capture:'add'}
+  ])
+  assert.equal(act(game,0,9),false)
+  assert.equal(act(game,0,9,{capture:'choose'}),false)
+  assert.equal(act(game,null,1,{capture:'add'}),false)
+  for (const capture of ['move','add']) {
+    assert.equal(act(game,0,8,{capture}),false)
+    assert.equal(act(game,10,9,{capture}),false)
+    assert.equal(act(game,0,63,{capture}),false)
+    const copy=structuredClone(game)
+    assert.ok(act(copy,0,9,{capture}))
+    assert.deepEqual(copy.board[0],capture==='move'?[]:['A'])
+    assert.deepEqual(copy.board[9],['B','A'])
+  }
+  assert.deepEqual(game,before)
+  game.captureMode='move'
+  assert.equal(act(game,0,9,{capture:'add'}),false)
+})
+
+test('an added token can immediately win the round for a neighbor',()=>{
+  const game={...fixture(),captureMode:'add',target:6}
+  for (let i=0;i<5;i++) game.board[i]=['A']
+  game.board[5]=['B']
+  assert.ok(act(game,4,5,{capture:'add'}))
+  assert.equal(scores(game)[2],6)
+  assert.ok(game.over)
+})
+
 test('automatic placements stop on a point target even when another player wins',()=>{
   const game=fixture()
   game.target=6
@@ -98,11 +152,22 @@ test('bots favor right captures, avoid left captures and keep variety',()=>{
   game.board[0]=['A']
   game.board[1]=['B']
   game.board[8]=['C']
-  assert.deepEqual(botMove(game,()=>0.7),{from:0,to:8})
+  assert.deepEqual(botMove(game,()=>0.7),{from:0,to:8,capture:'move'})
   game.board[8]=[]
   assert.equal(botMove(game,()=>0.1).from,null)
   const values=[0.95,0]
-  assert.deepEqual(botMove(game,()=>values.shift()),{from:0,to:1})
+  assert.deepEqual(botMove(game,()=>values.shift()),{from:0,to:1,capture:'move'})
+})
+
+test('bots use only available methods and can use both in Choose',()=>{
+  const game=fixture()
+  game.board[0]=['A']
+  game.board[8]=['C']
+  for(const mode of ['move','add','choose']) {
+    game.captureMode=mode
+    assert.equal(botMove(game,()=>0).capture,mode==='choose'?'move':mode)
+    assert.equal(botMove(game,()=>0.7).capture,mode==='choose'?'add':mode)
+  }
 })
 
 for (let n=3;n<=7;n++) test('complete game with '+n+' players',()=>{

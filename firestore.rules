@@ -80,7 +80,8 @@ service cloud.firestore {
       }
       function createRoom(r) {
         return code.matches('^[0-9]{6}$')
-          && r.keys().hasOnly(['players','capacity','members','seed','hidden','log','started','picks','target'])
+          && r.keys().hasOnly(['players','capacity','members','seed','hidden','log','started','picks','target','captureMode'])
+          && r.get('captureMode','move') in ['move','add','choose']
           && r.target is int && r.target in [0,6,9,12,15]
           && r.capacity is int && r.capacity >= 3 && r.capacity <= 7 && r.started == false
           && r.seed is int && r.seed>=0 && r.seed<=4294967295 && r.hidden is bool
@@ -107,6 +108,14 @@ service cloud.firestore {
               && validPicks(r) && r.picks.diff(old.picks).affectedKeys().hasOnly([me()])));
       }
       function square(n) { return n is int && n>=0 && n<64; }
+      function validMove(event,mode) {
+        let capture = event.get('capture','move');
+        return event.keys().hasOnly(['uid','rules','kind','from','to','capture'])
+          && square(event.to) && (event.from == null
+            ? !('capture' in event)
+            : (square(event.from) && capture in ['move','add']
+              && (mode == 'choose' ? 'capture' in event : capture == mode)));
+      }
       function linked(r) {
         let p = getAfter(profile()).data;
         return me() in r.members && p.room == code && p.get('round',0) == r.get('round',0);
@@ -118,8 +127,7 @@ service cloud.firestore {
           && (event.kind=='away' ? leaving() : linked(r))
           && r.log == old.log.concat([event])
           && (event.kind == 'move'
-            ? (event.keys().hasOnly(['uid','rules','kind','from','to'])
-              && square(event.to) && (event.from == null || square(event.from)))
+            ? validMove(event,old.get('captureMode','move'))
             : (event.kind in ['agree','decline']
               ? (event.keys().hasOnly(['uid','rules','kind','proposal']) && event.proposal is int
                 && event.proposal>0 && event.proposal<=old.log.size())

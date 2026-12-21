@@ -1,11 +1,13 @@
+export const captureModes = ['move','add','choose']
+
 // Each cell holds its colors from bottom to top.
-export function start(colors, hidden, random = Math.random, target = 0) {
+export function start(colors, hidden, random = Math.random, target = 0, captureMode = 'move') {
   const seats = [...colors]
   for (let i = seats.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1))
     ;[seats[i], seats[j]] = [seats[j], seats[i]]
   }
-  return { seats, hidden, target, board: Array.from({length:64}, () => []),
+  return { seats, hidden, target, captureMode, board: Array.from({length:64}, () => []),
     turn: Math.floor(random() * seats.length), over:false, passed:[], eliminated:new Set(), lastMove:null }
 }
 
@@ -23,7 +25,7 @@ export function moves(game) {
 
 // Every token stays on the board, including the bottom half of a capture.
 // A buried first token must never grant a second opening move.
-function options({board, seats, turn, over, eliminated, legacyMoves, legacyStacks, oldPlacement}) {
+function options({board, seats, turn, over, eliminated, captureMode, legacyMoves, legacyStacks, oldPlacement}) {
   const color = seats[turn]
   if (over || eliminated.has(color)) return []
   const own = board.flatMap((cell,i) => cell[cell.length-1] === color ? [i] : [])
@@ -36,7 +38,9 @@ function options({board, seats, turn, over, eliminated, legacyMoves, legacyStack
       if (place) result.push({from:null,to})
     } else if (cell.length === 1 && cell[0] !== color) {
       for (const from of own) {
-        if (board[from].length === 1 && adjacent(from,to)) result.push({from,to})
+        if (board[from].length !== 1 || !adjacent(from,to)) continue
+        if (captureMode==='move' || captureMode==='choose') result.push({from,to,capture:'move'})
+        if (captureMode==='add' || captureMode==='choose') result.push({from,to,capture:'add'})
       }
     }
   })
@@ -56,9 +60,12 @@ export function selectTurn(game) {
   game.over=true
 }
 
-export function act(game,from,to,autoFinish=true) {
-  if (!moves(game).some(m => m.from === from && m.to === to)) return false
-  applyMove(game,from,to)
+export function act(game,from,to,{capture,autoFinish=true}={}) {
+  // Captures in the original move-only logs had no method recorded.
+  if (from!==null && capture===undefined && game.captureMode==='move') capture='move'
+  const move=moves(game).find(m => m.from === from && m.to === to && m.capture === capture)
+  if (!move) return false
+  applyMove(game,move)
   if (autoFinish) finishAlone(game)
   return true
 }
@@ -74,13 +81,13 @@ export function finishAlone(game) {
       return
     }
     const move=legal.find(m=>m.from===null) ?? legal[0]
-    applyMove(game,move.from,move.to)
+    applyMove(game,move)
     game.filled=(game.filled??0)+1
   }
 }
 
-function applyMove(game,from,to) {
-  if (from !== null) game.board[from].pop()
+function applyMove(game,{from,to,capture}) {
+  if (capture === 'move') game.board[from].pop()
   game.board[to].push(game.seats[game.turn])
   game.lastMove={from,to,color:game.seats[game.turn]}
   game.passed = []

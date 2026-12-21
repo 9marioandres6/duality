@@ -1,4 +1,4 @@
-import {start, colors, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=7'
+import {start, colors, captureModes, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=8'
 
 export const targets=[6,9,12,15]
 
@@ -36,10 +36,10 @@ export function archived(fs,db,code,round) {
 }
 
 export function replay(doc) {
-  const {roles, hidden, seed, log, capacity, round=0, target=0} = doc
+  const {roles, hidden, seed, log, capacity, round=0, target=0, captureMode='move'} = doc
   const humans = roles ? colors.filter((c,i)=>roles[i]==='Human') : doc.players.map(p=>doc.picks[p.uid])
   const players = doc.players.map((p,i)=>({...p,name:doc.names?.[p.uid] ?? p.name,color:humans[i]}))
-  const room = {players, target, capacity:capacity ?? roles.filter(r=>r!=='Off').length, hidden, revision:log.length, round}
+  const room = {players, target, captureMode, capacity:capacity ?? roles.filter(r=>r!=='Off').length, hidden, revision:log.length, round}
   if (roles ? players.length < humans.length : !doc.started) return {room,game:null}
 
   const random = stream(seed+round)
@@ -47,7 +47,7 @@ export function replay(doc) {
   const bots = new Set(roles ? colors.filter((c,i)=>roles[i]==='Random') :
     spare.slice(0,capacity-humans.length))
   const newBoard=rng=>({
-    ...start([...humans,...bots],hidden,rng,target),
+    ...start([...humans,...bots],hidden,rng,target,captureMode),
     bots,away:new Set()
   })
   let game=newBoard(random)
@@ -58,7 +58,7 @@ export function replay(doc) {
   // Keep already played moves and their original random stream intact.
   function playBot() {
     const move = game.legacyMoves ? randomMove(game,random) : botMove(game,random)
-    act(game,move.from,move.to,false)
+    act(game,move.from,move.to,{capture:move.capture,autoFinish:false})
   }
   let index=0
   if (!doc.version && round===0) {
@@ -71,7 +71,7 @@ export function replay(doc) {
       index++
       const color=players.find(p=>p.uid===entry.uid)?.color
       if (entry.to===null) leaveSeat(game,color)
-      else if (game.seats[game.turn]===color) act(game,entry.from,entry.to,false)
+      else if (game.seats[game.turn]===color) act(game,entry.from,entry.to,{autoFinish:false})
     }
     delete game.oldPlacement
     delete game.legacyStacks
@@ -110,7 +110,9 @@ export function replay(doc) {
     }
     const turn=game.seats[game.turn]
     if (event.kind==='bot' && automatic(game)) playBot()
-    if (event.kind==='move' && color===turn && !automatic(game)) act(game,event.from,event.to,false)
+    if (event.kind==='move' && color===turn && !automatic(game)) {
+      act(game,event.from,event.to,{capture:event.capture,autoFinish:false})
+    }
   }
   upgrade()
   delete game.legacyEnd
@@ -158,7 +160,7 @@ export function commands(fs,db,uid) {
   const profile = fs.doc(db,'sparkProfiles',uid)
   const handle = name=>fs.doc(db,'sparkHandles','handle-'+name)
   return async data => {
-    const {action,name,capacity,hidden,target=0} = data
+    const {action,name,capacity,hidden,target=0,captureMode='move'} = data
     const code = action==='create' ? inviteCode() : data.code
     return fs.runTransaction(db,async tx=>{
       if (action==='migrate') {
@@ -240,10 +242,10 @@ export function commands(fs,db,uid) {
         }
         requireThat(!game.vote,'Waiting for the restart vote.')
         requireThat(!paused(game),'Waiting for everyone to return.')
-        const {from,to}=data
+        const {from,to,capture}=data
         requireThat(room.revision===data.revision && !automatic(game) &&
-          game.seats[game.turn]===color && act(game,from,to),'Turn changed. Try again.')
-        append({kind:'move',from,to})
+          game.seats[game.turn]===color && act(game,from,to,{capture}),'Turn changed. Try again.')
+        append({kind:'move',from,to,...(from===null ? {} : {capture:capture??'move'})})
         return
       }
       const user=(await tx.get(profile)).data()
@@ -257,7 +259,8 @@ export function commands(fs,db,uid) {
           const seed=crypto.getRandomValues(new Uint32Array(1))[0]
           requireThat(Number.isInteger(capacity) && capacity>=3 && capacity<=7 && typeof hidden==='boolean','Invalid game settings.')
           requireThat(target===0 || targets.includes(target),'Choose a target of 6, 9, 12 or 15.')
-          tx.set(ref,{capacity,hidden,target,seed,players:[player],members:[uid],log:[],started:false,picks:{[uid]:data.color}})
+          requireThat(captureModes.includes(captureMode),'Choose Move, Add or Choose for captures.')
+          tx.set(ref,{capacity,hidden,target,captureMode,seed,players:[player],members:[uid],log:[],started:false,picks:{[uid]:data.color}})
         } else {
           requireThat(available(doc).includes(data.color),'That color was just taken. Choose another.')
           tx.update(ref,{players:[...doc.players,player],members:[...doc.members,uid],picks:{...doc.picks,[uid]:data.color}})

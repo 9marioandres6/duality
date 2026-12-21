@@ -1,9 +1,9 @@
-import {commands, replay, RoomError, available, archived, automatic, defaultName, standings, finalScores, readRound, targets} from './spark.js?v=8'
-import {moves, scores, colors, captureModes, paused} from './game.js?v=8'
+import {commands, replay, RoomError, available, archived, automatic, defaultName, standings, finalScores, readRound, targets} from './spark.js?v=9'
+import {moves, boardActions, scores, colors, captureModes, paused} from './game.js?v=9'
 
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('capture-rules') && location.search!=='?v=8') location.replace('/?v=8')
+if (!$('capture-rules') && location.search!=='?v=9') location.replace('/?v=9')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#1ec9ff', Pink:'#ff80cf', Lime:'#aff16a'}
 
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''
@@ -524,34 +524,11 @@ function restartVote(vote) {
   </div>`
 }
 
-function chooseCapture(color,choices,playMove) {
-  const picker=document.createElement('dialog')
-  picker.id='capture-picker'
-  picker.setAttribute('aria-labelledby','capture-title')
-  picker.innerHTML=`
-    <form method="dialog"><button aria-label="Cancel capture">×</button></form>
-    <h3 id="capture-title">Choose a capture</h3>
-    ${choices.map(({capture})=>`
-      <button class="capture-option" value="${capture}">
-        <span class="example" aria-hidden="true"><span>
-          ${capture==='add'?token(color):'<i class="empty"></i>'}<i class="locked" style="--color:${palette[color]}"></i>
-        </span></span>
-        <span><b>${captureInfo[capture].label}</b>${capture==='add'?'Keep your original token.':'Leave your square empty.'}</span>
-      </button>`).join('')}`
-  play.append(picker)
-  picker.onclose=()=>picker.remove()
-  picker.querySelectorAll('.capture-option').forEach((btn,i)=>btn.onclick=()=>{
-    picker.close()
-    playMove(choices[i])
-  })
-  picker.showModal()
-}
-
 function draw(animate=false) {
   const {seats,turn,over,board,lastMove}=game
   const me=room.players.find(p=>p.uid===uid).color
   const points=scores(game)
-  const legal=seats[turn]===me?moves(game):[]
+  const {sources,destinations}=boardActions(seats[turn]===me?moves(game):[],selected)
   const waiting=paused(game)
   $('room-number').textContent='/ '+code
   play.innerHTML=`<section class="match">
@@ -560,11 +537,17 @@ function draw(animate=false) {
       <div class="conditions"><span>${goal(room.target)}</span><span>${captureRule(room.captureMode)}</span></div>
       <div class="board-area">
         <div class="board">${board.map((cell,i)=>{
-          const target=legal.some(m=>m.from===selected && m.to===i)
-          const source=legal.some(m=>m.from===i)
-          const state=i===selected?'source selected':target?cell.length?'target':'dot':source?'source':''
+          const move=destinations.get(i)
+          const source=sources.has(i)
+          const state=source?(i===selected?'source selected':'source'):
+            move?.capture==='move'?'dot target':move?'dot':''
+          const action=source?' select to move':move?.capture==='add'?' add to capture':
+            move?.capture==='move'?' move to capture':move?' place token':''
           const last=lastMove?.to===i
-          return `<button class="${state}${cell.length===2?' full':''}${last?' last':''}${last&&animate?' pulse':''}" aria-label="${'ABCDEFGH'[i%8]}${1+(i>>3)} ${cell[cell.length-1]||'empty'}${cell.length===2?' full':''}${source?' can capture':''}${last?' last move':''}" ${target||source?'':'disabled'}>${token(cell[cell.length-1])}</button>`
+          const top=cell[cell.length-1]
+          const label=`${'ABCDEFGH'[i%8]}${1+(i>>3)} ${top||'empty'}${cell.length===2?' full':''}${action}${last?' last move':''}`
+          return `<button class="${state}${cell.length===2?' full':''}${last?' last':''}${last&&animate?' pulse':''}" aria-label="${label}"
+            ${source?`aria-pressed="${selected===i}"`:move?'':'disabled'}>${token(top)}</button>`
         }).join('')}</div>
         ${game.vote?restartVote(game.vote):waiting?`<div class="waiting" role="status"><small>Paused</small>Waiting for ${[...game.away].map(playerName).join(', ')}</div>`:''}
         ${over?resultPopup(points):''}
@@ -582,10 +565,9 @@ function draw(animate=false) {
   </section>`
   play.querySelectorAll('.board button').forEach((btn,i)=>btn.onclick=()=>{
     if (busy) return
-    const choices=legal.filter(m=>m.from===selected && m.to===i)
-    const playMove=move=>send('move',{revision:room.revision,...move})
-    if (choices.length===1) return playMove(choices[0])
-    if (choices.length>1) return chooseCapture(me,choices,playMove)
+    const move=destinations.get(i)
+    if (move) return send('move',{revision:room.revision,...move})
+    if (!sources.has(i)) return
     selected=selected===i?null:i
     draw()
   })

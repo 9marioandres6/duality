@@ -1,4 +1,4 @@
-import {start, colors, captureModes, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=8'
+import {start, colors, captureModes, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=9'
 
 export const targets=[6,9,12,15]
 

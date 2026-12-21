@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {start, moves, act, scores, randomMove, botMove, leaveSeat, selectTurn} from './public/game.js'
+import {start, moves, boardActions, act, scores, randomMove, botMove, leaveSeat, selectTurn} from './public/game.js'
 
 function fixture() {
   return {...start(['A','B','C'],false),seats:['A','B','C'],turn:0}
@@ -38,6 +38,50 @@ test('a diagonal capture locks both tokens and skipped colors never reopen',()=>
   assert.equal(game.filled,61)
   assert.ok(game.board.every(cell=>cell.length))
   assert.deepEqual(game.seats,['A','B','C'])
+})
+
+test('direct taps place or Add, with one action even when two tokens enable the capture',()=>{
+  for (const captureMode of ['move','add','choose']) {
+    const game={...fixture(),captureMode}
+    game.board[0]=['A']
+    game.board[1]=['A']
+    game.board[9]=['B']
+    game.board[8]=['C','B']
+    game.board[63]=['C']
+    const {sources,destinations}=boardActions(moves(game))
+    assert.deepEqual([...sources],captureMode==='add'?[]:[0,1])
+    assert.deepEqual(destinations.get(2),{from:null,to:2})
+    assert.equal(destinations.has(8),false)
+    if(captureMode==='move') {
+      assert.equal(destinations.has(9),false)
+      continue
+    }
+    const add=destinations.get(9)
+    assert.equal(add.capture,'add')
+    assert.ok(act(game,add.from,add.to,add))
+    assert.deepEqual(game.board[9],['B','A'])
+    assert.deepEqual(game.board.slice(0,2),[['A'],['A']])
+  }
+})
+
+test('selecting a token offers only its Move targets until the selection is cleared',()=>{
+  for (const captureMode of ['move','choose']) {
+    const game={...fixture(),captureMode}
+    game.board[0]=['A']
+    game.board[1]=['A']
+    game.board[2]=['B']
+    game.board[9]=['C']
+    const legal=moves(game)
+    const selected=boardActions(legal,0)
+    assert.deepEqual([...selected.destinations.values()],[{from:0,to:9,capture:'move'}])
+    assert.ok(selected.sources.has(1))
+    const switched=boardActions(legal,1)
+    assert.deepEqual(switched.destinations.get(9),{from:1,to:9,capture:'move'})
+    assert.ok(switched.destinations.has(2))
+    const cleared=boardActions(legal,null)
+    assert.ok(cleared.destinations.has(8))
+    assert.equal(cleared.destinations.has(9),captureMode==='choose')
+  }
 })
 
 test('Add locks the target, keeps the original token playable and counts the new top color',()=>{

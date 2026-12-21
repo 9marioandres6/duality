@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Duality</title>
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 <body>
 <main id="welcome">
   <div class="art" aria-hidden="true"><div id="tiles"></div></div>
@@ -61,20 +61,20 @@
         <p>The game picks the seats and first player at random. Find yourself at the bottom. The slice that sticks out shows whose turn it is. Take one action, then play moves clockwise, toward your left.</p>
       </li>
       <li><h3>Start with space</h3>
-        <p>On your first turn, tap a dotted empty square to place one token. Leave a gap between your token and every other token, even at the corners.</p>
+        <p>On your first turn, tap an empty square with a white dot. Leave a gap between your token and every other token, even at the corners.</p>
       </li>
       <li id="capture-rules"><h3>After that, place or capture</h3>
-        <p><b>Place</b> one new token in a dotted empty square next to one of your round tokens. Touching a side or a corner counts.</p>
-        <p>To <b>capture</b>, tap one of your round tokens with a black dot, then a highlighted opponent next to it. The host sets the capture rule when creating the room.</p>
-        <p><b>Move</b> your token onto theirs. Your old square becomes empty.</p>
+        <p><b>Place</b> a new token by tapping an empty square with a white dot.</p>
+        <p>You can place or capture next to any of your round tokens. Touching a side or a corner counts. The host picks the room’s capture rule.</p>
+        <p><b>Move</b> by tapping your token with a black dot, then a highlighted opponent’s token. Your old square becomes empty. Tap your own token again to cancel the selection.</p>
         <div class="example" aria-hidden="true">
           <span><i class="mint captor"></i><i class="pink"></i></span>→<span><i class="empty"></i><i class="mint locked"></i></span>
         </div>
-        <p><b>Add</b> a new token on top of theirs. Your original token stays in place and can still play.</p>
+        <p><b>Add</b> by tapping an opponent’s token with a white dot. A new token covers it. Your original token stays in place and can still play.</p>
         <div class="example" aria-hidden="true">
-          <span><i class="mint captor"></i><i class="pink"></i></span>→<span><i class="mint"></i><i class="mint locked"></i></span>
+          <span><i class="mint"></i><i class="pink add-target"></i></span>→<span><i class="mint"></i><i class="mint locked"></i></span>
         </div>
-        <p>With <b>Choose</b>, you pick Move or Add each time you capture.</p>
+        <p>With <b>Choose</b>, both are available. Tap their token directly to Add, or tap yours first to Move.</p>
         <p>A <b>square token</b> means two tokens are stacked. Only the top color counts. The stack stays locked. You can’t move it, capture it, or use it to place tokens beside it.</p>
       </li>
       <li><h3>Count your neighbors</h3>
@@ -97,6 +97,6 @@
   </dialog>
 </section>
 <div id="notice" role="alert"></div>
-<script type="module" src="app.js?v=8"></script>
+<script type="module" src="app.js?v=9"></script>
 </body>
 </html>

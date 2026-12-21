@@ -23,6 +23,22 @@ export function moves(game) {
   return paused(game) ? [] : options(game)
 }
 
+// A direct tap places or adds. Selecting a token first limits the next tap
+// to its Move captures. Keep the legal source for Add so old logs replay.
+export function boardActions(legal,selected=null) {
+  const sources=new Set(), destinations=new Map()
+  for (const move of legal) {
+    if (move.capture==='move') {
+      sources.add(move.from)
+      if (move.from===selected) destinations.set(move.to,move)
+    } else if (selected===null && !destinations.has(move.to)) {
+      // Several friendly neighbors can enable the same Add.
+      destinations.set(move.to,move)
+    }
+  }
+  return {sources,destinations}
+}
+
 // Every token stays on the board, including the bottom half of a capture.
 // A buried first token must never grant a second opening move.
 function options({board, seats, turn, over, eliminated, captureMode, legacyMoves, legacyStacks, oldPlacement}) {

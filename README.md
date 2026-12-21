@@ -66,14 +66,16 @@ The ring keeps you at the bottom with your scoring neighbors on either side.
 
 Each player's first token must be isolated, even diagonally. After that, place
 next to a round token of your color or capture a neighboring single opponent.
-To capture, tap one of your round tokens with a black dot, then a highlighted
-opponent. The host chooses one capture rule for the whole room.
+Tap an empty square with a white dot to place a token. The host chooses
+one capture rule for the whole room.
 
-- **Move** puts your token on top of theirs and leaves your old square empty.
-  This is the default for new rooms and the rule in all older rooms.
-- **Add** covers their token with a new one. Your original token stays playable.
-- **Choose** lets each player pick Move or Add on every capture. Dismissing
-  the choice leaves the board and turn unchanged.
+- **Move** is the default. Tap your token with a black dot, then a highlighted
+  opponent to move onto it and leave your old square empty. Tap the selected
+  token again to cancel.
+- **Add** lets you tap an opponent with a white dot directly. A new token
+  covers theirs and your original token stays playable.
+- **Choose** offers both actions on the board. Tap their token to Add or
+  select your own first to Move.
 
 Both methods lock the captured square. Only the top color scores. A locked
 stack cannot move, be captured or anchor another placement or capture.

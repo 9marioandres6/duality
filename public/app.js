@@ -1,9 +1,9 @@
-import {commands, replay, RoomError, available, archived, automatic, defaultName, standings, finalScores, readRound, targets} from './spark.js?v=7'
-import {moves, scores, colors, paused} from './game.js?v=7'
+import {commands, replay, RoomError, available, archived, automatic, defaultName, standings, finalScores, readRound, targets} from './spark.js?v=8'
+import {moves, scores, colors, captureModes, paused} from './game.js?v=8'
 
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('room-number') && location.search!=='?v=7') location.replace('/?v=7')
+if (!$('capture-rules') && location.search!=='?v=8') location.replace('/?v=8')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#1ec9ff', Pink:'#ff80cf', Lime:'#aff16a'}
 
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''
@@ -254,13 +254,21 @@ function signIn(user) {
 }
 
 const goal=target=>target?'First to '+target:'Full board'
+const captureInfo={
+  move:{label:'Move',summary:'Move to capture',hint:'Move your token onto theirs.'},
+  add:{label:'Add',summary:'Add to capture',hint:'Add a new token and keep yours.'},
+  choose:{label:'Choose',summary:'Move or Add',hint:'Pick Move or Add for each capture.'}
+}
+const captureRule=(mode='move')=>captureInfo[mode].summary
+const roomSettings=room=>`${goal(room.target)} · ${captureRule(room.captureMode)} · ${room.hidden?'Hidden scores':'Live scores'}`
+
 function cardContents(entry) {
   const {room,game,totals}=entry
   const values=scores(game)
   const hide=game.hidden && !game.over
   const me=room.players.find(p=>p.uid===uid).color
   const seats=[me,...game.seats.filter(c=>c!==me)]
-  return `<div class="card-meta">Round ${room.round+1} · ${goal(room.target)}</div>
+  return `<div class="card-meta">Round ${room.round+1} · ${goal(room.target)} · ${captureRule(room.captureMode)}</div>
     <div class="score-row headings"><span>Player</span><span>${game.over?'Final':hide?'Hidden':'Live'}</span><span>Room total</span></div>
     ${seats.map(color=>{
       const p=room.players.find(p=>p.color===color)
@@ -379,7 +387,13 @@ function configure(invite,options=colors,previous,settings) {
       <fieldset><legend>Your color</legend><div class="colors">
         ${options.map(c=>`<label title="${c}"><input type="radio" aria-label="${c}" name="color" value="${c}" ${chosen===c?'checked':''}>${token(c)}</label>`).join('')}
       </div></fieldset>
-      ${invite?`<p>${goal(settings.target)} · ${settings.hidden?'Hidden scores':'Live scores'}</p>`:`
+      ${invite?`<p class="conditions">${roomSettings(settings)}</p>`:`
+        <fieldset aria-describedby="capture-hint"><legend>Capture rule</legend>
+          <div class="counts capture-modes">
+            ${captureModes.map(mode=>`<label><input type="radio" name="captureMode" value="${mode}" ${mode==='move'?'checked':''}><span>${captureInfo[mode].label}</span></label>`).join('')}
+          </div>
+          <p id="capture-hint" aria-live="polite">${captureInfo.move.hint}</p>
+        </fieldset>
         <fieldset><legend>Win condition</legend>
           <div class="counts win">
             <label><input type="radio" name="condition" value="board" checked><span>Full board</span></label>
@@ -397,12 +411,16 @@ function configure(invite,options=colors,previous,settings) {
     </form></section>`
   $('back').onclick=()=>home()
   const fields=$('config').elements
-  if(!invite) $('config').onchange=()=>$('target-control').hidden=fields.condition.value!=='points'
+  if(!invite) $('config').onchange=event=>{
+    $('target-control').hidden=fields.condition.value!=='points'
+    if(event.target.name==='captureMode') $('capture-hint').textContent=captureInfo[fields.captureMode.value].hint
+  }
   $('config').onsubmit=e=>{
     e.preventDefault()
     const color=fields.color.value
     if (invite) send('join',{code:invite,color})
-    else send('create',{capacity:Number(fields.count.value),hidden:fields.hide.checked,color,target:fields.condition.value==='points'?Number(fields.target.value):0})
+    else send('create',{capacity:Number(fields.count.value),hidden:fields.hide.checked,color,
+      captureMode:fields.captureMode.value,target:fields.condition.value==='points'?Number(fields.target.value):0})
   }
   return fields.color
 }
@@ -414,7 +432,7 @@ function lobby(doc) {
     <button id="copy" title="Copy code"><span>${code}</span>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V3H3v13h2"/></svg>
     </button>
-    <div class="conditions">${goal(room.target)} · ${room.hidden?'Hidden scores':'Live scores'}</div>
+    <div class="conditions">${roomSettings(room)}</div>
     <div class="roster">${Array.from({length:room.capacity},(_,i)=>{
       const p=room.players[i]
       return p?`<div>${token(p.color)}@${p.name} ${i===0?'<small>Host</small>':''}</div>`:'<div class="open"><i></i>Open seat</div>'
@@ -506,6 +524,29 @@ function restartVote(vote) {
   </div>`
 }
 
+function chooseCapture(color,choices,playMove) {
+  const picker=document.createElement('dialog')
+  picker.id='capture-picker'
+  picker.setAttribute('aria-labelledby','capture-title')
+  picker.innerHTML=`
+    <form method="dialog"><button aria-label="Cancel capture">×</button></form>
+    <h3 id="capture-title">Choose a capture</h3>
+    ${choices.map(({capture})=>`
+      <button class="capture-option" value="${capture}">
+        <span class="example" aria-hidden="true"><span>
+          ${capture==='add'?token(color):'<i class="empty"></i>'}<i class="locked" style="--color:${palette[color]}"></i>
+        </span></span>
+        <span><b>${captureInfo[capture].label}</b>${capture==='add'?'Keep your original token.':'Leave your square empty.'}</span>
+      </button>`).join('')}`
+  play.append(picker)
+  picker.onclose=()=>picker.remove()
+  picker.querySelectorAll('.capture-option').forEach((btn,i)=>btn.onclick=()=>{
+    picker.close()
+    playMove(choices[i])
+  })
+  picker.showModal()
+}
+
 function draw(animate=false) {
   const {seats,turn,over,board,lastMove}=game
   const me=room.players.find(p=>p.uid===uid).color
@@ -516,7 +557,7 @@ function draw(animate=false) {
   play.innerHTML=`<section class="match">
     ${wheel(me,points)}
     <div class="table">
-      <div class="conditions">${goal(room.target)}</div>
+      <div class="conditions"><span>${goal(room.target)}</span><span>${captureRule(room.captureMode)}</span></div>
       <div class="board-area">
         <div class="board">${board.map((cell,i)=>{
           const target=legal.some(m=>m.from===selected && m.to===i)
@@ -541,9 +582,10 @@ function draw(animate=false) {
   </section>`
   play.querySelectorAll('.board button').forEach((btn,i)=>btn.onclick=()=>{
     if (busy) return
-    if (legal.some(m=>m.from===selected && m.to===i)) {
-      return send('move',{revision:room.revision,from:selected,to:i})
-    }
+    const choices=legal.filter(m=>m.from===selected && m.to===i)
+    const playMove=move=>send('move',{revision:room.revision,...move})
+    if (choices.length===1) return playMove(choices[0])
+    if (choices.length>1) return chooseCapture(me,choices,playMove)
     selected=selected===i?null:i
     draw()
   })

@@ -120,7 +120,7 @@ legend {text-align:left;font-size:15px;font-weight:600;color:#d2cce6;margin-bott
 .match-actions #leave {margin:0;font-size:16px}
 #restart {display:flex;align-items:center;gap:7px;color:#c9b8ff}
 #restart:disabled {opacity:.45}
-.table>.conditions {text-align:left;line-height:1.25;margin:0;padding:0}
+.table>.conditions {display:flex;justify-content:space-between;line-height:1.25;margin:0;padding:0}
 #room-number {font-size:.8em;color:#c5bfd9;font-weight:520;font-variant-numeric:tabular-nums;letter-spacing:.02em}
 #room-number:empty {display:none}
 #again {min-height:44px;width:min(56%,180px);margin:0;font-size:16px}
@@ -163,7 +163,11 @@ dialog:not([open]) {display:none}
 .room-actions .resume {background:#c0a9ff1f;color:#deceff;flex:1}
 .room-actions .resume:hover {background:#c0a9ff34}
 .results {border-color:#ffffff33}
-.win span {font-size:16px}
+.win span,.capture-modes span {font-size:16px}
+.capture-modes span {padding-inline:4px}
+#capture-hint {text-align:left;margin:6px 0 0 2px;color:#c6bddb;font-size:14px}
+#config fieldset {margin-bottom:21px}
+#config legend {margin-bottom:8px}
 #target-control {margin-top:-10px}
 #vote h3 {margin:8px 0;line-height:1.22}
 #vote h3 span {display:block;font-size:16px;color:#e0d6ff}
@@ -220,5 +224,16 @@ dialog:not([open]) {display:none}
 .example .mint {--color:#40e1bb}
 .example .pink {--color:#ff80cf}
 .example .locked {border-radius:16%}
+.example .empty {border-radius:16%;background:#282739;border:1px dashed #716a8e}
 .example .captor {display:grid;place-items:center}
 .captor:before {content:'';width:6px;height:6px;border-radius:50%;background:#080810}
+#capture-picker {width:min(390px,94vw);padding:18px}
+#capture-picker::backdrop {background:#05041485;backdrop-filter:none}
+#capture-title {margin:3px 0 18px;font-size:20px;letter-spacing:-.03em}
+.capture-option {width:100%;display:flex;align-items:center;gap:14px;padding:12px;text-align:left;
+  font-weight:450;font-size:14px;line-height:1.35;color:#d5d1e6;background:#ffffff06;border-color:var(--line)}
+.capture-option+.capture-option {margin-top:10px}
+.capture-option:enabled:hover {background:#bca6ff1f;border-color:var(--accent)}
+.capture-option b {display:block;color:#fff;font-size:17px;margin-bottom:3px}
+.capture-option .example {margin:0}
+.capture-option i {width:clamp(23px,7vw,29px)}

@@ -58,7 +58,7 @@ accounts and a bot in the same room.
 
 Your first handle comes from the part of your Google email before the @ sign.
 A suffix breaks ties. Edits in My profile autosave. Create Room opens the seat
-count (3–7), color, win condition and score visibility. Share the six-digit code from the lobby.
+count (3–7), color, capture rule, win condition and score visibility. Share the six-digit code from the lobby.
 Guests enter the code and choose a remaining color. The first member is host.
 If the host leaves the lobby, the next member becomes host. Only the host
 can start. Bots fill open seats and favor moves that increase their score.
@@ -66,7 +66,21 @@ The ring keeps you at the bottom with your scoring neighbors on either side.
 
 Each player's first token must be isolated, even diagonally. After that, place
 next to a round token of your color or capture a neighboring single opponent.
-A locked stack shows only the top color as a square. A player without a legal
+To capture, tap one of your round tokens with a black dot, then a highlighted
+opponent. The host chooses one capture rule for the whole room.
+
+- **Move** puts your token on top of theirs and leaves your old square empty.
+  This is the default for new rooms and the rule in all older rooms.
+- **Add** covers their token with a new one. Your original token stays playable.
+- **Choose** lets each player pick Move or Add on every capture. Dismissing
+  the choice leaves the board and turn unchanged.
+
+Both methods lock the captured square. Only the top color scores. A locked
+stack cannot move, be captured or anchor another placement or capture.
+Bots use the room's legal options and the same seeded scoring preference.
+Restarts and rematches keep the capture rule.
+
+A player without a legal
 move on their turn stops playing for the round. The seating circle, tokens
 and scores stay in play. Even an eliminated player can win. When only one
 player remains, the game automatically plays their remaining legal moves,

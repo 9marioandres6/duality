@@ -6,45 +6,70 @@ export function start(colors, hidden, random = Math.random, target = 0) {
     ;[seats[i], seats[j]] = [seats[j], seats[i]]
   }
   return { seats, hidden, target, board: Array.from({length:64}, () => []),
-    turn: Math.floor(random() * seats.length), over:false, passed:[] }
+    turn: Math.floor(random() * seats.length), over:false, passed:[], eliminated:new Set(), lastMove:null }
 }
 
 function adjacent(a,b) {
   return Math.max(Math.abs(a%8-b%8), Math.abs((a>>3)-(b>>3))) === 1
 }
 
-export function moves({board, seats, turn, over, legacyStacks, oldPlacement}) {
-  if (over) return []
+export function paused(game) {
+  return !game.over && !game.legacyMoves && !!game.away?.size
+}
+
+export function moves(game) {
+  return paused(game) ? [] : options(game)
+}
+
+// Every token stays on the board, including the bottom half of a capture.
+// A buried first token must never grant a second opening move.
+function options({board, seats, turn, over, eliminated, legacyMoves, legacyStacks, oldPlacement}) {
   const color = seats[turn]
+  if (over || eliminated.has(color)) return []
   const own = board.flatMap((cell,i) => cell[cell.length-1] === color ? [i] : [])
+  const first = !legacyMoves && !own.length && !board.some(cell=>cell.includes(color))
   const result = []
   board.forEach((cell,to) => {
-    if (!cell.length && (!own.length || own.some(i => (legacyStacks || board[i].length===1) && adjacent(i,to)))) {
-      result.push({from:null,to})
-    }
-    if (cell.length === 1 && cell[0] !== color) {
+    if (!cell.length) {
+      const place = first ? !board.some((other,i)=>other.length && adjacent(i,to)) :
+        (legacyMoves && !own.length) || own.some(i=>(legacyStacks || board[i].length===1) && adjacent(i,to))
+      if (place) result.push({from:null,to})
+    } else if (cell.length === 1 && cell[0] !== color) {
       for (const from of own) {
         if (board[from].length === 1 && adjacent(from,to)) result.push({from,to})
       }
     }
   })
-  // A blocked player can restart on any empty square. Captures count as moves.
-  if (!oldPlacement && !result.length) {
+  if (legacyMoves && !oldPlacement && !result.length) {
     board.forEach((cell,to)=>{ if (!cell.length) result.push({from:null,to}) })
   }
   return result
+}
+
+// Keep the original seating circle for scoring, even after a player is out.
+export function selectTurn(game) {
+  for (let i=0; i<game.seats.length; i++) {
+    if (options(game).length) return
+    game.eliminated.add(game.seats[game.turn])
+    game.turn=(game.turn+1)%game.seats.length
+  }
+  game.over=true
 }
 
 export function act(game,from,to) {
   if (!moves(game).some(m => m.from === from && m.to === to)) return false
   if (from !== null) game.board[from].pop()
   game.board[to].push(game.seats[game.turn])
+  game.lastMove={from,to,color:game.seats[game.turn]}
   game.passed = []
   // New rounds end immediately, even with a capture still available.
   if (!game.legacyEnd) {
     game.over = game.board.every(cell=>cell.length>0) ||
       (game.target>0 && scores(game).some(n=>n>=game.target))
-    if (!game.over) game.turn = (game.turn+1)%game.seats.length
+    if (!game.over) {
+      game.turn = (game.turn+1)%game.seats.length
+      if (!game.legacyMoves) selectTurn(game)
+    }
     return true
   }
   // Replay old logs through their original final move for historical scores.
@@ -67,6 +92,20 @@ export function randomMove(game, random = Math.random) {
   const options = moves(game)
   if (!options.length) return null
   return options[Math.floor(random() * options.length)]
+}
+
+// Capturing the right neighbor gains one point. Taking the left costs one.
+// Keep some variety, and use the room's seeded stream to break ties.
+export function botMove(game, random = Math.random) {
+  const legal=moves(game)
+  if (!legal.length) return null
+  const {seats,turn,board}=game
+  const right=seats[(turn+seats.length-1)%seats.length]
+  const left=seats[(turn+1)%seats.length]
+  const gain=move=>board[move.to][0]===right ? 1 : board[move.to][0]===left ? -1 : 0
+  const best=Math.max(...legal.map(gain))
+  const pool=random()<0.85 ? legal.filter(move=>gain(move)===best) : legal
+  return pool[Math.floor(random()*pool.length)]
 }
 
 export const colors = ['Violet','Coral','Mint','Gold','Blue','Pink','Lime']

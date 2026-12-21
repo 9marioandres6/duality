@@ -3,7 +3,8 @@ import {initializeTestEnvironment, assertFails} from '@firebase/rules-unit-testi
 import * as fs from 'firebase/firestore'
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
-import {commands,replay} from './public/spark.js'
+import {moves,paused} from './public/game.js'
+import {commands,replay,automatic} from './public/spark.js'
 
 assert.match(process.env.FIRESTORE_EMULATOR_HOST ?? '',/^(127\.0\.0\.1|localhost):\d+$/)
 const env = await initializeTestEnvironment({
@@ -50,24 +51,33 @@ try {
   await assertFails(fs.getDocs(fs.query(fs.collection(db.eve,'sparkRooms'),fs.where('members','array-contains','alice'))))
   await assertFails(fs.updateDoc(second,{target:7}))
   await send('bob','back',{code,round:0})
-  await send('bob','away',{code,round:0})
-  for(let i=0;i<190;i++){
-    const doc=(await fs.getDoc(ref('alice'))).data()
-    if(replay(doc).game.over) break
-    await send('alice','bot',{code,round:0,revision:doc.log.length})
+  const waiting=(await fs.getDoc(ref('bob'))).data()
+  assert.ok(paused(replay(waiting).game))
+  await send('bob','bot',{code,round:0,revision:waiting.log.length})
+  assert.equal((await fs.getDoc(ref('bob'))).data().log.length,waiting.log.length)
+  await assertFails(fs.updateDoc(ref('bob'),{log:[...waiting.log,{kind:'bot',uid:'bob'}]}))
+  async function finish(reference,id) {
+    for(let i=0;i<191;i++){
+      const {room:r,game:g}=replay((await fs.getDoc(reference)).data())
+      if(g.over) return
+      const tick={code:id,round:0,revision:r.revision}
+      if(automatic(g)) await send('alice','bot',tick)
+      else {
+        const actor=r.players.find(p=>p.color===g.seats[g.turn]).uid
+        await send(actor,'move',{...tick,...moves(g)[0]})
+      }
+    }
+    assert.fail('game did not finish')
   }
-  await send('alice','away',{code:other,round:0})
-  for(let i=0;i<190;i++){
-    const doc=(await fs.getDoc(second)).data()
-    if(replay(doc).game.over) break
-    await send('alice','bot',{code:other,round:0,revision:doc.log.length})
-  }
+  await finish(second,other)
+  await send('alice','leave',{code:other,round:0})
   await send('alice','rejoin',{code:other})
   const restarted=(await fs.getDoc(second)).data()
   assert.equal(restarted.round,1)
   assert.equal(restarted.target,5)
   await send('alice','away',{code:other,round:1})
-  for (const uid of ids.slice(0,4)) await send(uid,'view',{code})
+  for (const uid of ['alice','cara','dave']) await send(uid,'back',{code})
+  await finish(ref('alice'),code)
   await send('alice','again',{code,round:0})
   await send('bob','again',{code,round:0})
   await send('cara','leave',{code,round:0})

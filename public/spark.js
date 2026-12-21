@@ -1,4 +1,4 @@
-import {start, colors, act, randomMove, leaveSeat, scores} from './game.js?v=5'
+import {start, colors, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused} from './game.js?v=6'
 
 export class RoomError extends Error {}
 function requireThat(ok, message) {
@@ -45,13 +45,14 @@ export function replay(doc) {
   const bots = new Set(roles ? colors.filter((c,i)=>roles[i]==='Random') :
     spare.slice(0,capacity-humans.length))
   const game = start([...humans,...bots],hidden,random,target)
-  game.legacyEnd=doc.version!==5
+  game.legacyMoves=doc.version!==6
+  game.legacyEnd=!(doc.version>=5)
   game.bots = bots
   game.away = new Set(round ? humans : [])
 
   // Keep already played moves and their original random stream intact.
-  function botMove() {
-    const move = randomMove(game,random)
+  function playBot() {
+    const move = game.legacyMoves ? randomMove(game,random) : botMove(game,random)
     act(game,move.from,move.to)
   }
   let index=0
@@ -59,7 +60,7 @@ export function replay(doc) {
     game.oldPlacement=true
     game.legacyStacks=!!roles
     while (true) {
-      while (!game.over && bots.has(game.seats[game.turn])) botMove()
+      while (!game.over && bots.has(game.seats[game.turn])) playBot()
       const entry=log[index]
       if (!entry || entry.kind) break
       index++
@@ -71,17 +72,28 @@ export function replay(doc) {
     delete game.legacyStacks
     if (game.over && !game.cancelled && game.board.some(cell=>!cell.length)) game.over=false
   }
+  // Old rounds keep their recorded opening, random choices and substitutions.
+  // The first new event marks the boundary for a game already in progress.
+  function upgrade() {
+    if (!game.legacyMoves) return
+    game.legacyMoves=false
+    game.legacyEnd=false
+    if (game.board.every(cell=>cell.length)) game.over=true
+    if (!game.over) selectTurn(game)
+  }
   for (const event of log.slice(index)) {
+    if (event.rules===6) upgrade()
     const color=players.find(p=>p.uid===event.uid)?.color
     if (event.kind==='back') game.away.delete(color)
     if (game.over) continue
     if (event.kind==='away') game.away.add(color)
     const turn=game.seats[game.turn]
-    if (event.kind==='bot' && automatic(game)) botMove()
+    if (event.kind==='bot' && automatic(game)) playBot()
     if (event.kind==='move' && color===turn && !automatic(game)) act(game,event.from,event.to)
   }
+  upgrade()
   delete game.legacyEnd
-  if (game.board.every(cell=>cell.length)) game.over=true
+  delete game.legacyMoves
   return {room,game}
 }
 
@@ -94,7 +106,7 @@ export function standings(doc, state, history, profile, code, uid) {
   function include(round,version,result) {
     if(!result) return
     for(const [color,points] of Object.entries(result)) totals[color]+=points
-    if(version===5 || (profile.legacy?.room===code && profile.legacy.round===round))
+    if(version>=5 || (profile.legacy?.room===code && profile.legacy.round===round))
       earned+=result[seat]??0
   }
   history.forEach(({round,version,result})=>include(round,version,result))
@@ -116,7 +128,7 @@ export function readRound(doc,saved) {
 
 export function automatic(game) {
   const turn=game.seats[game.turn]
-  return !game.over && (game.bots.has(turn) || game.away.has(turn))
+  return !game.over && !paused(game) && (game.bots.has(turn) || (!!game.legacyMoves && game.away.has(turn)))
 }
 
 export function commands(fs,db,uid) {
@@ -165,10 +177,14 @@ export function commands(fs,db,uid) {
       const ref = fs.doc(db,'sparkRooms',code)
       const doc = (await tx.get(ref)).data()
       const round=doc?.round ?? 0
-      const append=event=>tx.update(ref,{log:[...doc.log,{uid,...event}]})
+      const append=event=>{
+        const update={log:[...doc.log,{uid,rules:6,...event}]}
+        if(event.kind!=='away') update.playedAt=fs.serverTimestamp?.() ?? Date.now()
+        tx.update(ref,update)
+      }
       if (action==='start') {
         requireThat(doc && !doc.started && doc.members[0]===uid,'Only the host can start.')
-        tx.update(ref,{started:true,version:5})
+        tx.update(ref,{started:true,version:6})
         return
       }
       if (['move','bot','away'].includes(action)) {
@@ -186,6 +202,7 @@ export function commands(fs,db,uid) {
           tx.update(profile,{room:null,round:0})
           return
         }
+        requireThat(!paused(game),'Waiting for everyone to return.')
         const {from,to}=data
         requireThat(room.revision===data.revision && !automatic(game) &&
           game.seats[game.turn]===color && act(game,from,to),'Turn changed. Try again.')
@@ -246,10 +263,10 @@ export function commands(fs,db,uid) {
       }
       const returning=current.room.players.find(p=>p.uid===uid)
       const names=returning.name===user.name ? {} : {names:{...doc.names,[uid]:user.name}}
-      const back={uid,kind:'back'}
+      const back={uid,kind:'back',rules:6}
       if (current.game.over) {
         tx.set(archived(fs,db,code,round),{round,log:doc.log,version:doc.version??0})
-        tx.update(ref,{...names,version:5,round:round+1,log:[back]})
+        tx.update(ref,{...names,version:6,round:round+1,log:[back]})
         tx.update(profile,{room:code,round:round+1})
       } else {
         tx.update(ref,{...names,log:[...doc.log,back]})

@@ -1,44 +1,78 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {start, moves, act, scores, randomMove, leaveSeat} from './public/game.js'
+import {start, moves, act, scores, randomMove, botMove, leaveSeat, selectTurn} from './public/game.js'
 
 function fixture() {
   return {...start(['A','B','C'],false),seats:['A','B','C'],turn:0}
 }
 
-test('diagonal capture locks a stack and permits free re-entry',()=>{
+test('openings avoid every occupied neighbor including diagonals',()=>{
+  const game=fixture()
+  assert.equal(moves(game).length,64)
+  assert.ok(act(game,null,9))
+  assert.equal(moves(game).length,55)
+  for(const i of [0,1,2,8,9,10,16,17,18]) assert.equal(act(game,null,i),false)
+  assert.ok(act(game,null,11))
+  assert.equal(act(game,null,20),false)
+  assert.ok(act(game,null,63))
+  assert.equal(act(game,null,60),false)
+  assert.ok(act(game,null,10))
+  assert.deepEqual(game.lastMove,{color:'A',from:null,to:10})
+})
+
+test('a diagonal capture locks both tokens and skipped colors never reopen',()=>{
   const game=fixture()
   game.board[0]=['A']
   game.board[9]=['B']
-  assert.equal(act(game,null,9),false)
-  assert.equal(act(game,null,63),false)
+  game.board[63]=['C']
   assert.ok(act(game,0,9))
   assert.deepEqual(game.board[9],['B','A'])
-  assert.deepEqual(scores(game),[0,-1,1])
-  assert.ok(act(game,null,63))
-  assert.ok(act(game,null,10))
-  assert.equal(game.turn,0)
-  assert.equal(moves(game).length,61)
-  game.board[63]=['A']
-  assert.equal(act(game,9,10),false)
-  assert.equal(act(game,null,18),false)
+  assert.deepEqual(game.lastMove,{color:'A',from:0,to:9})
+  assert.deepEqual(scores(game),[-1,0,1])
+  assert.ok(game.eliminated.has('B'))
+  assert.equal(game.turn,2)
   assert.ok(act(game,null,62))
+  assert.ok(game.eliminated.has('A'))
+  assert.equal(game.turn,2)
+  assert.equal(game.over,false)
+  assert.deepEqual(game.seats,['A','B','C'])
 })
 
-test('a blocked player restarts even on the last empty square',()=>{
+test('elimination is permanent even if a later capture frees a square',()=>{
   const game=fixture()
-  game.board=game.board.map(()=>['A','B'])
-  game.board[1]=['B','B']
-  game.board[8]=['B','A']
-  game.board[9]=['B','A']
-  game.board[0]=[]
-  game.board[2]=[]
-  game.board[3]=['A']
-  assert.ok(act(game,null,2))
-  assert.deepEqual(game.passed,[])
-  assert.ok(act(game,null,0))
-  assert.ok(game.over)
+  game.board[0]=['A']
+  for(const i of [1,8,9]) game.board[i]=['A','B']
+  game.board[62]=['C']
+  selectTurn(game)
+  assert.equal(game.turn,2)
+  game.board[1]=[]
+  assert.ok(act(game,null,61))
+  assert.equal(game.turn,2)
+  assert.ok(game.eliminated.has('A'))
+})
+
+test('a stalemate finishes the game with empty squares and retains all scores',()=>{
+  const game=fixture()
+  game.board[0]=['A']
+  game.board[1]=['B']
+  game.board[63]=['B','C']
+  assert.ok(act(game,0,1))
+  assert.ok(game.over && game.board.some(cell=>!cell.length))
+  assert.equal(game.eliminated.size,3)
+  assert.deepEqual(scores(game),[-1,0,1])
   assert.deepEqual(moves(game),[])
+})
+
+test('bots favor right captures, avoid left captures and keep variety',()=>{
+  const game=fixture()
+  game.board[0]=['A']
+  game.board[1]=['B']
+  game.board[8]=['C']
+  assert.deepEqual(botMove(game,()=>0.7),{from:0,to:8})
+  game.board[8]=[]
+  assert.equal(botMove(game,()=>0.1).from,null)
+  const values=[0.95,0]
+  assert.deepEqual(botMove(game,()=>values.shift()),{from:0,to:1})
 })
 
 for (let n=3;n<=7;n++) test('complete game with '+n+' players',()=>{
@@ -78,7 +112,7 @@ test('random opponents can finish a full match',()=>{
   }
 })
 
-test('leaving closes the circle and preserves permanent stacks',()=>{
+test('legacy replay only: leaving closes the circle and preserves permanent stacks',()=>{
   const game={...fixture(),seats:['A','B','C','D'],turn:2}
   game.board[0]=['B']
   game.board[1]=['A','B']
@@ -97,7 +131,7 @@ test('a full tile scores but cannot anchor a placement',()=>{
   const game=fixture()
   game.board[27]=['C','A']
   assert.deepEqual(scores(game),[0,-1,1])
-  assert.equal(moves(game).length,63)
+  assert.deepEqual(moves(game),[])
   game.board[29]=['A']
   assert.equal(act(game,null,26),false)
   assert.equal(act(game,null,28),true)

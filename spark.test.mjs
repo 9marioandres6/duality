@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {commands,replay,automatic,defaultName,standings,finalScores,readRound} from './public/spark.js'
-import {scores} from './public/game.js'
+import {scores,moves,paused} from './public/game.js'
 
 // Minimal transactional adapter for offline tests. The same cases can run
 // against the Firestore Web SDK with a local emulator.
@@ -80,30 +80,48 @@ test('join, locked settings, deterministic replay, stale moves and departures',a
   await assert.rejects(send(b,'leave',{code,round:0}),/progress/)
 })
 
-test('bots cover absent seats, rematches preserve results, points settle once',async t=>{
+async function finish(read,send,code,member) {
+  for(let i=0;i<191;i++) {
+    const {room:r,game}=replay(await read())
+    if(game.over) return game
+    const tick={code,round:r.round,revision:r.revision}
+    if(automatic(game)) {
+      await send(member,'bot',tick)
+      await send(member,'bot',tick)
+    } else {
+      const actor=r.players.find(p=>p.color===game.seats[game.turn]).uid
+      await send(actor,'move',{...tick,...moves(game)[0]})
+    }
+    assert.equal((await read()).log.length,r.revision+1)
+  }
+  assert.fail('round did not finish')
+}
+
+test('leaving pauses everyone, rematches wait for humans and settle once',async t=>{
   const {users:[a,b],send,code,read,room}=await setup(t,2)
   await send(b,'join',{code,color:'Mint'})
   await send(a,'start',{code})
   for(const uid of [a,b]) await send(uid,'away',{code,round:0})
-  for(let i=0;i<190;i++){
-    const {room:r,game}=replay(await room())
-    if(game.over)break
-    assert.ok(automatic(game))
-    const tick={code,round:0,revision:r.revision}
-    await send(a,'bot',tick)
-    await send(b,'bot',tick)
-    assert.equal((await room()).log.length,r.revision+1)
-  }
-  const result=replay(await room()).game
-  assert.ok(result.over && result.board.every(cell=>cell.length))
+  const waiting=replay(await room())
+  assert.ok(paused(waiting.game))
+  assert.deepEqual(moves(waiting.game),[])
+  assert.equal(automatic(waiting.game),false)
+  await send(a,'bot',{code,round:0,revision:2})
+  assert.equal((await room()).log.length,2)
+  await send(a,'back',{code})
+  await assert.rejects(send(a,'move',{code,round:0,revision:3,from:null,to:0}),/Waiting/)
+  await send(b,'back',{code})
+  const result=await finish(room,send,code,a)
+  assert.ok(result.over)
   const first=await room()
   const before=standings(first,replay(first),[],{},code,b)
   assert.equal(before.earned,scores(result)[result.seats.indexOf('Mint')])
-  for (const uid of [a,b]) await send(uid,'view',{code})
   await send(a,'again',{code,round:0})
   const next=replay(await room()).game
   assert.ok(next.board.every(cell=>!cell.length))
   assert.ok(next.away.has('Mint'))
+  assert.ok(paused(next))
+  assert.equal(automatic(next),false)
   const archived=await read('sparkRooms',code+'/rounds/0')
   assert.deepEqual(replay({...await room(),...archived}).game,result)
   await assert.rejects(send(a,'again',{code,round:0}),/changed/)
@@ -151,7 +169,7 @@ test('ten-character games preserve the earlier assignment and rules',()=>{
   assert.equal(game.seats.length,3)
 })
 
-test('several simultaneous games allow one active seat and independent bot turns',async t=>{
+test('other rooms remain paused when playing elsewhere',async t=>{
   const {users:[a],send,room,code,read}=await setup(t,1)
   await send(a,'start',{code})
   await send(a,'away',{code,round:0})
@@ -161,20 +179,18 @@ test('several simultaneous games allow one active seat and independent bot turns
   await send(a,'start',{code:other})
   await assert.rejects(send(a,'back',{code}),/unavailable/)
   await send(a,'bot',{code,round:0,revision:1})
-  assert.equal((await room()).log.length,2)
+  assert.equal((await room()).log.length,1)
   assert.equal((await read('sparkProfiles',a)).room,other)
   await send(a,'away',{code:other,round:0})
   await send(a,'back',{code})
   const second=async()=>read('sparkRooms',other)
-  for(let i=0;i<190;i++){
-    const {room:r,game}=replay(await second())
-    if(game.over) break
-    assert.equal(finalScores(game),null)
-    await send(a,'bot',{code:other,round:0,revision:r.revision})
-  }
-  const finished=replay(await second()).game
-  assert.ok(finished.over && (Math.max(...scores(finished))>=5 || finished.board.every(c=>c.length)))
+  assert.ok(paused(replay(await second()).game))
   await send(a,'away',{code,round:0})
+  await send(a,'back',{code:other})
+  const finished=await finish(second,send,other,a)
+  assert.ok(finished.over && (Math.max(...scores(finished))>=5 ||
+    finished.board.every(c=>c.length) || finished.eliminated.size===3))
+  await send(a,'leave',{code:other,round:0})
   await send(a,'rejoin',{code:other})
   assert.equal(replay(await second()).game.target,5)
   assert.equal((await second()).round,1)
@@ -187,4 +203,18 @@ test('legacy settled points stay in profile while unclaimed results count once',
   assert.equal(compute(null).earned,3)
   assert.equal(compute(null).totals.Gold,9)
   assert.equal(compute({room:'123456',round:0}).earned,9)
+})
+
+test('a pre-upgrade room preserves prior moves but stops replacing absent people',()=>{
+  const doc={capacity:3,seed:2,players:[{uid:'a',name:'alice'}],members:['a'],
+    picks:{a:'Gold'},started:true,hidden:false,version:5,
+    log:[{uid:'a',kind:'away'},...Array.from({length:6},()=>({uid:'a',kind:'bot'}))]}
+  const before=replay(doc).game
+  assert.equal(before.board.flat().length>=3,true)
+  assert.ok(paused(before))
+  doc.log.push({uid:'a',kind:'bot',rules:6})
+  assert.deepEqual(replay(doc).game,before)
+  doc.log.push({uid:'a',kind:'back',rules:6})
+  assert.equal(paused(replay(doc).game),false)
+  assert.deepEqual(replay(doc).game.board,before.board)
 })

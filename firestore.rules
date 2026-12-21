@@ -90,7 +90,7 @@ service cloud.firestore {
       function lobby(old,r) {
         let i = old.players.size();
         let changed = r.diff(old).affectedKeys();
-        return (me() == old.members[0] && changed.hasOnly(['started','version']) && r.started == true && r.version == 5)
+        return (me() == old.members[0] && changed.hasOnly(['started','version']) && r.started == true && r.version == 6)
           || (changed.hasOnly(['players','members','picks'])
             && validPicks(r) && r.picks.diff(old.picks).affectedKeys().hasOnly([me()])
             && !(me() in old.members) && i < old.capacity
@@ -113,26 +113,29 @@ service cloud.firestore {
       }
       function append(old,r) {
         let event = r.log[old.log.size()];
-        return event.uid == me() && old.log.size()<1024
-          && (event.kind=='bot' || (event.kind=='away' ? leaving() : linked(r)))
+        return event.uid == me() && event.rules==6 && old.log.size()<1024
+          && (event.kind in ['move','bot'] ? r.playedAt == request.time
+            : r.get('playedAt',null) == old.get('playedAt',null))
+          && (event.kind=='away' ? leaving() : linked(r))
           && r.log == old.log.concat([event])
           && (event.kind == 'move'
-            ? (event.keys().hasOnly(['uid','kind','from','to'])
+            ? (event.keys().hasOnly(['uid','rules','kind','from','to'])
               && square(event.to) && (event.from == null || square(event.from)))
-            : (event.kind in ['bot','away','back'] && event.keys().hasOnly(['uid','kind'])));
+            : (event.kind in ['bot','away','back'] && event.keys().hasOnly(['uid','rules','kind'])));
       }
       function restart(old,r) {
         let id = string(old.get('round',0));
         let history = /databases/$(database)/documents/sparkRooms/$(code)/rounds/$(id);
         return r.round == old.get('round',0)+1
-          && linked(r) && r.version == 5
-          && (old.get('version',0)<4 || old.log.size()>=(old.get('target',0)>0 ? old.target : 64))
-          && r.log == [{'uid':me(),'kind':'back'}]
+          && linked(r) && r.version == 6
+          && (old.get('version',0)<4 || old.log.size()>=old.get('capacity',3))
+          && r.get('playedAt',null) == old.get('playedAt',null)
+          && r.log == [{'uid':me(),'kind':'back','rules':6}]
           && !exists(history) && getAfter(history).data.log == old.log;
       }
       function play(old,r) {
         let changed=r.diff(old).affectedKeys();
-        return me() in old.members && changed.hasOnly(['log','round','names','version'])
+        return me() in old.members && changed.hasOnly(['log','round','names','version','playedAt'])
           && (!changed.hasAny(['names']) || updateName(old,r))
           && (changed.hasAny(['round']) ? restart(old,r) : (!changed.hasAny(['version']) && append(old,r)));
       }

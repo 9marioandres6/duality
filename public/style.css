@@ -86,12 +86,15 @@ legend {text-align:left;font-size:15px;font-weight:600;color:#d2cce6;margin-bott
 .match {width:100%;min-width:0;--diameter:clamp(166px,25svh,230px)}
 .wheel {display:block;height:var(--diameter);max-width:100%;margin:0 auto 10px;overflow:visible}
 .slice path {stroke:none}
-.slice text {font-size:15px;font-weight:620;dominant-baseline:central}
+.slice text {dominant-baseline:central}
+.seat-name {display:flex;align-items:center;height:100%;color:#edebff;font-size:17px;font-weight:620;line-height:19px}
+.seat-name span {width:100%;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.out path {opacity:.38}
 .slice .score {fill:white;paint-order:stroke;stroke:#100d3055;stroke-width:2px;font-size:24px;font-weight:800;text-anchor:middle}
-.board {display:grid;grid-template-columns:repeat(8,1fr);gap:3px;width:min(100%,580px,max(300px,100svh - var(--bar) - var(--diameter) - 75px));padding:5px;border-radius:14px;background:#282739;margin:auto;box-shadow:0 16px 50px #0003}
+.board {display:grid;grid-template-columns:repeat(8,1fr);gap:3px;padding:5px;border-radius:14px;background:#282739;margin:auto;box-shadow:0 16px 50px #0003}
 .board button {padding:0;aspect-ratio:1;border-radius:12%;background:#080b15}
 .board button:enabled:hover {background:#343649}
-.board .full {background:#c2b8a1}
+.board .full i {border-radius:16%}
 .board i {width:91%;left:4.5%;top:3%;box-shadow:inset 0 2px 3px #ffffff87,inset 0 -3px 4px #0003,0 1px 2px #0009}
 .board .dot:after {content:'';position:absolute;inset:43%;background:#85889e;border-radius:50%}
 .board .selected,.board .target {outline:2px solid white;outline-offset:-1px}
@@ -111,7 +114,11 @@ legend {text-align:left;font-size:15px;font-weight:600;color:#d2cce6;margin-bott
   .colors input:checked+i {outline-offset:3px}
   #back {top:-4px}
 }
-#again {width:min(100%,280px);min-height:48px;margin:16px auto 0}
+.table {width:min(100%,580px,max(300px,100svh - var(--bar) - var(--diameter) - 95px));margin:auto}
+.board-area {position:relative}
+.match-actions {display:flex;align-items:center;justify-content:space-between;min-height:48px;margin:12px 0 16px}
+.match-actions #leave {margin:0 0 0 auto;font-size:16px;min-width:86px}
+#again {min-height:44px;width:min(56%,180px);margin:0;font-size:16px}
 #rename {margin-top:28px}
 #name-error {color:#ffa6a3}
 #name-error:not(:empty) {margin-top:10px}
@@ -121,7 +128,7 @@ dialog:not([open]) {display:none}
 @supports not (height:100svh) {
   #play {min-height:calc(100vh - var(--bar))}
   #welcome {min-height:100vh}
-  .board {width:min(100%,55vh)}
+  .table {width:min(100%,55vh)}
   dialog {max-height:85vh}
 }
 @media(max-width:360px) {
@@ -134,7 +141,7 @@ dialog:not([open]) {display:none}
 #rooms:not(:empty) {margin-top:32px}
 .home:has(.room-card) {margin-top:24px;align-self:start}
 .room-card {border:1px solid #b69df74a;border-radius:20px;background:linear-gradient(135deg,#252038,#19182a);padding:18px 20px}
-.room-card.finished {order:1}
+#load-more {margin:18px auto 0;color:var(--accent);border:1px solid #b69df74a;min-height:46px}
 .room-card header {height:auto;padding:0;gap:6px}
 .room-card h3 {margin:0;font-size:19px;letter-spacing:-.03em}
 .room-card small {color:#75efcf;font-size:11px;letter-spacing:.08em}
@@ -156,10 +163,52 @@ dialog:not([open]) {display:none}
 #target-control select {font:inherit;font-weight:700;padding:8px 12px;border:1px solid #776693;border-radius:10px;background:#272243;color:white}
 .sign circle {fill:#19172b;stroke:#ffffff66}
 .sign text {dominant-baseline:central;fill:white;font-size:21px;text-anchor:middle;font-weight:700}
-.board .source:after {content:'';position:absolute;inset:42%;background:#151028;border-radius:50%;box-shadow:0 0 0 1.5px #ffffffb0}
+.board .source:after {content:'';position:absolute;inset:42%;background:#080810;border-radius:50%}
 @media(max-width:360px) {
   .room-card {padding:14px}
   .score-row {font-size:14px}
   .headings {font-size:12px}
   .room-actions button {padding-inline:10px}
 }
+.board .last {box-shadow:inset 0 0 0 2px #f7f4ff}
+.board .last i {width:85%;left:7.5%;top:6%}
+@keyframes play-token {
+  from {transform:scale(.65)}
+  45% {transform:scale(1.1)}
+  to {transform:scale(1)}
+}
+@keyframes reveal {
+  from {opacity:0;transform:translateY(8px)}
+  to {opacity:1;transform:translateY(0)}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .pulse i {animation:play-token .48s ease-out}
+  #result[open] {animation:reveal .24s ease-out .4s backwards}
+}
+.waiting,#result {
+  position:absolute;inset:0;margin:auto;height:fit-content;width:min(86%,340px);max-height:90%;overflow:auto;
+  background:#19182df7;box-shadow:0 8px 32px #03030c99;border:1px solid #ad9cfa70;
+  border-radius:22px;padding:20px;text-align:center;overflow-wrap:anywhere;font-weight:600
+}
+.waiting small,#result small {display:block;margin-bottom:5px}
+#result {background:radial-gradient(ellipse at 50% -15%,#51397b,#1b1932 70%);padding:23px 22px;border-color:#c4acff95}
+#result .trophy {display:block;width:62px;margin:0 auto 10px;color:var(--winner)}
+#result form {float:none;position:absolute;right:12px;top:12px}
+#result form button {width:36px;height:36px;line-height:1;padding:0;border-radius:50%;background:#ffffff12}
+#result h3 {font-size:clamp(21px,4vw,28px);letter-spacing:-.035em;line-height:1.15;margin:7px 0 12px}
+#result b {font-size:17px;color:var(--winner)}
+#steps {padding:0;list-style:none;counter-reset:step}
+#steps li {counter-increment:step;margin-bottom:20px}
+#steps h3 {display:flex;gap:10px;align-items:center;font-size:18px}
+#steps h3:before {content:counter(step);color:#18152d;background:var(--accent);border-radius:50%;flex:none;width:26px;height:26px;line-height:26px;font-size:15px;text-align:center}
+#rules p {margin:7px 0 12px;color:#d5d1e6}
+#rules b {color:#fff}
+.example,.example span {display:flex;align-items:center;justify-content:center;gap:12px}
+.example {font-size:23px;color:var(--accent);margin:14px auto}
+.example span {gap:5px;background:#0d0e1c;padding:6px;border-radius:10px}
+.example i {width:30px;box-shadow:none}
+.example .mint {--color:#40e1bb}
+.example .pink {--color:#ff80cf}
+.example .locked {border-radius:16%}
+.example .captor {display:grid;place-items:center}
+.captor:before {content:'';width:6px;height:6px;border-radius:50%;background:#080810}

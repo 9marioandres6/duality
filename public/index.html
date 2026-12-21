@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Duality</title>
-<link rel="stylesheet" href="style.css?v=5">
+<link rel="stylesheet" href="style.css?v=6">
 <body>
 <main id="welcome">
   <div class="art" aria-hidden="true"><div id="tiles"></div></div>
@@ -51,27 +51,44 @@
   </dialog>
   <dialog id="rules" aria-label="Rules">
     <form method="dialog"><button aria-label="Close">×</button></form>
-    <small>HOW TO PLAY</small>
-    <h2>Rules</h2>
-    <h3>Win with your neighbors</h3>
-    <p>Count the visible tokens of the player on your left, then subtract those of the player on your right. Your own tokens and all other colors are worth zero to you. For example, 8 on your left and 5 on your right give you 3 points.</p>
-    <h3>Set up</h3>
-    <p>Pick 3–7 players and your token color. Share the six-digit code so friends can choose an available color. The host starts the game and bots fill open seats. Bots move once per second.</p>
-    <p>Seating and the first turn are random. You sit at the bottom of the circle. Play goes clockwise toward your left. The separated slice shows whose turn it is.</p>
-    <h3>Take one action</h3>
-    <p><b>Place.</b> Tap an empty square next to a single token of your color. Diagonals count. If you have no legal placement or capture, you may place on any empty square.</p>
-    <p><b>Capture.</b> Select one of your dotted tokens, then an adjacent single opponent token, including diagonally. Move onto it, leaving the original square empty. Tap your selected token again to cancel.</p>
-    <h3>Stacks are permanent</h3>
-    <p>Neither token in a stack can move or be captured. The top token counts for scoring. Stacks never anchor placements. Two tokens fill a square.</p>
-    <h3>Online rooms</h3>
-    <p>The host sets the win condition and score visibility when creating the room. Settings then lock. Each finished round adds your score to your room and career totals, including when a bot plays for you. Hidden scores appear at the end. Room totals are always visible.</p>
-    <h3>Leaving</h3>
-    <p>Leave game lets a bot play your color. You can join or create other rooms and return from the cards on your home screen. Play again starts another round under the same code. Other players keep their results until they join. If you leave after a round, enter the same code to return.</p>
-    <h3>End of play</h3>
-    <p>The round ends as soon as the last empty square is filled, even if captures are possible. In points mode, the round also ends as soon as anyone reaches the target of 5–15 points. Another player’s move can make you win. Everyone tied for the highest score wins.</p>
+    <small>How to play</small>
+    <h2>Duality</h2>
+    <ol id="steps">
+      <li><h3>Pick your color</h3>
+        <p>3–7 players share an 8 × 8 board. Each player has one color and as many tokens as they need. The host starts the round. Bots fill any empty seats.</p>
+      </li>
+      <li><h3>Take turns around the ring</h3>
+        <p>The game picks the seats and first player at random. Find yourself at the bottom. The slice that sticks out shows whose turn it is. Take one action, then play moves clockwise, toward your left.</p>
+      </li>
+      <li><h3>Start with space</h3>
+        <p>On your first turn, tap a dotted empty square to place one token. Leave a gap between your token and every other token, even at the corners.</p>
+      </li>
+      <li><h3>After that, place or capture</h3>
+        <p><b>Place</b> one new token in a dotted empty square next to one of your round tokens. Touching a side or a corner counts.</p>
+        <p><b>Capture</b> by tapping one of your round tokens with a black dot, then a highlighted neighbor of a different color. Your token moves onto it. Your old square becomes empty.</p>
+        <div class="example" aria-label="A round mint token captures a pink token, making a locked mint square">
+          <span><i class="mint captor"></i><i class="pink"></i></span>→<span><i></i><i class="mint locked"></i></span>
+        </div>
+        <p>A <b>square token</b> means two tokens are stacked. Only the top color counts. The stack stays locked. You can’t move it, capture it, or use it to place tokens beside it.</p>
+      </li>
+      <li><h3>Count your neighbors</h3>
+        <p><b>+</b> Add one point for each visible token of the player on your left. <b>−</b> Subtract one for each on your right. Other colors, including yours, are worth zero to you.</p>
+        <p>For example, 8 on your left and 5 on your right give you 3 points. Try capturing the color on your right!</p>
+      </li>
+      <li><h3>Stuck? You can still win</h3>
+        <p>If you can’t place or capture on your turn, you’re out for the rest of this round. Your slice fades and your turns stop. Your tokens stay, your score keeps changing, and you can still win.</p>
+      </li>
+      <li><h3>Finish with the most points</h3>
+        <p>The round ends when the last empty square fills or nobody can move. In points mode, it also ends as soon as anyone reaches the host’s target of 5–15 points.</p>
+        <p>The highest score wins. Tied players share the win. Hidden scores appear now, and everyone’s score goes into their room and career totals.</p>
+      </li>
+    </ol>
+    <h3>Taking a break</h3>
+    <p><b>Leave</b> pauses a round for everyone. Choose <b>Return to game</b> on the home screen to come back. Play resumes when everyone is back.</p>
+    <p><b>Play again</b> uses the same room code, colors and settings. The new round waits for all human players to return.</p>
   </dialog>
 </section>
 <div id="notice" role="alert"></div>
-<script type="module" src="app.js?v=5"></script>
+<script type="module" src="app.js?v=6"></script>
 </body>
 </html>

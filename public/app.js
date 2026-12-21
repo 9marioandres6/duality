@@ -1,9 +1,9 @@
-import {commands, replay, RoomError, available, archived, automatic, defaultName, standings, finalScores, readRound} from './spark.js?v=5'
-import {moves, scores, colors} from './game.js?v=5'
+import {commands, replay, RoomError, available, archived, automatic, defaultName, standings, finalScores, readRound} from './spark.js?v=6'
+import {moves, scores, colors, paused} from './game.js?v=6'
 
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('name-status') && location.search!=='?v=5') location.replace('/?v=5')
+if (!$('steps') && location.search!=='?v=6') location.replace('/?v=6')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#1ec9ff', Pink:'#ff80cf', Lime:'#aff16a'}
 
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''
@@ -14,7 +14,7 @@ let uid, profile, db, fs, sendCommand
 let stopProfile, stopRooms, stopPreview, noticeTimer, loadTimer, nameTimer
 const rooms=new Map(), archives=new Map()
 let savingName=false, receivedRooms=false
-let code, room, game, selected
+let code, room, game, selected, pastLimit
 let session=0, busy=false
 
 function menu(open) {
@@ -26,6 +26,7 @@ document.addEventListener('click',e=>{
   if (!e.target.closest('#more')) menu(false)
 })
 document.addEventListener('keydown',e=>{
+  if (e.key==='Escape' && !$('rules').open && !$('profile').open && $('result')?.open) $('result').close()
   if (e.key==='Escape' && !$('menu').hidden) {
     menu(false)
     $('more').focus()
@@ -152,11 +153,15 @@ function showActive() {
   if (!entry || entry.room.round<viewed || (entry.room.round>viewed && !entry.history[viewed])) return loading()
   const state=entry.history[viewed]?.state ?? entry
   if (game===state.game && game) return
+  const animate=!!game && state.game?.lastMove && (game.lastMove?.to!==state.game.lastMove.to ||
+    game.lastMove.color!==state.game.lastMove.color)
+  const dismissed=game?.over && !$('result')?.open
   room=state.room
   game=state.game
   selected=null
   if (!game) return lobby(entry.doc)
-  draw()
+  draw(animate)
+  if(dismissed) $('result')?.close()
 }
 
 function updatePoints() {
@@ -257,7 +262,8 @@ function cardContents(entry) {
     <div class="score-row headings"><span>Player</span><span>${game.over?'Final':hide?'Hidden':'Live'}</span><span>Room total</span></div>
     ${seats.map(color=>{
       const p=room.players.find(p=>p.color===color)
-      const label=color===me?'You':p?'@'+p.name:color+' bot'
+      const label=(color===me?'You':p?'@'+p.name:color+' bot')+
+        (!game.over && game.eliminated.has(color)?' · out':'')
       const points=hide?'—':values[game.seats.indexOf(color)]
       return `<div class="score-row${color===me?' self':''}">
         <span>${token(color)}<span>${label}</span></span><span>${points}</span><b>${totals[color]}</b>
@@ -268,9 +274,14 @@ function cardContents(entry) {
 function updateCards(changed) {
   const list=$('rooms')
   if (!list) return
-  for(const el of [...list.children]) if(!rooms.has(el.dataset.room)) el.remove()
-  for(const [id,entry] of rooms) {
-    if ((changed && id!==changed) || !entry.game || !entry.totals) continue
+  const entries=[...rooms].filter(([,entry])=>entry.game && entry.totals)
+  const recent=entry=>entry.doc.playedAt?.toMillis?.()??0
+  const past=entries.filter(([,entry])=>entry.game.over).sort((a,b)=>recent(b[1])-recent(a[1]))
+  const visible=entries.filter(([,entry])=>!entry.game.over).concat(past.slice(0,pastLimit))
+  $('load-more').hidden=past.length<=pastLimit
+  const ids=new Set(visible.map(([id])=>id))
+  for(const el of [...list.children]) if(!ids.has(el.dataset.room)) el.remove()
+  for(const [index,[id,entry]] of visible.entries()) {
     let card=$('card-'+id)
     if(!card) {
       card=document.createElement('article')
@@ -284,9 +295,11 @@ function updateCards(changed) {
       card.querySelector('.results').onclick=()=>send('view',{code:id})
       list.append(card)
     }
+    if(list.children[index]!==card) list.insertBefore(card,list.children[index]??null)
+    if(changed && id!==changed && card.querySelector('.stats').children.length) continue
     const over=entry.game.over
     card.classList.toggle('finished',over)
-    card.querySelector('small').textContent=over?'Finished':'In play'
+    card.querySelector('small').textContent=over?'Finished':paused(entry.game)?'Paused':'In play'
     card.querySelector('.stats').innerHTML=cardContents(entry)
     card.querySelector('.results').hidden=!over
     card.querySelector('.resume').textContent=over?'Play again →':'Return to game →'
@@ -305,7 +318,13 @@ function home() {
     </form>
     <button id="new" class="primary"><span aria-hidden="true">＋</span> Create Room</button>
     <div id="rooms" aria-label="My rooms"></div>
+    <button hidden id="load-more" aria-controls="rooms">Load 5 more</button>
   </section>`
+  pastLimit=5
+  $('load-more').onclick=()=>{
+    pastLimit+=5
+    updateCards()
+  }
   updateCards()
   updatePoints()
   $('new').onclick=()=>configure()
@@ -401,59 +420,91 @@ function lobby(doc) {
 }
 
 function playerName(color) {
-  const p=room.players.find(p=>p.color===color)
-  return p?'@'+p.name+(game.away.has(color)&&!game.over?' · bot':''):color+' bot'
+  const player=room.players.find(p=>p.color===color)
+  return player?'@'+player.name:color+' bot'
 }
 
 // SVG angles increase clockwise. The next seat is left of the bottom seat.
 function wheel(me,points) {
-  const {seats,turn,over,hidden}=game
+  const {seats,turn,over,hidden,eliminated}=game
   const step=2*Math.PI/seats.length
   const origin=seats.indexOf(me)
+  const playing=!over && !paused(game)
   return `<svg class="wheel" viewBox="-217 -115 434 230" aria-label="Turn order">
     ${seats.map((color,i)=>{
       const angle=Math.PI/2+(i-origin)*step
-      const active=!over && i===turn
+      const active=playing && i===turn
       const x=Math.cos(angle), y=Math.sin(angle)
-      const polar=a=>[79*Math.cos(a),79*Math.sin(a)].join(' ')
-      const name=color===me?'You':playerName(color)
-      const text=name.length>12?name.slice(0,11)+'…':name
+      const polar=(r,a)=>[r*Math.cos(a),r*Math.sin(a)].join(' ')
+      const a=angle-step/2,b=angle+step/2
+      const out=!over && eliminated.has(color)
+      const name=(color===me?'You':playerName(color))+(out?' · out':'')
       const score=over||!hidden?points[i]:''
-      const align=Math.abs(x)<0.1?'middle':x<0?'end':'start'
-      return `<g class="slice${active?' active':''}" aria-label="${name} ${score}${active?' to move':''}">
-        <title>${playerName(color)}</title>
+      const center=Math.abs(x)<0.1
+      const edge=Math.max(64,Math.abs(x)*96)
+      const width=center?206:215-edge
+      const left=center?-width/2:x>0?edge:-215
+      const top=(center?y*102:y*99)-20
+      return `<g class="slice${active?' active':''}${out?' out':''}" aria-label="${name} ${score}${active?' to move':''}">
+        <title>${playerName(color)}${out?' · out':''}</title>
         <g transform="translate(${active?x*9:0},${active?y*9:0})">
-          <path d="M0 0L${polar(angle-step/2)} A79 79 0 0 1 ${polar(angle+step/2)}Z" fill="${palette[color]}"/>
-          <text x="${x*51}" y="${y*51}" class="score" ${String(score).length>2?'textLength="37" lengthAdjust="spacingAndGlyphs"':''}>${score}</text>
+          <path d="M${polar(75,a)} A75 75 0 0 1 ${polar(75,b)} L${polar(30,b)} A30 30 0 0 0 ${polar(30,a)}Z" fill="${palette[color]}"/>
+          <text x="${x*53}" y="${y*53}" class="score" ${String(score).length>2?'textLength="35" lengthAdjust="spacingAndGlyphs"':''}>${score}</text>
         </g>
-        <text text-anchor="${align}" x="${x*101}" y="${y*100}" fill="#edebff">${text}</text>
+        <foreignObject x="${left}" y="${top}" width="${width}" height="40">
+          <div class="seat-name" style="text-align:${center?'center':x<0?'right':'left'}"><span>${name}</span></div>
+        </foreignObject>
       </g>`
     }).join('')}
-    ${[-1,1].map(side=>`<g class="sign" transform="translate(${side*84*Math.sin(step/2)},${84*Math.cos(step/2)+(!over && turn===origin?9:0)})">
+    ${[-1,1].map(side=>`<g class="sign" transform="translate(${side*80*Math.sin(step/2)},${80*Math.cos(step/2)+(playing && turn===origin?9:0)})">
       <circle r="11"/><text>${side<0?'+':'−'}</text>
     </g>`).join('')}
   </svg>`
 }
 
-function draw() {
-  const {seats,turn,over,board}=game
+function resultPopup(points) {
+  const high=Math.max(...points)
+  const winners=game.seats.filter((_,i)=>points[i]===high)
+  const title=game.cancelled?'Game closed':winners.map(playerName).join(' & ')+(winners.length===1?' wins!':' win!')
+  return `<dialog id="result" open aria-labelledby="result-title" style="--winner:${palette[winners[0]]}">
+    <form method="dialog"><button aria-label="Close results">×</button></form>
+    <svg class="trophy" aria-hidden="true" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M17 11H47V23Q47 42 32 42Q17 42 17 23Z" fill="currentColor" fill-opacity=".17"/>
+      <path d="M17 16H7Q7 33 20 33M47 16H57Q57 33 44 33M32 42V53M21 55H43"/>
+      <path d="M32 17L34 22L40 22L35 26L37 32L32 28L27 32L29 26L24 22L30 22Z" fill="currentColor" stroke="none"/>
+    </svg>
+    <small>Round ${room.round+1} complete</small>
+    <h3 id="result-title" role="status">${title}</h3>
+    ${game.cancelled?'':`<b>${high} ${high===1?'point':'points'}</b>`}
+  </dialog>`
+}
+
+function draw(animate=false) {
+  const {seats,turn,over,board,lastMove}=game
   const me=room.players.find(p=>p.uid===uid).color
   const points=scores(game)
-  const winners=seats.filter((_,i)=>points[i]===Math.max(...points))
   const legal=seats[turn]===me?moves(game):[]
-  const result=game.cancelled?'Game closed':winners.map(playerName).join(' & ')+(winners.length===1?' wins':' win')
+  const waiting=paused(game)
   play.innerHTML=`<section class="match">
-    ${over?`<h3>${result}</h3>`:''}
     ${room.target?`<div class="conditions">${goal(room.target)}</div>`:''}
     ${wheel(me,points)}
-    <div class="board">${board.map((cell,i)=>{
-      const target=legal.some(m=>m.from===selected && m.to===i)
-      const source=legal.some(m=>m.from===i)
-      const state=i===selected?'source selected':target?cell.length?'target':'dot':source?'source':''
-      return `<button class="${state}${cell.length===2?' full':''}" aria-label="${'ABCDEFGH'[i%8]}${1+(i>>3)} ${cell[cell.length-1]||'empty'}${cell.length===2?' full':''}${source?' can capture':''}" ${target||source?'':'disabled'}>${token(cell[cell.length-1])}</button>`
-    }).join('')}</div>
-    ${over?'<button class="primary" id="again">Play again</button>':''}
-    <button id="leave">${over?'Leave':'Leave game'}</button>
+    <div class="table">
+      <div class="board-area">
+        <div class="board">${board.map((cell,i)=>{
+          const target=legal.some(m=>m.from===selected && m.to===i)
+          const source=legal.some(m=>m.from===i)
+          const state=i===selected?'source selected':target?cell.length?'target':'dot':source?'source':''
+          const last=lastMove?.to===i
+          return `<button class="${state}${cell.length===2?' full':''}${last?' last':''}${last&&animate?' pulse':''}" aria-label="${'ABCDEFGH'[i%8]}${1+(i>>3)} ${cell[cell.length-1]||'empty'}${cell.length===2?' full':''}${source?' can capture':''}${last?' last move':''}" ${target||source?'':'disabled'}>${token(cell[cell.length-1])}</button>`
+        }).join('')}</div>
+        ${waiting?`<div class="waiting" role="status"><small>Paused</small>Waiting for ${[...game.away].map(playerName).join(', ')}</div>`:''}
+        ${over?resultPopup(points):''}
+      </div>
+      <div class="match-actions">
+        ${over?'<button class="primary" id="again">Play again</button>':''}
+        <button id="leave">Leave</button>
+      </div>
+    </div>
   </section>`
   play.querySelectorAll('.board button').forEach((btn,i)=>btn.onclick=()=>{
     if (busy) return

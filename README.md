@@ -61,38 +61,49 @@ A suffix breaks ties. Edits in My profile autosave. Create Room opens the seat
 count (3–7), color, win condition and score visibility. Share the six-digit code from the lobby.
 Guests enter the code and choose a remaining color. The first member is host.
 If the host leaves the lobby, the next member becomes host. Only the host
-can start. Unfilled seats become random players. The turn wheel keeps you
-at the bottom with your scoring neighbors on either side.
+can start. Bots fill open seats and favor moves that increase their score.
+The ring keeps you at the bottom with your scoring neighbors on either side.
 
-If neither adjacent placement nor capture is possible, play on any empty
-square. Filling the last empty square immediately ends the round, even if
-a capture is possible. A host can also set a target of 5–15 points. Each move
-checks every player's score against that target. Settings lock at creation.
+Each player's first token must be isolated, even diagonally. After that, place
+next to a round token of your color or capture a neighboring single opponent.
+A locked stack shows only the top color as a square. A player without a legal
+move on their turn stops playing for the round. The seating circle, tokens
+and scores stay in play. Even an eliminated player can win.
+
+Filling the last empty square or running out of moves ends the round. A host
+can also set a target of 5–15 points. Each move checks every player's score
+against that target. Settings lock at creation.
 
 Each account may belong to multiple rooms. Only one is open at a time.
-Leave game hands your seat to a bot. The home page keeps Join and Create
-Room available above the cards for current and finished rooms. Closing the
-browser or signing out without choosing Leave game can stall play on your turn.
-Connected members run bot turns for all their rooms with a one-second delay.
-Background tabs, connectivity and transaction time can add latency. Play pauses
-when no member is connected.
+Leave pauses all human and bot turns until everyone returns. Closing a tab
+without selecting Leave does not send a departure event. The game still
+waits for the disconnected player on their turn. Connected browsers schedule
+bot turns with a one-second delay. Network latency and throttling can add time.
+
+Home shows all ongoing rooms and five finished rooms at a time. New moves
+record the server time for sorting. Older rooms without timestamps follow.
+Pagination limits the cards rendered. Computing career totals still reads
+all member rooms and their past rounds.
 
 Room cards show every seat's current score unless the host chose to hide it.
-Room and career totals include only completed rounds, including turns covered
-by bots. Each archived round is replayed once per session and combined with
+Room and career totals include only completed rounds. Each archived round
+is replayed once per session and combined with
 the latest round when it finishes. Existing profiles keep their pre-upgrade
 career balance. The one outstanding pre-upgrade round, if any, is recorded
 during migration so previously settled rounds are not counted twice.
 
 The first rematch archives the previous log and starts a new round under
-the same code. Everyone else keeps their results and a bot covers their
-color until they join. Members who left the results can enter the code again.
+the same code. Everyone else keeps their results. The new round waits for
+all human players to join. Members who left the results can enter the code
+again or use their home card.
 
 Signed-in users with the code can read the lobby, including handles and Firebase
 user IDs. Six digits are guessable. Only room members can read started games
 and archives. Users may only list rooms where they are members. Rooms and
 archived rounds persist for reentry.
 Older logs use their original rules to reconstruct previously played moves.
+For games in progress, the first event with rules set to 6 marks the change
+to the new movement, bot and pause rules.
 
 Each turn uses a Firestore transaction to append an action. Every device
 replays the same moves and seeded bot turns. Keep replay semantics stable.

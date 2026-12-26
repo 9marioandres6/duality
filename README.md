@@ -57,9 +57,21 @@ accounts and a bot in the same room.
 ## How rooms work
 
 Your first handle comes from the part of your Google email before the @ sign.
-A suffix breaks ties. Edits in My profile autosave. Create Room opens the seat
-count (3–7), color, bot intelligence, capture rule, win condition and score
-visibility. Share the six-digit code from the lobby.
+A suffix breaks ties. Edits in My profile autosave. The Google profile picture
+is used when available. Uploading or removing a picture overrides this default,
+including on later sign-ins. Use Google photo restores the Google picture.
+
+Room cards and lobbies show an avatar and color badge. A person icon is the
+fallback for humans and bots have a robot icon. Uploads are cropped to a
+128 × 128 JPEG in the browser. Only the thumbnail, a Google picture URL or
+an explicit removal is saved in `sparkAvatars`. Signed-in users with a user ID
+can read that avatar. Only the owner can update it. Listing avatars is blocked
+and private profile documents remain owner-only. No Cloud Storage is required.
+
+Create Room shows the seat count (3–7) and your color. Advanced reveals bot
+intelligence, capture rule, win condition, diagonal moves and score visibility.
+New rooms default to three seats, Advanced bots, Add captures, a full board,
+diagonals enabled and visible scores. Share the six-digit code from the lobby.
 Guests enter the code and choose a remaining color. The first member is host.
 If the host leaves the lobby, the next member becomes host. Only the host
 can start. Bots fill open seats.
@@ -68,19 +80,21 @@ The ring keeps you at the bottom with your scoring neighbors on either side.
 The host sets one bot level for the whole room, including restarts and
 rematches. All three levels use fixed rules and the room’s seeded randomness.
 
-- **Basic** is the default. It usually favors immediate points, with some
+- **Basic** usually favors immediate points, with some
   random moves for variety. Existing rooms retain their original behavior.
 - **Medium** also looks for open space, tries to keep its last movable token
   and checks for a win or loss on the current move.
 - **Advanced** also weighs the strongest rival’s score and avoids placing a
   token where the player on its left can capture it for a point.
 
-Each player's first token must be isolated, even diagonally. After that, place
-next to a round token of your color or capture a neighboring single opponent.
+Each player's first token must be isolated. After that, place next to a
+round token of your color or capture a neighboring single opponent.
+With diagonal moves disabled, only shared edges count for opening separation,
+placement, captures and bot decisions. Older rooms keep diagonal moves.
 Tap an empty square with a white dot to place a token. The host chooses
 one capture rule for the whole room.
 
-- **Move** is the default. Tap your token with a black dot, then a highlighted
+- **Move** lets you tap your token with a black dot, then a highlighted
   opponent to move onto it and leave your old square empty. Tap the selected
   token again to cancel.
 - **Add** lets you tap an opponent with a white dot directly. A new token
@@ -127,10 +141,11 @@ without changing any career or room totals. Solo players restart immediately.
 A shared game pauses until every human agrees or one declines. Leaving
 during a vote cancels the proposal and pauses play as usual.
 
-The first rematch archives the previous log and starts a new round under
-the same code. Everyone else keeps their results. The new round waits for
-all human players to join. Members who left the results can enter the code
-again or use their home card.
+The first player to select Play again starts a new round under the same code
+and archives the previous log. Other humans see a rematch invitation on
+the results board or at home. Accept joins the new round. Close leaves the
+results available and a bell marks Play again until they join. The new round
+waits for all humans. Members who left can reopen Results from the room card.
 
 Signed-in users with the code can read the lobby, including handles and Firebase
 user IDs. Six digits are guessable. Only room members can read started games

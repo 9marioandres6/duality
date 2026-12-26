@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Duality</title>
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 <body>
 <main id="welcome">
   <div class="art" aria-hidden="true"><div id="tiles"></div></div>
@@ -42,6 +42,16 @@
   <dialog id="profile" aria-label="My profile">
     <form method="dialog"><button aria-label="Close">×</button></form>
     <small>My profile</small>
+    <div class="photo-editor">
+      <div id="profile-photo"></div>
+      <div class="photo-actions">
+        <input type="file" id="photo-file" hidden accept="image/png,image/jpeg,image/webp,image/gif">
+        <button id="pick-photo">Upload photo</button>
+        <button id="google-photo" hidden>Use Google photo</button>
+        <button id="remove-photo" hidden>Remove photo</button>
+      </div>
+    </div>
+    <div id="photo-status" role="status"></div>
     <form id="rename">
       <label class="field">@<input id="username" aria-label="Username" pattern="[a-zA-Z0-9_]{3,18}" minlength="3" maxlength="18" required title="3–18 letters, digits or underscores" autocomplete="username"></label>
       <div id="name-error" role="alert"></div>
@@ -49,11 +59,20 @@
     </form>
     <p id="points"></p>
   </dialog>
+  <dialog id="rematch" aria-labelledby="rematch-message">
+    <div id="rematch-icon"></div>
+    <small id="rematch-room"></small>
+    <h3 id="rematch-message"></h3>
+    <div class="vote-actions">
+      <button id="close-rematch" autofocus>Close</button>
+      <button id="accept-rematch" class="primary">Accept</button>
+    </div>
+  </dialog>
   <dialog id="rules" aria-label="Rules">
     <form method="dialog"><button aria-label="Close">×</button></form>
     <h2>How to play</h2>
     <p>Each player has one color. Players take turns placing one token at a time, clockwise.</p>
-    <p>After your first move, you can only place a token next to one of your own, including diagonally. The board shows your available moves with white dots.</p>
+    <p>After your first move, you can only place a token next to one of your own. Diagonals count unless the host turns them off. The board shows your available moves with white dots.</p>
     <p id="capture-rules">If an opponent’s token is next to yours, you can <b>eat it</b> in one of two ways.</p>
     <div class="capture-example">
       <p><b>Add</b> — Place a new token on top of theirs.</p>
@@ -80,6 +99,6 @@
   </dialog>
 </section>
 <div id="notice" role="alert"></div>
-<script type="module" src="app.js?v=10"></script>
+<script type="module" src="app.js?v=11"></script>
 </body>
 </html>

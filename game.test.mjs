@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {start, moves, boardActions, act, scores, randomMove, botMove, leaveSeat, selectTurn} from './public/game.js'
+import {start, geometry, boardSizes, moves, boardActions, act, scores, randomMove, botMove, leaveSeat, selectTurn} from './public/game.js'
 
 function fixture() {
   return {...start(['A','B','C'],false),seats:['A','B','C'],turn:0}
@@ -373,4 +373,65 @@ test('side-only bots cannot grow or capture through locked corners',()=>{
   }
   selectTurn(game)
   assert.ok(game.eliminated.has('A'))
+})
+
+test('square and honeycomb layouts have symmetric, bounded neighbors at all sizes',()=>{
+  for(const [shape,sizes] of Object.entries(boardSizes)) for(const size of sizes) {
+    const count=shape==='square'?size*size:3*size*(size-1)+1
+    for(const diagonals of [false,true]) {
+      const game=start(['A','B','C'],false,()=>0,0,'add','advanced',diagonals,shape,size)
+      const {neighbors,cells}=geometry(game)
+      assert.equal(game.board.length,count)
+      assert.equal(moves(game).length,count)
+      assert.equal(new Set(cells.map(c=>c.label)).size,count)
+      const directions=(shape==='square'?4:6)*(diagonals?2:1)
+      assert.equal(Math.max(...neighbors.map(n=>n.length)),directions)
+      neighbors.forEach((list,i)=>{
+        assert.equal(new Set(list).size,list.length)
+        assert.ok(!list.includes(i))
+        for(const j of list) assert.ok(neighbors[j].includes(i))
+      })
+      if(shape==='square') assert.ok(!neighbors[size-1].includes(size))
+      else assert.equal(cells.filter(c=>c.r===1-size).length,size)
+    }
+  }
+})
+
+test('honeycomb diagonals are between edges, never two steps along an edge',()=>{
+  for (const diagonals of [true,false]) {
+    const game={...start(['A','B','C'],false,()=>0,0,'choose','advanced',diagonals,'honeycomb',6),turn:0,seats:['A','B','C']}
+    const {cells,neighbors}=geometry(game)
+    const at=(q,r)=>cells.findIndex(c=>c.q===q && c.r===r)
+    const center=at(0,0)
+    const edge=[[0,-1],[1,-1],[1,0],[0,1],[-1,1],[-1,0]]
+    const corner=[[1,-2],[2,-1],[1,1],[-1,2],[-2,1],[-1,-1]]
+    const allowed=(diagonals?[...edge,...corner]:edge).map(pair=>at(...pair))
+    assert.deepEqual(new Set(neighbors[center]),new Set(allowed))
+    assert.ok(act(game,null,center))
+    assert.equal(moves(game).length,cells.length-allowed.length-1)
+    game.turn=0
+    assert.deepEqual(new Set(moves(game).map(m=>m.to)),new Set(allowed))
+    for(const pair of [...edge,...corner,[2,0]]) game.board[at(...pair)]=['B']
+    const captures=moves(game).filter(m=>m.capture)
+    assert.equal(captures.length,allowed.length*2)
+    for(const method of ['move','add']) {
+      assert.equal(act(game,center,at(2,0),{capture:method}),false)
+      const copy=structuredClone(game)
+      assert.equal(act(copy,center,at(1,1),{capture:method}),diagonals)
+    }
+  }
+})
+
+test('all board sizes finish bot games within the placement and capture limit',()=>{
+  for(const [shape,sizes] of Object.entries(boardSizes)) for(const size of sizes) {
+    const game=start([...'ABCDE'],false,()=>0.3,0,'choose','advanced',true,shape,size)
+    for(let i=0;!game.over;i++){
+      // Each capture locks a new cell and may vacate one extra space.
+      assert.ok(i<3*game.board.length)
+      const move=botMove(game,()=>0.3)
+      assert.ok(act(game,move.from,move.to,move))
+    }
+    assert.ok(game.board.every(c=>c.length<=2))
+    assert.equal(scores(game).reduce((sum,n)=>sum+n),0)
+  }
 })

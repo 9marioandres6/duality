@@ -98,7 +98,7 @@ try {
   assert.equal((await fs.getDoc(ref('bob'))).data().log.length,waiting.log.length)
   await assertFails(fs.updateDoc(ref('bob'),{log:[...waiting.log,{kind:'bot',uid:'bob'}]}))
   async function finish(reference,id) {
-    for(let i=0;i<191;i++){
+    for(let i=0;i<=338;i++){
       const {room:r,game:g}=replay((await fs.getDoc(reference)).data())
       if(g.over) return
       const tick={code:id,round:0,revision:r.revision}
@@ -136,20 +136,36 @@ try {
   await assertFails(fs.updateDoc(ref('bob'),{'names.cara':'changed'}))
   assert.equal((await fs.getDoc(ref('bob'))).data().round,1)
   await assertFails(fs.getDoc(fs.doc(db.eve,'sparkRooms',code,'rounds','0')))
-  const settings={capacity:3,color:'Mint',hidden:false,captureMode:'move'}
+  const settings={capacity:3,color:'Mint',hidden:false,captureMode:'move',shape:'honeycomb',size:8}
   const original=await send('eve','create',settings)
   const fixed=fs.doc(db.eve,'sparkRooms',original)
   const valid=(await fs.getDoc(fixed)).data()
   await send('eve','leave',{code:original})
-  for (const invalid of [{captureMode:'other'},{botLevel:'expert'},{diagonals:'no'}]) {
+  for (const invalid of [{captureMode:'other'},{botLevel:'expert'},{diagonals:'no'},{shape:'disk'},{size:10},{shape:'square',size:4}]) {
     const batch=fs.writeBatch(db.eve)
     batch.set(fixed,{...valid,...invalid})
     batch.update(fs.doc(db.eve,'sparkProfiles','eve'),{room:original,round:0})
     await assertFails(batch.commit())
   }
   const standard=await send('eve','create',settings)
+  const large=fs.doc(db.eve,'sparkRooms',standard)
+  await assertFails(fs.updateDoc(large,{shape:'square'}))
+  await assertFails(fs.updateDoc(large,{size:6}))
   await send('eve','start',{code:standard})
   await assertFails(tryMove(fs.doc(db.eve,'sparkRooms',standard),'eve',{from:1,to:0,capture:'add'}))
+  await assertFails(tryMove(large,'eve',{from:null,to:169}))
+  await assertFails(tryMove(large,'eve',{kind:'auto',enabled:1}))
+  await assertFails(tryMove(large,'alice',{kind:'auto',enabled:true}))
+  await tryMove(large,'eve',{from:null,to:168})
+  const opts={code:standard,round:0}
+  await send('eve','auto',{...opts,enabled:true})
+  await send('eve','away',opts)
+  const delegated=(await fs.getDoc(large)).data()
+  assert.ok(automatic(replay(delegated).game))
+  await send('eve','bot',{...opts,revision:delegated.log.length})
+  assert.equal((await fs.getDoc(large)).data().log.length,delegated.log.length+1)
+  await send('eve','back',{code:standard})
+  await send('eve','auto',{...opts,enabled:false})
   await env.withSecurityRulesDisabled(async context=>{
     await fs.setDoc(fs.doc(context.firestore(),'sparkProfiles','legacy'),{room:null,points:12,name:'legacy'})
   })

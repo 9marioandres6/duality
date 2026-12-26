@@ -139,7 +139,7 @@ test('join, locked settings, deterministic replay, stale moves and departures',a
 })
 
 async function finish(read,send,code,member) {
-  for(let i=0;i<191;i++) {
+  for(let i=0;i<=338;i++) {
     const {room:r,game}=replay(await read())
     if(game.over) return game
     const tick={code,round:r.round,revision:r.revision}
@@ -382,4 +382,66 @@ test('Google photo defaults never overwrite an upload or an explicit removal',as
   assert.equal(await avatar(),null)
   for(const bad of ['https://lh3.googleusercontent.com.example.org/x','data:image/svg+xml,bad','data:image/jpeg;base64,'+'a'.repeat(32768)])
     await assert.rejects(send(a,'photo',{photo:bad}),/photo/)
+})
+
+test('only the opting-in human is covered, across departures, reloads and stale bot ticks',async t=>{
+  const {users,code,send,room}=await setup(t,4)
+  for(const [i,uid] of users.slice(1).entries()) await send(uid,'join',{code,color:['Mint','Blue','Coral'][i]})
+  await send(users[0],'start',{code})
+  const {game,room:r}=replay(await room())
+  const me=game.seats[game.turn]
+  const actor=r.players.find(p=>p.color===me).uid
+  const other=users.find(uid=>uid!==actor)
+  const tick={code,round:0}
+  const toggle=enabled=>send(actor,'auto',{...tick,enabled})
+  await assert.rejects(toggle('true'),/unavailable/)
+  await toggle(true)
+  assert.ok(automatic(replay(await room()).game))
+  await assert.rejects(send(actor,'move',{...tick,from:null,to:0,revision:1}),/changed/)
+  await toggle(false)
+  await send(actor,'bot',{...tick,revision:1})
+  assert.equal((await room()).log.length,2)
+  assert.ok(!automatic(replay(await room()).game))
+  await toggle(true)
+  await send(actor,'away',tick)
+  await assert.rejects(toggle(false),/unavailable/)
+  let state=replay(await room())
+  assert.ok(state.game.away.has(me) && !paused(state.game) && automatic(state.game))
+  await send(other,'away',tick)
+  assert.ok(paused(replay(await room()).game))
+  await send(other,'back',{code})
+  state=replay(await room())
+  for(const uid of [actor,other]) await send(uid,'bot',{...tick,revision:state.room.revision})
+  const covered=replay(await room()).game
+  assert.equal(covered.board.flat().length,1)
+  assert.equal(covered.lastMove.color,me)
+  assert.equal(automatic(covered),false)
+  await send(actor,'back',{code})
+  assert.deepEqual(replay(await room()).game.auto,new Set([me]))
+  await toggle(false)
+  assert.equal(replay(await room()).game.auto.size,0)
+  await send(actor,'away',tick)
+  assert.ok(paused(replay(await room()).game))
+})
+
+test('honeycomb room and automation replay correctly across a restart and rematch',async t=>{
+  const {users:[a],code,send,read}=await setup(t,1)
+  await send(a,'leave',{code})
+  for(const [shape,size] of [['square',4],['honeycomb',10],['other',8],['square','6']])
+    await assert.rejects(send(a,'create',{color:'Mint',shape,size}),/board/)
+  const id=await send(a,'create',{shape:'honeycomb',color:'Mint',target:6})
+  const room=()=>read('sparkRooms',id)
+  await send(a,'start',{code:id})
+  await send(a,'auto',{code:id,round:0,enabled:true})
+  await send(a,'restart',{code:id,round:0,revision:1})
+  const current=replay(await room())
+  assert.equal(current.room.size,6)
+  assert.equal(current.game.board.length,91)
+  assert.ok(current.game.auto.has('Mint') && automatic(current.game))
+  const result=await finish(room,send,id,a)
+  await send(a,'again',{code:id,round:0})
+  const doc=await room()
+  assert.equal(replay(doc).game.auto.size,0)
+  assert.equal(replay(doc).game.board.length,91)
+  assert.deepEqual(readRound(doc,await read('sparkRooms',id+'/rounds/0')).game,result)
 })

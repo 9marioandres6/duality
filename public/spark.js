@@ -1,6 +1,6 @@
-import {start, colors, captureModes, botLevels, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=11'
+import {start, colors, captureModes, botLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=12'
 
-export const roomDefaults={capacity:3,captureMode:'add',botLevel:'advanced',diagonals:true}
+export const roomDefaults={shape:'square',capacity:3,captureMode:'add',botLevel:'advanced',diagonals:true}
 export const targets=[6,9,12,15]
 
 export class RoomError extends Error {}
@@ -37,10 +37,11 @@ export function archived(fs,db,code,round) {
 }
 
 export function replay(doc) {
-  const {roles, hidden, seed, log, capacity, round=0, target=0, captureMode='move',botLevel='basic', diagonals=true} = doc
+  const {roles, hidden, seed, log, capacity, round=0, target=0, captureMode='move',botLevel='basic', diagonals=true,
+    shape='square',size=defaultSize(shape)} = doc
   const humans = roles ? colors.filter((c,i)=>roles[i]==='Human') : doc.players.map(p=>doc.picks[p.uid])
   const players = doc.players.map((p,i)=>({...p,name:doc.names?.[p.uid] ?? p.name,color:humans[i]}))
-  const room = {players, target, captureMode, botLevel, diagonals, capacity:capacity ?? roles.filter(r=>r!=='Off').length, hidden, revision:log.length, round}
+  const room = {players, target, captureMode, botLevel, diagonals, shape, size, capacity:capacity ?? roles.filter(r=>r!=='Off').length, hidden, revision:log.length, round}
   if (roles ? players.length < humans.length : !doc.started) return {room,game:null}
 
   const random = stream(seed+round)
@@ -48,7 +49,7 @@ export function replay(doc) {
   const bots = new Set(roles ? colors.filter((c,i)=>roles[i]==='Random') :
     spare.slice(0,capacity-humans.length))
   const newBoard=rng=>({
-    ...start([...humans,...bots],hidden,rng,target,captureMode,botLevel,diagonals),
+    ...start([...humans,...bots],hidden,rng,target,captureMode,botLevel,diagonals,shape,size),
     bots,away:new Set()
   })
   let game=newBoard(random)
@@ -92,6 +93,10 @@ export function replay(doc) {
     if (event.rules>=6) upgrade()
     const color=players.find(p=>p.uid===event.uid)?.color
     if (!color || game.over) continue
+    if (event.kind==='auto' && !game.away.has(color)) {
+      if (event.enabled===true) game.auto.add(color)
+      if (event.enabled===false) game.auto.delete(color)
+    }
     if (event.kind==='back') game.away.delete(color)
     if (event.kind==='away') {
       delete game.vote
@@ -107,7 +112,7 @@ export function replay(doc) {
     }
     if (game.vote?.yes.length===players.length) {
       // Same seating, first turn, room and round. No score or archive.
-      game=newBoard(stream(seed+round))
+      game={...newBoard(stream(seed+round)),auto:game.auto}
     }
     const turn=game.seats[game.turn]
     if (event.kind==='bot' && automatic(game)) playBot()
@@ -154,7 +159,7 @@ export function readRound(doc,saved) {
 
 export function automatic(game) {
   const turn=game.seats[game.turn]
-  return !game.over && !paused(game) && (game.bots.has(turn) || (!!game.legacyMoves && game.away.has(turn)))
+  return !game.over && !paused(game) && (game.bots.has(turn) || game.auto.has(turn) || (!!game.legacyMoves && game.away.has(turn)))
 }
 
 // The first human to return creates the new round. Returning from an ordinary
@@ -179,7 +184,8 @@ export function commands(fs,db,uid) {
   const handle = name=>fs.doc(db,'sparkHandles','handle-'+name)
   return async data => {
     const {action,name,capacity=roomDefaults.capacity,hidden=false,target=0,
-      captureMode=roomDefaults.captureMode,botLevel=roomDefaults.botLevel,diagonals=roomDefaults.diagonals}=data
+      captureMode=roomDefaults.captureMode,botLevel=roomDefaults.botLevel,diagonals=roomDefaults.diagonals,
+      shape=roomDefaults.shape,size=defaultSize(shape)}=data
     const code = action==='create' ? inviteCode() : data.code
     return fs.runTransaction(db,async tx=>{
       if (action==='photo') {
@@ -251,10 +257,15 @@ export function commands(fs,db,uid) {
         }
         return
       }
-      if (['move','bot','away'].includes(action)) {
+      if (['move','bot','auto','away'].includes(action)) {
         requireThat(doc?.members.includes(uid) && round===data.round,'Round changed.')
         const {room,game}=replay(doc)
         const color=room.players.find(p=>p.uid===uid).color
+        if (action==='auto') {
+          requireThat(game && !game.over && !game.away.has(color) && typeof data.enabled==='boolean','Automatic play is unavailable.')
+          if (game.auto.has(color)!==data.enabled) append({kind:'auto',enabled:data.enabled})
+          return
+        }
         if (action==='bot') {
           if (room.revision===data.revision && automatic(game)) append({kind:'bot'})
           return
@@ -284,10 +295,11 @@ export function commands(fs,db,uid) {
           requireThat(!doc,'Code collision. Try again.')
           const seed=crypto.getRandomValues(new Uint32Array(1))[0]
           requireThat(Number.isInteger(capacity) && capacity>=3 && capacity<=7 && typeof hidden==='boolean' && typeof diagonals==='boolean','Invalid game settings.')
+          requireThat(typeof shape==='string' && Object.hasOwn(boardSizes,shape) && boardSizes[shape].includes(size),'Invalid board shape or size.')
           requireThat(target===0 || targets.includes(target),'Choose a target of 6, 9, 12 or 15.')
           requireThat(captureModes.includes(captureMode),'Choose Move, Add or Choose for captures.')
           requireThat(botLevels.includes(botLevel),'Choose a bot intelligence level.')
-          tx.set(ref,{capacity,hidden,target,captureMode,botLevel,diagonals,seed,players:[player],members:[uid],log:[],started:false,picks:{[uid]:data.color}})
+          tx.set(ref,{capacity,hidden,target,captureMode,botLevel,diagonals,shape,size,seed,players:[player],members:[uid],log:[],started:false,picks:{[uid]:data.color}})
         } else {
           requireThat(available(doc).includes(data.color),'That color was just taken. Choose another.')
           tx.update(ref,{players:[...doc.players,player],members:[...doc.members,uid],picks:{...doc.picks,[uid]:data.color}})

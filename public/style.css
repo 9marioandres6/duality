@@ -12,7 +12,7 @@ button:disabled{cursor:default}
 #tiles div{position:relative;background:linear-gradient(135deg,#51487b,#393360);border-radius:7px}
 #tiles div:nth-child(8n+1),#tiles div:nth-child(8n+3),#tiles div:nth-child(8n+6),#tiles div:nth-child(8n+8){background:#686096}
 i {display:inline-block;width:19px;aspect-ratio:1;border-radius:50%;background:linear-gradient(145deg,#ffffff66,transparent 57%),var(--color);box-shadow:inset 0 1px 2px #fff9,0 3px color-mix(in srgb,var(--color) 65%,black)}
-#tiles i,.board i{position:absolute;width:74%;top:10%;left:13%}
+#tiles i{position:absolute;width:74%;top:10%;left:13%}
 #tiles i{transform:translate(-16%,-16%) rotate(-45deg);box-shadow:inset 0 2px 3px #fffb,0 5px var(--color),0 11px color-mix(in srgb,var(--color) 62%,black),0 16px 7px #13112788}
 h1 {font-size:clamp(64px,10vw,88px);letter-spacing:-.07em;margin:18px 0 0;line-height:1.05}
 p {color:#bbb9d3;margin:12px 0 22px}
@@ -96,9 +96,9 @@ legend {text-align:left;font-size:15px;font-weight:600;color:#d2cce6;margin-bott
   border-radius:14px;background:var(--line-color);box-shadow:0 16px 50px #0003}
 .cell {display:block;position:relative;padding:0;min-width:0;min-height:0;border:none;border-radius:12%;background:var(--surface)}
 .board button:enabled:hover {background:#343649}
-.board .full i {border-radius:16%}
-.board i {width:91%;left:4.5%;top:3%;box-shadow:inset 0 2px 3px #ffffff87,inset 0 -3px 4px #0003,0 1px 2px #0009}
-.board .dot:after,.board .source:after {content:'';position:absolute;left:42%;top:50%;transform:translateY(-50%);width:16%;aspect-ratio:1;border-radius:50%;background:white}
+.square .full i {width:91%;border-radius:16%}
+.board i {position:absolute;width:84%;left:50%;top:50%;translate:-50% -50%;box-shadow:inset 0 2px 3px #ffffff87,inset 0 -3px 4px #0003,0 1px 2px #0009}
+.board .dot:after,.board .source:after {content:'';opacity:.75;position:absolute;left:42%;top:50%;transform:translateY(-50%);width:16%;aspect-ratio:1;border-radius:50%;background:white}
 .board .dot:has(i):after,.example .add-target:before {box-shadow:0 1px 3px #08081099}
 .board .source:after {background:#080810}
 .board button.target,.board button.target:enabled:hover {background:#9085ba;box-shadow:none}
@@ -195,17 +195,17 @@ dialog:not([open]) {display:none}
   .room-actions button {padding-inline:10px}
 }
 .board .last {box-shadow:inset 0 0 0 1.5px #797a88}
-.board .last i {width:85%;left:7.5%;top:6%}
-/* Point-up regular hexagons. Clipping the buttons also clips their hit areas. */
-.honeycomb .cell {position:absolute;transform:translate(-50%,-50%);width:calc(100% / var(--width));height:calc(115.470054% / var(--width));
-  clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);border-radius:0}
+.square .last.full i {width:85%}
+/* A flat-topped regular hexagon is 2/√3 times as wide as it is tall. */
+.honeycomb .cell {position:absolute;transform:translate(-50%,-50%);width:calc(115.470054% / var(--width));height:calc(100% / var(--width));
+  clip-path:polygon(25% 0,75% 0,100% 50%,75% 100%,25% 100%,0 50%);border-radius:0}
 .honeycomb .cell,.honeycomb button.cell:enabled:hover,.honeycomb button.cell.target {background:var(--line-color);box-shadow:none}
 .honeycomb .cell:before {content:'';position:absolute;inset:calc(var(--gap) / 2);clip-path:inherit;background:var(--surface)}
 .honeycomb button:enabled:hover:before {background:#343649}
 .honeycomb button.target:before,.honeycomb button.target:enabled:hover:before {background:#9085ba}
 .honeycomb .cell.last {background:#797a88}
-.honeycomb .cell i {width:86%;left:50%;top:50%;translate:-50% -50%}
-.honeycomb .cell.full i {width:68%;border-radius:17%}
+.honeycomb .cell i {width:69%}
+.honeycomb .cell.full i {width:84%;height:84%;border-radius:0;clip-path:inherit}
 .honeycomb button:focus-visible:before {box-shadow:inset 0 0 0 4px var(--accent)}
 @keyframes play-token {
   from {transform:scale(.65)}
@@ -255,7 +255,7 @@ dialog:not([open]) {display:none}
 .example .locked {border-radius:16%}
 .example .empty {border-radius:16%;background:#282739;border:1px dashed #716a8e}
 .example .captor,.example .add-target {display:grid;place-items:center}
-.example .captor:before,.example .add-target:before {content:'';width:6px;height:6px;border-radius:50%;background:#080810}
+.example .captor:before,.example .add-target:before {content:'';opacity:.75;width:6px;height:6px;border-radius:50%;background:#080810}
 .example .add-target:before {background:white}
 
 @media (orientation:landscape) and (max-height:590px) {

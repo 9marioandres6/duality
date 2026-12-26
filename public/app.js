@@ -1,9 +1,9 @@
-import {commands, replay, RoomError, available, archived, automatic, defaultName, roomCards, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=12'
-import {moves, boardActions, scores, colors, captureModes, botLevels, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=12'
+import {commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, defaultName, roomCards, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=13'
+import {moves, boardActions, scores, colors, captureModes, botLevels, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=13'
 
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('confirm-action') && location.search!=='?v=12') location.replace('/?v=12')
+if (!$('confirm-action') && location.search!=='?v=13') location.replace('/?v=13')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#3478fa', Pink:'#ff80cf', Lime:'#aff16a'}
 
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''
@@ -369,6 +369,16 @@ async function loadHistory(id,doc,round) {
 }
 
 function watchRooms(current) {
+  const cleaning=new Set()
+  function cleanup(id) {
+    if(cleaning.has(id)) return
+    cleaning.add(id)
+    removeRetiredRoom(fs,db,uid,id).catch(err=>{
+      if (current!==session) return
+      if (code===id) recover(err)
+      else failure(err)
+    }).finally(()=>cleaning.delete(id))
+  }
   const mine=fs.query(fs.collection(db,'sparkRooms'),fs.where('members','array-contains',uid))
   stopRooms=fs.onSnapshot(mine,snap=>{
     if (current!==session) return
@@ -383,6 +393,10 @@ function watchRooms(current) {
         continue
       }
       const doc=change.doc.data()
+      if (retiredHexagon(doc)) {
+        cleanup(id)
+        continue
+      }
       const entry={...replay(doc),doc,history:previous?.history??[],earned:previous?.earned??0}
       const requester=rematchRequester(doc,uid)
       entry.requester=entry.room.players.find(p=>p.uid===requester)
@@ -408,6 +422,9 @@ function watchRooms(current) {
         })
       }
     }
+    // If another player already deleted our active room, clear the stale
+    // profile link. The transaction rechecks the room before writing.
+    if (!receivedRooms && code && !rooms.has(code)) cleanup(code)
     receivedRooms=true
     updatePoints()
   },err=>{ if(current===session) recover(err) })
@@ -456,8 +473,8 @@ const captureInfo={
 }
 const captureRule=(mode='move')=>captureInfo[mode].summary
 const botLabel=(level='basic')=>level[0].toUpperCase()+level.slice(1)
-const directionRule=room=>room.diagonals===false?' · Sides only':''
-const boardLabel=({shape='square',size=defaultSize(shape)})=>shape==='square'?`${size} × ${size}`:`Honeycomb · ${size} per side`
+const directionRule=room=>room.shape!=='honeycomb' && room.diagonals===false?' · Sides only':''
+const boardLabel=({shape='square',size=defaultSize(shape)})=>shape==='square'?`${size} × ${size}`:`Honeycomb ${size} × ${size}`
 const roomSettings=room=>`${boardLabel(room)} · ${goal(room.target)} · ${captureRule(room.captureMode)} · ${room.hidden?'Hidden scores':'Live scores'} · ${botLabel(room.botLevel)} bots${directionRule(room)}`
 
 function cardContents(entry) {
@@ -586,15 +603,20 @@ function setupBoard(fields) {
   function previewBoard() {
     const settings={shape:fields.shape.value,size:Number(fields.size.value),diagonals:fields.diagonals.checked}
     const {cells,neighbors}=geometry(settings)
-    const center=settings.shape==='square'?(settings.size/2-1)*(settings.size+1):(cells.length-1)/2
+    const center=(settings.size/2-1)*(settings.size+1)
     $('cell-count').textContent=`${cells.length} total`
     $('board-preview').innerHTML=boardView(settings,(i,position)=>{
       const dot=neighbors[center].includes(i)
       return `<span class="cell${dot?' dot':''}" ${position}>${i===center?token(fields.color.value):''}</span>`
     })
   }
+  let squareDiagonals=fields.diagonals.checked
   function chooseShape() {
     const shape=fields.shape.value
+    const hex=shape==='honeycomb'
+    fields.diagonals.closest('label').hidden=hex
+    fields.diagonals.disabled=hex
+    fields.diagonals.checked=!hex && squareDiagonals
     $('sizes').innerHTML=boardSizes[shape].map(n=>`<label>
       <input type="radio" name="size" value="${n}" ${n===defaultSize(shape)?'checked':''}><span>${n}</span>
     </label>`).join('')
@@ -602,6 +624,7 @@ function setupBoard(fields) {
   }
   chooseShape()
   $('config').addEventListener('change',({target})=>{
+    if (target.name==='diagonals') squareDiagonals=target.checked
     if (target.name==='shape') chooseShape()
     if (['size','color','diagonals'].includes(target.name)) previewBoard()
   })
@@ -792,7 +815,6 @@ function confirmAction(action) {
   $('confirm-title').textContent=restart?'Restart this game?':'Leave this game?'
   $('confirm-detail').textContent=restart
     ? (vote?'All players must agree to clear the board.':'This clears the board.')+' No points will be awarded.'
-    : game.over?'You can review the results from your room card.'
     : game.auto.has(me)?'Your bot will keep playing for you. You can return at any time.'
     : 'The game will pause until you return.'
   $('accept-action').textContent=vote?'Request restart':restart?'Restart':'Leave'
@@ -800,7 +822,7 @@ function confirmAction(action) {
   $('accept-action').onclick=()=>{
     dialog.close()
     if (restart) send('restart',{revision:room.revision})
-    else send(game.over?'leave':'away')
+    else send('away')
   }
   dialog.showModal()
 }
@@ -836,18 +858,18 @@ function draw(animate=false) {
         ${over?resultPopup(points):''}
       </div>
       <div class="match-actions">
+        ${over?'<button class="primary" id="again">Play again</button>':`
+          <button id="restart" aria-label="Restart" title="Restart" ${waiting||game.away.size?'disabled':''}>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/>
+            </svg>
+          </button>
+          <button id="auto" aria-label="Automatic play" aria-pressed="${auto}" title="${auto?'Take back control':'Let a bot play for you'}">${botIcon}</button>`}
         <button id="leave" aria-label="Leave" title="Leave">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M9 12h12m-5-5 5 5-5 5"/>
           </svg>
         </button>
-        ${over?'<button class="primary" id="again">Play again</button>':`
-          <button id="auto" aria-label="Automatic play" aria-pressed="${auto}" title="${auto?'Take back control':'Let a bot play for you'}">${botIcon}</button>
-          <button id="restart" aria-label="Restart" title="Restart" ${waiting||game.away.size?'disabled':''}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/>
-            </svg>
-          </button>`}
       </div>
     </div>
   </section>`
@@ -872,7 +894,7 @@ function draw(animate=false) {
     $('decline').onclick=()=>send('decline',{proposal})
     if ($('agree')) $('agree').onclick=()=>send('agree',{proposal})
   }
-  $('leave').onclick=()=>confirmAction('leave')
+  $('leave').onclick=()=>over?send('leave'):confirmAction('leave')
 }
 
 async function connect() {

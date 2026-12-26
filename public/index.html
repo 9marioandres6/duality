@@ -3,8 +3,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Duality</title>
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=12">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=13">
+<link rel="stylesheet" href="style.css?v=13">
 <body>
 <main id="welcome">
   <div class="art" aria-hidden="true"><div id="tiles"></div></div>
@@ -81,7 +81,7 @@
     <form method="dialog"><button aria-label="Close">×</button></form>
     <h2>How to play</h2>
     <p>Each player has one color. Players take turns placing one token at a time, clockwise.</p>
-    <p>After your first move, you can only place a token next to one of your own. Diagonals count unless the host turns them off. The board shows your available moves with white dots.</p>
+    <p>After your first move, you can only place a token next to one of your own. On a honeycomb board, neighbors share an edge. On a square board, diagonals also count unless the host turns them off. The board shows your available moves with white dots.</p>
     <p id="capture-rules">If an opponent’s token is next to yours, you can <b>eat it</b> in one of two ways.</p>
     <div class="capture-example">
       <p><b>Add</b> — Place a new token on top of theirs.</p>
@@ -95,7 +95,7 @@
         <span><i class="mint captor"></i><i class="pink"></i></span>→<span><i class="empty"></i><i class="mint locked"></i></span>
       </div>
     </div>
-    <p>When you eat a token, the two tokens form a stack, shown as a <b>square</b>. Only the top color counts. A stack cannot move or be used to make another move.</p>
+    <p>When you eat a token, the two tokens form a stack, shown as a <b>square</b> on a square board or a <b>hexagon</b> on a honeycomb board. Only the top color counts. A stack cannot move or be used to make another move.</p>
     <h3>How to score</h3>
     <p>Each visible token is worth a different amount to you.</p>
     <dl class="score-guide">
@@ -108,6 +108,6 @@
   </dialog>
 </section>
 <div id="notice" role="alert"></div>
-<script type="module" src="app.js?v=12"></script>
+<script type="module" src="app.js?v=13"></script>
 </body>
 </html>

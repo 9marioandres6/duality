@@ -72,18 +72,17 @@ Create Room shows the seat count (3–7) and your color. Advanced reveals board
 shape and size, diagonal moves, bot intelligence, capture rule, win condition
 and score visibility.
 New rooms default to three seats, Advanced bots, Add captures, a full board,
-diagonals enabled and visible scores. Share the six-digit code from the lobby.
+a square board, diagonals enabled and visible scores. Share the six-digit code from the lobby.
 Guests enter the code and choose a remaining color. The first member is host.
 If the host leaves the lobby, the next member becomes host. Only the host
 can start. Bots fill open seats.
 The ring keeps you at the bottom with your scoring neighbors on either side.
 
-Square boards have 6, 8, 10 or 12 cells per side and default to 8. Existing
-rooms keep their 8 × 8 board. Honeycomb boards have 4, 6 or 8 cells on
-each outer edge (37, 91 or 169 cells in total) and default to 6. A honeycomb
-cell has six edge neighbors. Its six optional diagonals lie between pairs
-of neighboring edge directions. The preview dots show the selected rule.
-All sizes fit the same area on a given screen.
+Both boards offer 6 × 6, 8 × 8 and 10 × 10. Square defaults to 8 × 8,
+with an option to turn off diagonals. Honeycomb defaults to 6 × 6 and
+uses staggered columns of hexagons. Only cells that share an edge count
+as neighbors, up to six per cell. The preview shows legal placements around
+one sample token. All sizes fit the same area on a given screen.
 
 The host sets one bot level for the whole room, including restarts and
 rematches. All three levels use fixed rules and the room’s seeded randomness.
@@ -98,7 +97,7 @@ rematches. All three levels use fixed rules and the room’s seeded randomness.
 Each player's first token must be isolated. After that, place next to a
 round token of your color or capture a neighboring single opponent.
 With diagonal moves disabled, only shared edges count for opening separation,
-placement, captures and bot decisions. Older rooms keep diagonal moves.
+placement, captures and bot decisions.
 Tap an empty cell with a white dot to place a token. The host chooses
 one capture rule for the whole room.
 
@@ -110,7 +109,8 @@ one capture rule for the whole room.
 - **Choose** offers both actions on the board. Tap their token to Add or
   select your own first to Move.
 
-Both methods lock the captured cell. Only the top color scores. A locked
+Both methods lock the captured cell. A stack appears as a square on square
+boards and a hexagon on honeycomb boards. Only the top color scores. A locked
 stack cannot move, be captured or anchor another placement or capture.
 Bots follow the same capture rule as human players.
 Restarts and rematches keep the capture rule.
@@ -131,7 +131,10 @@ the room's bot level and keeps your name, scores and vote. The setting
 survives leaving, returning, refreshing and restarting. Play again starts
 a new round with manual control.
 
-Leaving requires confirmation. Play pauses while any player who left
+Restart is on the left, automatic play in the middle and Leave on the right.
+Leaving asks for confirmation only during an unfinished game. Once it ends,
+Play again replaces Restart and Leave returns directly to the home page.
+Play pauses while any player who left
 has automatic play off. With automatic play on, you can leave and a bot
 takes your turns. Closing a tab sends no departure event. At least one
 room member must have Duality open to schedule bot turns, even if they
@@ -167,6 +170,16 @@ Signed-in users with the code can read the lobby, including handles and Firebase
 user IDs. Six digits are guessable. Only room members can read started games
 and archives. Users may only list rooms where they are members. Rooms and
 archived rounds persist for reentry.
+
+Existing square rooms, including 12 × 12 games, keep their original settings.
+The previous hexagon-shaped rooms are retired. When a member signs in,
+the app deletes those rooms and their archived rounds, which also removes
+their contributions to career totals. It clears a member’s active room link
+if necessary. Rooms with no returning members remain in Firestore. Rules
+limit this cleanup to members of the old honeycomb rooms (size 4, 6 or 8
+with no `zigzag` field). New honeycombs require `zigzag: true` and
+`diagonals: false` and both settings are immutable.
+
 Older logs use their original rules to reconstruct previously played moves.
 For games in progress, the first event with rules set to 6 or later marks the change
 to the new movement, bot and pause rules.

@@ -128,6 +128,14 @@ export function replay(doc) {
   return {room,game}
 }
 
+// Active and finished games share a single, newest-first list.
+export function roomCards(rooms,limit) {
+  const entries=[...rooms].filter(([,entry])=>entry.game && entry.totals)
+  const recent=entry=>entry.doc.playedAt?.toMillis?.()??0
+  entries.sort((a,b)=>recent(b[1])-recent(a[1]))
+  return {visible:entries.slice(0,limit),hasMore:entries.length>limit}
+}
+
 // The archive is immutable. Count it once per round, then include the current
 // board only after it ends. Older profiles already include settled pre-v5 games.
 export function standings(doc, state, history, profile, code, uid) {

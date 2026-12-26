@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {commands,replay,automatic,defaultName,standings,finalScores,readRound,rematchRequester} from './public/spark.js'
+import {commands,replay,automatic,defaultName,roomCards,standings,finalScores,readRound,rematchRequester} from './public/spark.js'
 import {scores,moves,paused} from './public/game.js'
 
 // Minimal transactional adapter for offline tests. The same cases can run
@@ -444,4 +444,15 @@ test('honeycomb room and automation replay correctly across a restart and rematc
   assert.equal(replay(doc).game.auto.size,0)
   assert.equal(replay(doc).game.board.length,91)
   assert.deepEqual(readRound(doc,await read('sparkRooms',id+'/rounds/0')).game,result)
+})
+
+test('eleven rooms including six ongoing games appear in batches of five, newest first',()=>{
+  const rooms=new Map()
+  for (let i=0;i<11;i++) rooms.set(i,{game:{over:i%2===1},totals:{},doc:{playedAt:{toMillis:()=>i}}})
+  rooms.set(11,{game:null,totals:{},doc:{}})
+  for (const limit of [5,10,15]) {
+    const {visible,hasMore}=roomCards(rooms,limit)
+    assert.deepEqual(visible.map(([id])=>id),[10,9,8,7,6,5,4,3,2,1,0].slice(0,limit))
+    assert.equal(hasMore,limit<11)
+  }
 })

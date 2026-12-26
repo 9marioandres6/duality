@@ -60,6 +60,13 @@ jobs:
             --project dualidad-1cd03 --only firestore:rules,hosting --non-interactive
       - name: Check the published game
         run: |
-          for file in index.html app.js game.js spark.js style.css; do
-            curl --fail --silent --show-error --retry 3 "https://dualidad-1cd03.web.app/$file?v=$GITHUB_SHA" | cmp - "public/$file"
+          # A Hosting edge may still serve the previous version just after deploy.
+          for file in index.html app.js game.js spark.js style.css favicon.svg; do
+            for attempt in 1 2 3 4 5; do
+              if curl --fail --silent --show-error --retry 3 "https://dualidad-1cd03.web.app/$file?v=$GITHUB_SHA-$attempt" | cmp - "public/$file"; then
+                break
+              fi
+              if [ "$attempt" -eq 5 ]; then exit 1; fi
+              sleep 5
+            done
           done

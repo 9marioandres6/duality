@@ -23,7 +23,7 @@ the database. Keep the Firestore rules in this repository authoritative.
 A push to duality-release runs game tests and the Firestore emulator checks
 without deployment credentials. On success, a separate job authenticates
 with a short-lived Google identity, publishes Hosting and Firestore rules,
-then compares the five public files with the release commit. Follow the
+then compares the public files, including the tab icon, with the release commit. Follow the
 [release runs](https://github.com/9marioandres6/duality/actions/workflows/hosting.yml).
 A head commit containing `[checks only]` skips publication. To pause all
 releases, disable the workflow in GitHub. To revoke access, disable the
@@ -68,14 +68,22 @@ an explicit removal is saved in `sparkAvatars`. Signed-in users with a user ID
 can read that avatar. Only the owner can update it. Listing avatars is blocked
 and private profile documents remain owner-only. No Cloud Storage is required.
 
-Create Room shows the seat count (3–7) and your color. Advanced reveals bot
-intelligence, capture rule, win condition, diagonal moves and score visibility.
+Create Room shows the seat count (3–7) and your color. Advanced reveals board
+shape and size, diagonal moves, bot intelligence, capture rule, win condition
+and score visibility.
 New rooms default to three seats, Advanced bots, Add captures, a full board,
 diagonals enabled and visible scores. Share the six-digit code from the lobby.
 Guests enter the code and choose a remaining color. The first member is host.
 If the host leaves the lobby, the next member becomes host. Only the host
 can start. Bots fill open seats.
 The ring keeps you at the bottom with your scoring neighbors on either side.
+
+Square boards have 6, 8, 10 or 12 cells per side and default to 8. Existing
+rooms keep their 8 × 8 board. Honeycomb boards have 4, 6 or 8 cells on
+each outer edge (37, 91 or 169 cells in total) and default to 6. A honeycomb
+cell has six edge neighbors. Its six optional diagonals lie between pairs
+of neighboring edge directions. The preview dots show the selected rule.
+All sizes fit the same area on a given screen.
 
 The host sets one bot level for the whole room, including restarts and
 rematches. All three levels use fixed rules and the room’s seeded randomness.
@@ -91,18 +99,18 @@ Each player's first token must be isolated. After that, place next to a
 round token of your color or capture a neighboring single opponent.
 With diagonal moves disabled, only shared edges count for opening separation,
 placement, captures and bot decisions. Older rooms keep diagonal moves.
-Tap an empty square with a white dot to place a token. The host chooses
+Tap an empty cell with a white dot to place a token. The host chooses
 one capture rule for the whole room.
 
 - **Move** lets you tap your token with a black dot, then a highlighted
-  opponent to move onto it and leave your old square empty. Tap the selected
+  opponent to move onto it and leave your old cell empty. Tap the selected
   token again to cancel.
 - **Add** lets you tap an opponent with a white dot directly. A new token
   covers theirs and your original token stays playable.
 - **Choose** offers both actions on the board. Tap their token to Add or
   select your own first to Move.
 
-Both methods lock the captured square. Only the top color scores. A locked
+Both methods lock the captured cell. Only the top color scores. A locked
 stack cannot move, be captured or anchor another placement or capture.
 Bots follow the same capture rule as human players.
 Restarts and rematches keep the capture rule.
@@ -113,17 +121,25 @@ and scores stay in play. Even an eliminated player can win. When only one
 player remains, the game automatically plays their remaining legal moves,
 preferring placements and checking the win condition after each move.
 
-Filling the last empty square or running out of moves ends the round. A host
+Filling the last empty cell or running out of moves ends the round. A host
 can also set a target of 6, 9, 12 or 15 points. Each move checks every player's score
 against that target. Settings lock at creation.
 
 Each account may belong to multiple rooms. Only one is open at a time.
-Leave pauses all human and bot turns until everyone returns. Closing a tab
-without selecting Leave does not send a departure event. The game still
-waits for the disconnected player on their turn. Connected browsers schedule
-bot turns with a one-second delay. Network latency and throttling can add time.
+The robot button switches automatic play on or off for your seat. It uses
+the room's bot level and keeps your name, scores and vote. The setting
+survives leaving, returning, refreshing and restarting. Play again starts
+a new round with manual control.
 
-Home shows all ongoing rooms and five finished rooms at a time. Games
+Leaving requires confirmation. Play pauses while any player who left
+has automatic play off. With automatic play on, you can leave and a bot
+takes your turns. Closing a tab sends no departure event. At least one
+room member must have Duality open to schedule bot turns, even if they
+are on the home page. The usual delay is one second, though network
+latency and browser throttling can add time.
+
+Home shows five room cards at a time, including both ongoing and finished
+games. Load 5 more expands the list until all rooms are visible. Games
 are ordered by the most recent activity, including starting, leaving and
 returning. Older rooms without timestamps follow.
 Pagination limits the cards rendered. Computing career totals still reads
@@ -137,7 +153,7 @@ career balance. The one outstanding pre-upgrade round, if any, is recorded
 during migration so previously settled rounds are not counted twice.
 
 Restart keeps the room, seating and round number. It clears the board
-without changing any career or room totals. Solo players restart immediately.
+without changing any career or room totals. Solo players restart after confirming.
 A shared game pauses until every human agrees or one declines. Leaving
 during a vote cancels the proposal and pauses play as usual.
 

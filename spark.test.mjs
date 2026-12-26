@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {commands,replay,automatic,defaultName,roomCards,standings,finalScores,readRound,rematchRequester} from './public/spark.js'
+import {commands,replay,automatic,defaultName,roomCards,standings,finalScores,readRound,rematchRequester,retiredHexagon,removeRetiredRoom} from './public/spark.js'
 import {scores,moves,paused} from './public/game.js'
 
 // Minimal transactional adapter for offline tests. The same cases can run
@@ -427,7 +427,7 @@ test('only the opting-in human is covered, across departures, reloads and stale 
 test('honeycomb room and automation replay correctly across a restart and rematch',async t=>{
   const {users:[a],code,send,read}=await setup(t,1)
   await send(a,'leave',{code})
-  for(const [shape,size] of [['square',4],['honeycomb',10],['other',8],['square','6']])
+  for(const [shape,size] of [['square',4],['square',12],['honeycomb',4],['honeycomb',12],['other',8],['square','6']])
     await assert.rejects(send(a,'create',{color:'Mint',shape,size}),/board/)
   const id=await send(a,'create',{shape:'honeycomb',color:'Mint',target:6})
   const room=()=>read('sparkRooms',id)
@@ -436,13 +436,15 @@ test('honeycomb room and automation replay correctly across a restart and rematc
   await send(a,'restart',{code:id,round:0,revision:1})
   const current=replay(await room())
   assert.equal(current.room.size,6)
-  assert.equal(current.game.board.length,91)
+  assert.equal(current.game.board.length,36)
+  assert.equal(current.game.diagonals,false)
+  assert.equal(retiredHexagon(await room()),false)
   assert.ok(current.game.auto.has('Mint') && automatic(current.game))
   const result=await finish(room,send,id,a)
   await send(a,'again',{code:id,round:0})
   const doc=await room()
   assert.equal(replay(doc).game.auto.size,0)
-  assert.equal(replay(doc).game.board.length,91)
+  assert.equal(replay(doc).game.board.length,36)
   assert.deepEqual(readRound(doc,await read('sparkRooms',id+'/rounds/0')).game,result)
 })
 
@@ -455,4 +457,32 @@ test('eleven rooms including six ongoing games appear in batches of five, newest
     assert.deepEqual(visible.map(([id])=>id),[10,9,8,7,6,5,4,3,2,1,0].slice(0,limit))
     assert.equal(hasMore,limit<11)
   }
+})
+
+test('retirement removes only old hexagons and archives and clears stale active room links',async()=>{
+  const {fs,db,read}=memory()
+  const old='123456'
+  const profile='sparkProfiles/alice'
+  const makeRoom=(shape,size,extra={})=>({shape,size,members:['alice','bob'],round:17,...extra})
+  await fs.runTransaction(db,tx=>{
+    tx.set(profile,{room:old,round:17,name:'alice',points:16})
+    tx.set('sparkProfiles/bob',{room:old,round:17})
+    tx.set('sparkRooms/'+old,makeRoom('honeycomb',6))
+    tx.set('sparkRooms/234567',makeRoom('square',12))
+    tx.set('sparkRooms/345678',makeRoom('honeycomb',6,{zigzag:true}))
+    for(let i=0;i<17;i++) tx.set('sparkRooms/'+old+'/rounds/'+i,{round:i})
+  })
+  for(const code of ['234567','345678']) {
+    await removeRetiredRoom(fs,db,'alice',code)
+    assert.ok(await read('sparkRooms',code))
+  }
+  await removeRetiredRoom(fs,db,'eve',old)
+  assert.ok(await read('sparkRooms',old))
+  await removeRetiredRoom(fs,db,'alice',old)
+  assert.equal(await read('sparkRooms',old),undefined)
+  for(let i=0;i<17;i++) assert.equal(await read('sparkRooms',old+'/rounds/'+i),undefined)
+  assert.deepEqual(await read('sparkProfiles','alice'),{room:null,round:0,name:'alice',points:16})
+  assert.equal((await read('sparkProfiles','bob')).room,old)
+  await removeRetiredRoom(fs,db,'bob',old)
+  assert.equal((await read('sparkProfiles','bob')).room,null)
 })

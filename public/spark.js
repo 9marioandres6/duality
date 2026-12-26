@@ -1,4 +1,4 @@
-import {start, colors, captureModes, botLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=12'
+import {start, colors, captureModes, botLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=13'
 
 export const roomDefaults={shape:'square',capacity:3,captureMode:'add',botLevel:'advanced',diagonals:true}
 export const targets=[6,9,12,15]
@@ -12,8 +12,13 @@ export function inviteCode() {
   return Array.from(crypto.getRandomValues(new Uint8Array(6)), n=>n%10).join('')
 }
 
+// Only the old, hexagon-shaped rooms lack the immutable zigzag marker.
+export function retiredHexagon(doc) {
+  return doc?.shape==='honeycomb' && !('zigzag' in doc) && [4,6,8].includes(doc.size)
+}
+
 export function available(doc) {
-  requireThat(doc && !doc.roles && !doc.started, 'Room not found or already started.')
+  requireThat(doc && !retiredHexagon(doc) && !doc.roles && !doc.started, 'Room not found or already started.')
   requireThat(doc.players.length < doc.capacity,'This room is full.')
   return colors.filter(c=>!Object.values(doc.picks).includes(c))
 }
@@ -34,6 +39,31 @@ export function defaultName(email='') {
 
 export function archived(fs,db,code,round) {
   return fs.doc(db,'sparkRooms',code,'rounds',String(round))
+}
+
+// Deleting a Firestore document does not delete its subcollections. Remove
+// the numbered archives first so interrupted cleanup can safely resume.
+export async function removeRetiredRoom(fs,db,uid,code) {
+  const ref=fs.doc(db,'sparkRooms',code)
+  const profile=fs.doc(db,'sparkProfiles',uid)
+  let first=0
+  do {
+    first=await fs.runTransaction(db,async tx=>{
+      const doc=(await tx.get(ref)).data()
+      if (doc && (!retiredHexagon(doc) || !doc.members.includes(uid))) return null
+      // Another member may have already removed the shared room.
+      if (first===0 && (await tx.get(profile)).data()?.room===code) {
+        tx.update(profile,{room:null,round:0})
+      }
+      if (!doc) return null
+      const count=doc.round??0
+      const end=Math.min(first+15,count)
+      for(let i=first;i<end;i++) tx.delete(archived(fs,db,code,i))
+      if (end<count) return end
+      tx.delete(ref)
+      return null
+    })
+  } while(first!==null)
 }
 
 export function replay(doc) {
@@ -210,7 +240,7 @@ export function commands(fs,db,uid) {
         let away=false
         if(user.room) {
           const doc=(await tx.get(fs.doc(db,'sparkRooms',user.room))).data()
-          if(doc && (doc.round??0)===legacy.round) {
+          if(doc && !retiredHexagon(doc) && (doc.round??0)===legacy.round) {
             const {room,game}=replay(doc)
             away=game?.away.has(room.players.find(p=>p.uid===uid)?.color)
           }
@@ -241,6 +271,7 @@ export function commands(fs,db,uid) {
       requireThat(/^[0-9]{6}$/.test(code) || /^[A-Z2-9]{10}$/.test(code),'Check your invite code.')
       const ref = fs.doc(db,'sparkRooms',code)
       const doc = (await tx.get(ref)).data()
+      requireThat(!retiredHexagon(doc),'This board is no longer available.')
       const round=doc?.round ?? 0
       const timestamp=()=>fs.serverTimestamp?.() ?? Date.now()
       const append=event=>tx.update(ref,{
@@ -307,7 +338,8 @@ export function commands(fs,db,uid) {
           requireThat(target===0 || targets.includes(target),'Choose a target of 6, 9, 12 or 15.')
           requireThat(captureModes.includes(captureMode),'Choose Move, Add or Choose for captures.')
           requireThat(botLevels.includes(botLevel),'Choose a bot intelligence level.')
-          tx.set(ref,{capacity,hidden,target,captureMode,botLevel,diagonals,shape,size,seed,players:[player],members:[uid],log:[],started:false,picks:{[uid]:data.color}})
+          const board=shape==='honeycomb'?{shape,size,zigzag:true,diagonals:false}:{shape,size,diagonals}
+          tx.set(ref,{capacity,hidden,target,captureMode,botLevel,...board,seed,players:[player],members:[uid],log:[],started:false,picks:{[uid]:data.color}})
         } else {
           requireThat(available(doc).includes(data.color),'That color was just taken. Choose another.')
           tx.update(ref,{players:[...doc.players,player],members:[...doc.members,uid],picks:{...doc.picks,[uid]:data.color}})

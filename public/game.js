@@ -1,37 +1,33 @@
 export const captureModes = ['move','add','choose']
 export const botLevels = ['basic','medium','advanced']
 
-export const boardSizes={square:[6,8,10,12],honeycomb:[4,6,8]}
+export const boardSizes={square:[6,8,10],honeycomb:[6,8,10]}
 export const defaultSize=shape=>shape==='honeycomb'?6:8
 const layouts=new Map()
 
-// Axial coordinates keep all six sides of a honeycomb the same length.
-// A diagonal lies between two successive edge directions, for both shapes.
+// Flat-topped hexagons share six edges. Odd columns sit half a cell higher.
+// Keep the visible row-major numbering while using axial coordinates for moves.
 export function geometry({shape='square',size=defaultSize(shape),diagonals=true}) {
+  const hex=shape==='honeycomb'
+  if (hex) diagonals=false
   const key=[shape,size,diagonals].join('/')
   if (layouts.has(key)) return layouts.get(key)
-  if (!Object.hasOwn(boardSizes,shape) || !boardSizes[shape].includes(size)) {
+  // Existing 12 × 12 square rooms still replay, but cannot be created.
+  if (!(shape==='square' && size===12) && (!Object.hasOwn(boardSizes,shape) || !boardSizes[shape].includes(size))) {
     throw new RangeError('Invalid board size')
   }
-  const hex=shape==='honeycomb'
-  const edges=hex?[[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]]:[[1,0],[0,1],[-1,0],[0,-1]]
-  const directions=[...edges]
-  if (diagonals) edges.forEach(([q,r],i)=>{
-    const [x,y]=edges[(i+1)%edges.length]
-    directions.push([q+x,r+y])
-  })
-  const radius=size-1
-  const width=hex?2*radius+1:size
+  const directions=hex ? [[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]]
+    : [[1,0],[0,1],[-1,0],[0,-1]]
+  if (diagonals) directions.push([1,1],[-1,1],[-1,-1],[1,-1])
+  const width=hex?size+0.5:size
   const index=new Map(), cells=[]
-  for(let row=0;row<width;row++) {
-    const r=hex?row-radius:row
-    const length=hex?width-Math.abs(r):width
-    for(let col=0;col<length;col++) {
-      const q=hex?col-Math.min(radius,radius+r):col
+  for(let row=0;row<size;row++) {
+    for(let col=0;col<size;col++) {
+      const q=col, r=hex?row-Math.ceil(col/2):row
       index.set(q+','+r,cells.length)
-      // Centers in units of one cell's width, inside a fixed square frame.
-      const x=col+(width-length+1)/2
-      const y=hex?width/2+r*Math.sqrt(3)/2:row+0.5
+      // Coordinates in units of one cell's height within a square frame.
+      const x=hex?width/2+(col-(size-1)/2)*Math.sqrt(3)/2:col+0.5
+      const y=row+0.5+(hex && col%2===0?0.5:0)
       cells.push({q,r,x,y,label:String.fromCharCode(65+col)+(row+1)})
     }
   }
@@ -46,6 +42,7 @@ export function geometry({shape='square',size=defaultSize(shape),diagonals=true}
 
 // Each cell holds its colors from bottom to top.
 export function start(colors, hidden, random = Math.random, target = 0, captureMode = 'move', botLevel = 'basic', diagonals = true, shape = 'square', size = defaultSize(shape)) {
+  if (shape==='honeycomb') diagonals=false
   const seats = [...colors]
   for (let i = seats.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1))

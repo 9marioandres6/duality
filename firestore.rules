@@ -7,6 +7,13 @@ service cloud.firestore {
     function room(code) { return /databases/$(database)/documents/sparkRooms/$(code); }
     function validCode(code) { return code is string && code.matches('^([0-9]{6}|[A-Z2-9]{10})$'); }
     function started(r) { return 'started' in r ? r.started : r.players.size() == r.roles.removeAll(['Off','Random']).size(); }
+    function retiredHexagon(r) {
+      return r.get('shape','square') == 'honeycomb' && !('zigzag' in r)
+        && r.get('size',0) in [4,6,8];
+    }
+    function canRemoveHexagon(r) {
+      return signed() && me() in r.members && retiredHexagon(r);
+    }
 
     match /sparkHandles/{key} {
       allow get: if signed();
@@ -54,13 +61,12 @@ service cloud.firestore {
       }
       function exitRoom(old,p) {
         let path = room(old.room);
-        let r = get(path).data;
-        return me() in r.members && p.points == old.points
-          && (p.room == null
-            ? (p.round == 0 && (started(r) || (p.points == old.points &&
-                (!existsAfter(path) || !(me() in getAfter(path).data.members)))))
-            : (p.room == old.room && started(r) && p.round > old.get('round',0)
-               && p.round == getAfter(path).data.round));
+        return p.points == old.points && (p.room == null
+          ? (p.round == 0 && (!exists(path) || canRemoveHexagon(get(path).data)
+             || (me() in get(path).data.members && (started(get(path).data)
+                 || !existsAfter(path) || !(me() in getAfter(path).data.members)))))
+          : (p.room == old.room && me() in get(path).data.members && started(get(path).data)
+             && p.round > old.get('round',0) && p.round == getAfter(path).data.round));
       }
       function change(old,p) {
         let changed=p.diff(old).affectedKeys();
@@ -95,12 +101,13 @@ service cloud.firestore {
       function validBoard(r) {
         let shape = r.get('shape','square');
         let size = r.get('size',8);
-        return size is int && ((shape == 'square' && size in [6,8,10,12])
-          || (shape == 'honeycomb' && 'size' in r && size in [4,6,8]));
+        return size is int && size in [6,8,10] && (
+          (shape == 'square' && !('zigzag' in r))
+          || (shape == 'honeycomb' && 'size' in r && r.zigzag == true && r.diagonals == false));
       }
       function createRoom(r) {
         return code.matches('^[0-9]{6}$')
-          && r.keys().hasOnly(['players','capacity','members','seed','hidden','log','started','picks','target','captureMode','botLevel','diagonals','shape','size'])
+          && r.keys().hasOnly(['players','capacity','members','seed','hidden','log','started','picks','target','captureMode','botLevel','diagonals','shape','size','zigzag'])
           && validBoard(r)
           && r.get('diagonals',true) is bool
           && r.get('botLevel','basic') in ['basic','medium','advanced']
@@ -134,7 +141,7 @@ service cloud.firestore {
       function validMove(event,r) {
         let mode = r.get('captureMode','move');
         let size = r.get('size',8);
-        let count = r.get('shape','square') == 'square' ? size*size : 1+3*size*(size-1);
+        let count = size*size;
         let capture = event.get('capture','move');
         return event.keys().hasOnly(['uid','rules','kind','from','to','capture'])
           && cell(event.to,count) && (event.from == null
@@ -194,6 +201,7 @@ service cloud.firestore {
         }
         allow get: if signed() && me() in get(room(code)).data.members;
         allow create: if signed() && archive(request.resource.data);
+        allow delete: if canRemoveHexagon(get(room(code)).data);
       }
       function updateRoom(old,r) {
         return r.members.size()>0 && (r.diff(old).affectedKeys().hasOnly(['names'])
@@ -206,8 +214,9 @@ service cloud.firestore {
       allow get: if signed() && validCode(code) && (resource == null
         || me() in resource.data.members || !started(resource.data));
       allow create: if signed() && createRoom(request.resource.data);
-      allow update: if signed() && updateRoom(resource.data, request.resource.data);
-      allow delete: if signed() && resource.data.members == [me()] && !started(resource.data) && leaving();
+      allow update: if signed() && !retiredHexagon(resource.data) && updateRoom(resource.data, request.resource.data);
+      allow delete: if canRemoveHexagon(resource.data) ||
+        (signed() && resource.data.members == [me()] && !started(resource.data) && leaving());
     }
   }
 }

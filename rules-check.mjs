@@ -4,7 +4,7 @@ import * as fs from 'firebase/firestore'
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {moves,paused} from './public/game.js'
-import {commands,replay,automatic} from './public/spark.js'
+import {commands,replay,automatic,removeRetiredRoom} from './public/spark.js'
 
 assert.match(process.env.FIRESTORE_EMULATOR_HOST ?? '',/^(127\.0\.0\.1|localhost):\d+$/)
 const env = await initializeTestEnvironment({
@@ -136,12 +136,15 @@ try {
   await assertFails(fs.updateDoc(ref('bob'),{'names.cara':'changed'}))
   assert.equal((await fs.getDoc(ref('bob'))).data().round,1)
   await assertFails(fs.getDoc(fs.doc(db.eve,'sparkRooms',code,'rounds','0')))
-  const settings={capacity:3,color:'Mint',hidden:false,captureMode:'move',shape:'honeycomb',size:8}
+  const settings={capacity:3,color:'Mint',hidden:false,captureMode:'move',shape:'honeycomb',size:10}
   const original=await send('eve','create',settings)
   const fixed=fs.doc(db.eve,'sparkRooms',original)
   const valid=(await fs.getDoc(fixed)).data()
+  assert.equal(valid.diagonals,false)
+  assert.equal(valid.zigzag,true)
   await send('eve','leave',{code:original})
-  for (const invalid of [{captureMode:'other'},{botLevel:'expert'},{diagonals:'no'},{shape:'disk'},{size:10},{shape:'square',size:4}]) {
+  for (const invalid of [{captureMode:'other'},{botLevel:'expert'},{diagonals:'no'},{shape:'disk'},
+    {size:4},{size:12},{diagonals:true},{zigzag:false},{shape:'square',size:4}]) {
     const batch=fs.writeBatch(db.eve)
     batch.set(fixed,{...valid,...invalid})
     batch.update(fs.doc(db.eve,'sparkProfiles','eve'),{room:original,round:0})
@@ -151,12 +154,15 @@ try {
   const large=fs.doc(db.eve,'sparkRooms',standard)
   await assertFails(fs.updateDoc(large,{shape:'square'}))
   await assertFails(fs.updateDoc(large,{size:6}))
+  await assertFails(fs.updateDoc(large,{zigzag:fs.deleteField()}))
   await send('eve','start',{code:standard})
+  await assertFails(fs.deleteDoc(large))
+  await assertFails(fs.deleteDoc(fs.doc(db.alice,'sparkRooms',code,'rounds','0')))
   await assertFails(tryMove(fs.doc(db.eve,'sparkRooms',standard),'eve',{from:1,to:0,capture:'add'}))
-  await assertFails(tryMove(large,'eve',{from:null,to:169}))
+  await assertFails(tryMove(large,'eve',{from:null,to:100}))
   await assertFails(tryMove(large,'eve',{kind:'auto',enabled:1}))
   await assertFails(tryMove(large,'alice',{kind:'auto',enabled:true}))
-  await tryMove(large,'eve',{from:null,to:168})
+  await tryMove(large,'eve',{from:null,to:99})
   const opts={code:standard,round:0}
   await send('eve','auto',{...opts,enabled:true})
   await send('eve','away',opts)
@@ -168,6 +174,30 @@ try {
   await send('eve','auto',{...opts,enabled:false})
   await env.withSecurityRulesDisabled(async context=>{
     await fs.setDoc(fs.doc(context.firestore(),'sparkProfiles','legacy'),{room:null,points:12,name:'legacy'})
+  })
+  const retired=original
+  const legacyRoom=db=>fs.doc(db,'sparkRooms',retired)
+  const legacyRound=(db,i)=>fs.doc(db,'sparkRooms',retired,'rounds',String(i))
+  const members=['first','second']
+  await env.withSecurityRulesDisabled(async context=>{
+    const admin=context.firestore()
+    await fs.setDoc(legacyRoom(admin),{shape:'honeycomb',size:6,round:16,started:true,members})
+    for(const uid of members) await fs.setDoc(fs.doc(admin,'sparkProfiles',uid),{room:retired,round:16,legacy:null,name:uid,points:8})
+    for(let i=0;i<16;i++) await fs.setDoc(legacyRound(admin,i),{round:i,log:[]})
+  })
+  await assertFails(fs.deleteDoc(legacyRoom(db.eve)))
+  await assertFails(fs.deleteDoc(legacyRound(db.eve,0)))
+  for (const uid of members) {
+    const client=env.authenticatedContext(uid).firestore()
+    await removeRetiredRoom(fs,client,uid,retired)
+    const user=(await fs.getDoc(fs.doc(client,'sparkProfiles',uid))).data()
+    assert.equal(user.room,null)
+    assert.equal(user.points,8)
+  }
+  await env.withSecurityRulesDisabled(async context=>{
+    const admin=context.firestore()
+    assert.equal((await fs.getDoc(legacyRoom(admin))).exists(),false)
+    assert.equal((await fs.getDocs(fs.collection(legacyRoom(admin),'rounds'))).size,0)
   })
   const oldDb=env.authenticatedContext('legacy').firestore()
   await commands(fs,oldDb,'legacy')({action:'migrate'})

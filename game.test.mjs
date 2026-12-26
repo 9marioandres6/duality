@@ -375,51 +375,60 @@ test('side-only bots cannot grow or capture through locked corners',()=>{
   assert.ok(game.eliminated.has('A'))
 })
 
-test('square and honeycomb layouts have symmetric, bounded neighbors at all sizes',()=>{
+test('square and zigzag boards have symmetric, bounded neighbors at all sizes',()=>{
+  assert.deepEqual(boardSizes,{square:[6,8,10],honeycomb:[6,8,10]})
   for(const [shape,sizes] of Object.entries(boardSizes)) for(const size of sizes) {
-    const count=shape==='square'?size*size:3*size*(size-1)+1
     for(const diagonals of [false,true]) {
       const game=start(['A','B','C'],false,()=>0,0,'add','advanced',diagonals,shape,size)
       const {neighbors,cells}=geometry(game)
-      assert.equal(game.board.length,count)
-      assert.equal(moves(game).length,count)
-      assert.equal(new Set(cells.map(c=>c.label)).size,count)
-      const directions=(shape==='square'?4:6)*(diagonals?2:1)
+      assert.equal(game.board.length,size*size)
+      assert.equal(moves(game).length,size*size)
+      assert.equal(new Set(cells.map(c=>c.label)).size,size*size)
+      assert.equal(game.diagonals,shape==='square' && diagonals)
+      const directions=shape==='square'?(diagonals?8:4):6
       assert.equal(Math.max(...neighbors.map(n=>n.length)),directions)
       neighbors.forEach((list,i)=>{
         assert.equal(new Set(list).size,list.length)
         assert.ok(!list.includes(i))
         for(const j of list) assert.ok(neighbors[j].includes(i))
+        if(shape==='honeycomb') {
+          const {x,y}=cells[i]
+          assert.equal(y,Math.floor(i/size)+(i%2?0.5:1))
+          // The centers of two regular hexagons are one cell height apart
+          // exactly when the two hexagons share an edge.
+          cells.forEach((c,j)=>assert.equal(list.includes(j),Math.abs(Math.hypot(c.x-x,c.y-y)-1)<1e-8))
+        }
       })
-      if(shape==='square') assert.ok(!neighbors[size-1].includes(size))
-      else assert.equal(cells.filter(c=>c.r===1-size).length,size)
+      assert.ok(!neighbors[size-1].includes(size))
     }
   }
 })
 
-test('honeycomb diagonals are between edges, never two steps along an edge',()=>{
-  for (const diagonals of [true,false]) {
-    const game={...start(['A','B','C'],false,()=>0,0,'choose','advanced',diagonals,'honeycomb',6),turn:0,seats:['A','B','C']}
-    const {cells,neighbors}=geometry(game)
-    const at=(q,r)=>cells.findIndex(c=>c.q===q && c.r===r)
-    const center=at(0,0)
-    const edge=[[0,-1],[1,-1],[1,0],[0,1],[-1,1],[-1,0]]
-    const corner=[[1,-2],[2,-1],[1,1],[-1,2],[-2,1],[-1,-1]]
-    const allowed=(diagonals?[...edge,...corner]:edge).map(pair=>at(...pair))
-    assert.deepEqual(new Set(neighbors[center]),new Set(allowed))
-    assert.ok(act(game,null,center))
-    assert.equal(moves(game).length,cells.length-allowed.length-1)
-    game.turn=0
-    assert.deepEqual(new Set(moves(game).map(m=>m.to)),new Set(allowed))
-    for(const pair of [...edge,...corner,[2,0]]) game.board[at(...pair)]=['B']
-    const captures=moves(game).filter(m=>m.capture)
-    assert.equal(captures.length,allowed.length*2)
-    for(const method of ['move','add']) {
-      assert.equal(act(game,center,at(2,0),{capture:method}),false)
-      const copy=structuredClone(game)
-      assert.equal(act(copy,center,at(1,1),{capture:method}),diagonals)
-    }
+test('honeycomb openings, placements and both captures use only touching cells',()=>{
+  const game={...start(['A','B','C'],false,()=>0,0,'choose','advanced',true,'honeycomb',6),turn:0,seats:['A','B','C']}
+  const {neighbors}=geometry({shape:'honeycomb',size:6,diagonals:true})
+  assert.deepEqual(neighbors[0],[1,6,7])
+  assert.deepEqual(neighbors[1],[0,2,7])
+  assert.deepEqual(neighbors[14],[8,13,15,19,20,21])
+  assert.deepEqual(neighbors[15],[8,9,10,14,16,21])
+  assert.ok(act(game,null,14))
+  assert.equal(moves(game).length,29)
+  assert.ok(moves(game).some(m=>m.to===9))
+  game.turn=0
+  assert.deepEqual(moves(game).map(m=>m.to),neighbors[14])
+  for(const i of [...neighbors[14],9]) game.board[i]=['B']
+  for(const method of ['move','add']) {
+    assert.equal(act(game,14,9,{capture:method}),false)
+    const copy=structuredClone(game)
+    assert.ok(act(copy,14,21,{capture:method}))
+    assert.deepEqual(copy.board[21],['B','A'])
   }
+})
+
+test('existing large square games can still replay',()=>{
+  const game=start(['A','B','C'],false,()=>0,0,'choose','advanced',true,'square',12)
+  assert.equal(game.board.length,144)
+  assert.ok(act(game,null,143))
 })
 
 test('all board sizes finish bot games within the placement and capture limit',()=>{

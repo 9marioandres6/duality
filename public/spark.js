@@ -1,5 +1,6 @@
-import {start, colors, captureModes, botLevels, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=10'
+import {start, colors, captureModes, botLevels, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=11'
 
+export const roomDefaults={capacity:3,captureMode:'add',botLevel:'advanced',diagonals:true}
 export const targets=[6,9,12,15]
 
 export class RoomError extends Error {}
@@ -36,10 +37,10 @@ export function archived(fs,db,code,round) {
 }
 
 export function replay(doc) {
-  const {roles, hidden, seed, log, capacity, round=0, target=0, captureMode='move',botLevel='basic'} = doc
+  const {roles, hidden, seed, log, capacity, round=0, target=0, captureMode='move',botLevel='basic', diagonals=true} = doc
   const humans = roles ? colors.filter((c,i)=>roles[i]==='Human') : doc.players.map(p=>doc.picks[p.uid])
   const players = doc.players.map((p,i)=>({...p,name:doc.names?.[p.uid] ?? p.name,color:humans[i]}))
-  const room = {players, target, captureMode, botLevel, capacity:capacity ?? roles.filter(r=>r!=='Off').length, hidden, revision:log.length, round}
+  const room = {players, target, captureMode, botLevel, diagonals, capacity:capacity ?? roles.filter(r=>r!=='Off').length, hidden, revision:log.length, round}
   if (roles ? players.length < humans.length : !doc.started) return {room,game:null}
 
   const random = stream(seed+round)
@@ -47,7 +48,7 @@ export function replay(doc) {
   const bots = new Set(roles ? colors.filter((c,i)=>roles[i]==='Random') :
     spare.slice(0,capacity-humans.length))
   const newBoard=rng=>({
-    ...start([...humans,...bots],hidden,rng,target,captureMode,botLevel),
+    ...start([...humans,...bots],hidden,rng,target,captureMode,botLevel,diagonals),
     bots,away:new Set()
   })
   let game=newBoard(random)
@@ -156,13 +157,38 @@ export function automatic(game) {
   return !game.over && !paused(game) && (game.bots.has(turn) || (!!game.legacyMoves && game.away.has(turn)))
 }
 
+// The first human to return creates the new round. Returning from an ordinary
+// pause later in that round must not trigger another invitation.
+export function rematchRequester(doc,uid) {
+  if (!doc.round || doc.log[0]?.kind!=='back' || !doc.members?.includes(uid)) return null
+  if (doc.log.some(e=>e.kind==='back' && e.uid===uid)) return null
+  return doc.log[0].uid
+}
+
+export function googlePhoto(url) {
+  return typeof url==='string' && url.length<=2048 && /^https:\/\/lh[0-9]+\.googleusercontent\.com\/\S+$/.test(url)
+}
+
+export function validPhoto(photo) {
+  return photo===null || googlePhoto(photo) || (typeof photo==='string' && photo.length<=32768 &&
+    /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(photo))
+}
+
 export function commands(fs,db,uid) {
   const profile = fs.doc(db,'sparkProfiles',uid)
   const handle = name=>fs.doc(db,'sparkHandles','handle-'+name)
   return async data => {
-    const {action,name,capacity,hidden,target=0,captureMode='move',botLevel='basic'} = data
+    const {action,name,capacity=roomDefaults.capacity,hidden=false,target=0,
+      captureMode=roomDefaults.captureMode,botLevel=roomDefaults.botLevel,diagonals=roomDefaults.diagonals}=data
     const code = action==='create' ? inviteCode() : data.code
     return fs.runTransaction(db,async tx=>{
+      if (action==='photo') {
+        requireThat(validPhoto(data.photo),'Choose a smaller photo or a different image.')
+        const avatar=fs.doc(db,'sparkAvatars',uid)
+        if (data.initial && (await tx.get(avatar)).exists()) return
+        tx.set(avatar,{photo:data.photo})
+        return
+      }
       if (action==='migrate') {
         const user=(await tx.get(profile)).data()
         if(!user || user.legacy!==undefined) return
@@ -257,11 +283,11 @@ export function commands(fs,db,uid) {
         if (action==='create') {
           requireThat(!doc,'Code collision. Try again.')
           const seed=crypto.getRandomValues(new Uint32Array(1))[0]
-          requireThat(Number.isInteger(capacity) && capacity>=3 && capacity<=7 && typeof hidden==='boolean','Invalid game settings.')
+          requireThat(Number.isInteger(capacity) && capacity>=3 && capacity<=7 && typeof hidden==='boolean' && typeof diagonals==='boolean','Invalid game settings.')
           requireThat(target===0 || targets.includes(target),'Choose a target of 6, 9, 12 or 15.')
           requireThat(captureModes.includes(captureMode),'Choose Move, Add or Choose for captures.')
           requireThat(botLevels.includes(botLevel),'Choose a bot intelligence level.')
-          tx.set(ref,{capacity,hidden,target,captureMode,botLevel,seed,players:[player],members:[uid],log:[],started:false,picks:{[uid]:data.color}})
+          tx.set(ref,{capacity,hidden,target,captureMode,botLevel,diagonals,seed,players:[player],members:[uid],log:[],started:false,picks:{[uid]:data.color}})
         } else {
           requireThat(available(doc).includes(data.color),'That color was just taken. Choose another.')
           tx.update(ref,{players:[...doc.players,player],members:[...doc.members,uid],picks:{...doc.picks,[uid]:data.color}})
@@ -297,8 +323,9 @@ export function commands(fs,db,uid) {
       } else {
         requireThat(['rejoin','back','view'].includes(action) && !user.room && current.game,'Room unavailable.')
         if(action==='view' || action==='back' && current.game.over) {
-          requireThat(current.game.over,'Round changed.')
-          tx.update(profile,{room:code,round})
+          const pending=rematchRequester(doc,uid)
+          requireThat(current.game.over || pending,'Round changed.')
+          tx.update(profile,{room:code,round:pending?round-1:round})
           return
         }
       }

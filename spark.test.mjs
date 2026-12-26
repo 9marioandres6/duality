@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {commands,replay,automatic,defaultName,standings,finalScores,readRound} from './public/spark.js'
+import {commands,replay,automatic,defaultName,standings,finalScores,readRound,rematchRequester} from './public/spark.js'
 import {scores,moves,paused} from './public/game.js'
 
 // Minimal transactional adapter for offline tests. The same cases can run
@@ -175,6 +175,8 @@ test('leaving pauses everyone, rematches wait for humans and settle once',async 
   const before=standings(first,replay(first),[],{},code,b)
   assert.equal(before.earned,scores(result)[result.seats.indexOf('Mint')])
   await send(a,'again',{code,round:0})
+  assert.equal(rematchRequester(await room(),a),null)
+  assert.equal(rematchRequester(await room(),b),a)
   const next=replay(await room()).game
   assert.ok(next.board.every(cell=>!cell.length))
   assert.ok(next.away.has('Mint'))
@@ -184,11 +186,16 @@ test('leaving pauses everyone, rematches wait for humans and settle once',async 
   assert.deepEqual(replay({...await room(),...archived}).game,result)
   await assert.rejects(send(a,'again',{code,round:0}),/changed/)
   await send(b,'leave',{code,round:0})
+  await send(b,'view',{code})
+  assert.equal((await read('sparkProfiles',b)).round,0)
+  assert.equal(rematchRequester(await room(),b),a)
+  await send(b,'leave',{code,round:0})
   const history=[{...archived,result:finalScores(readRound(await room(),archived).game)}]
   const after=async()=>standings(await room(),replay(await room()),history,{},code,b)
   assert.deepEqual(await after(),before)
   await send(b,'rename',{name:'new_'+b})
   await send(b,'rejoin',{code})
+  assert.equal(rematchRequester(await room(),b),null)
   assert.equal(replay(await room()).room.players[1].name,'new_'+b)
   assert.equal(replay(await room()).game.away.size,0)
   assert.deepEqual(await after(),before)
@@ -332,4 +339,47 @@ test('a solo player restarts immediately, with stale attempts ignored',async t=>
   await assert.rejects(send(uid,'restart',{...tick,revision:1}),/changed/)
   await send(uid,'bot',tick)
   assert.equal((await room()).log.length,2)
+})
+
+test('new defaults and locked side-only play survive restarts, archives and rematches',async t=>{
+  const {users:[a],send,code,read}=await setup(t,1)
+  await send(a,'leave',{code})
+  const id=await send(a,'create',{color:'Blue'})
+  const defaults=await read('sparkRooms',id)
+  assert.equal(defaults.capacity,3)
+  assert.equal(defaults.botLevel,'advanced')
+  assert.equal(defaults.captureMode,'add')
+  assert.equal(defaults.diagonals,true)
+  delete defaults.diagonals
+  assert.equal(replay(defaults).room.diagonals,true)
+  await send(a,'leave',{code:id})
+  await assert.rejects(send(a,'create',{color:'Mint',diagonals:0}),/settings/)
+  const side=await send(a,'create',{color:'Mint',diagonals:false,target:6})
+  const room=()=>read('sparkRooms',side)
+  await send(a,'start',{code:side,diagonals:true})
+  await send(a,'restart',{code:side,round:0,revision:0})
+  assert.equal(replay(await room()).game.diagonals,false)
+  const result=await finish(room,send,side,a)
+  await send(a,'again',{code:side,round:0})
+  const doc=await room()
+  assert.equal(replay(doc).game.diagonals,false)
+  assert.equal(rematchRequester(doc,a),null)
+  assert.deepEqual(readRound(doc,await read('sparkRooms',side+'/rounds/0')).game,result)
+})
+
+test('Google photo defaults never overwrite an upload or an explicit removal',async t=>{
+  const {users:[a],send,read}=await setup(t,1)
+  const initial={initial:true,photo:'https://lh3.googleusercontent.com/a/photo=s96-c'}
+  await send(a,'photo',initial)
+  const avatar=async()=>(await read('sparkAvatars',a)).photo
+  assert.equal(await avatar(),initial.photo)
+  const photo='data:image/jpeg;base64,/9j/2Q=='
+  await send(a,'photo',{photo})
+  await send(a,'photo',initial)
+  assert.equal(await avatar(),photo)
+  await send(a,'photo',{photo:null})
+  await send(a,'photo',initial)
+  assert.equal(await avatar(),null)
+  for(const bad of ['https://lh3.googleusercontent.com.example.org/x','data:image/svg+xml,bad','data:image/jpeg;base64,'+'a'.repeat(32768)])
+    await assert.rejects(send(a,'photo',{photo:bad}),/photo/)
 })

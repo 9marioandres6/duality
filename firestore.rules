@@ -17,6 +17,18 @@ service cloud.firestore {
       allow delete: if signed() && key == 'handle-' + get(profile()).data.name
         && key != 'handle-' + getAfter(profile()).data.name;
     }
+    // Room cards fetch one avatar by user ID without access to private profiles.
+    match /sparkAvatars/{uid} {
+      function validPhoto(value) {
+        return value == null || (value is string && (
+          (value.size() <= 2048 && value.matches('https://lh[0-9]+[.]googleusercontent[.]com/.+'))
+          || (value.size() <= 32768 && value.matches('data:image/jpeg;base64,[A-Za-z0-9+/]+={0,2}'))));
+      }
+      allow get: if signed();
+      allow create, update: if signed() && me() == uid
+        && request.resource.data.keys().hasOnly(['photo']) && validPhoto(request.resource.data.photo);
+    }
+
     match /sparkProfiles/{uid} {
       function register(p) {
         let key = 'handle-' + p.name;
@@ -36,7 +48,9 @@ service cloud.firestore {
       function enter(old,p) {
         let r = getAfter(room(p.room)).data;
         return validCode(p.room) && p.points == old.points
-          && me() in r.members && p.round == r.get('round',0);
+          && me() in r.members && (p.round == r.get('round',0)
+            || (p.round >= 0 && p.round == r.get('round',0)-1
+              && exists(/databases/$(database)/documents/sparkRooms/$(p.room)/rounds/$(string(p.round)))));
       }
       function exitRoom(old,p) {
         let path = room(old.room);
@@ -80,7 +94,8 @@ service cloud.firestore {
       }
       function createRoom(r) {
         return code.matches('^[0-9]{6}$')
-          && r.keys().hasOnly(['players','capacity','members','seed','hidden','log','started','picks','target','captureMode','botLevel'])
+          && r.keys().hasOnly(['players','capacity','members','seed','hidden','log','started','picks','target','captureMode','botLevel','diagonals'])
+          && r.get('diagonals',true) is bool
           && r.get('botLevel','basic') in ['basic','medium','advanced']
           && r.get('captureMode','move') in ['move','add','choose']
           && r.target is int && r.target in [0,6,9,12,15]

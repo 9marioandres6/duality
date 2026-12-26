@@ -344,3 +344,33 @@ test('a target checks every score after each move, including a neighbor winning'
     assert.deepEqual(moves(game),[])
   }
 })
+
+test('side-only play ignores diagonal influence for openings, growth and both captures',()=>{
+  const game={...fixture(),diagonals:false,captureMode:'choose'}
+  assert.ok(act(game,null,0))
+  assert.equal(act(game,null,8),false)
+  assert.ok(act(game,null,9))
+  assert.ok(act(game,null,63))
+  assert.deepEqual(moves(game),[{from:null,to:1},{from:null,to:8}])
+  for(const capture of ['move','add']) assert.equal(act(game,0,9,{capture}),false)
+  game.board[1]=['C']
+  assert.deepEqual(moves(game).filter(m=>m.capture).map(m=>m.capture),['move','add'])
+  game.board[9]=[]
+  assert.equal(act(game,null,9),false)
+  game.board[7]=['A']
+  game.board[8]=['B']
+  assert.equal(act(game,7,8,{capture:'add'}),false)
+})
+
+test('side-only bots cannot grow or capture through locked corners',()=>{
+  const game={...fixture(),diagonals:false,captureMode:'choose'}
+  game.board[0]=['A']
+  game.board[1]=game.board[8]=['B','C']
+  game.board[9]=['C']
+  for(const botLevel of ['basic','medium','advanced']) {
+    game.botLevel=botLevel
+    assert.equal(botMove(game),null)
+  }
+  selectTurn(game)
+  assert.ok(game.eliminated.has('A'))
+})

@@ -2,18 +2,19 @@ export const captureModes = ['move','add','choose']
 export const botLevels = ['basic','medium','advanced']
 
 // Each cell holds its colors from bottom to top.
-export function start(colors, hidden, random = Math.random, target = 0, captureMode = 'move', botLevel = 'basic') {
+export function start(colors, hidden, random = Math.random, target = 0, captureMode = 'move', botLevel = 'basic', diagonals = true) {
   const seats = [...colors]
   for (let i = seats.length - 1; i > 0; i--) {
     const j = Math.floor(random() * (i + 1))
     ;[seats[i], seats[j]] = [seats[j], seats[i]]
   }
-  return { seats, hidden, target, captureMode, botLevel, board: Array.from({length:64}, () => []),
+  return { seats, hidden, target, captureMode, botLevel, diagonals, board: Array.from({length:64}, () => []),
     turn: Math.floor(random() * seats.length), over:false, passed:[], eliminated:new Set(), lastMove:null }
 }
 
-function adjacent(a,b) {
-  return Math.max(Math.abs(a%8-b%8), Math.abs((a>>3)-(b>>3))) === 1
+function adjacent(a,b,diagonals=true) {
+  const dx=Math.abs(a%8-b%8), dy=Math.abs((a>>3)-(b>>3))
+  return diagonals ? Math.max(dx,dy)===1 : dx+dy===1
 }
 
 export function paused(game) {
@@ -42,7 +43,7 @@ export function boardActions(legal,selected=null) {
 
 // Every token stays on the board, including the bottom half of a capture.
 // A buried first token must never grant a second opening move.
-function options({board, seats, turn, over, eliminated, captureMode, legacyMoves, legacyStacks, oldPlacement}) {
+function options({board, seats, turn, over, eliminated, captureMode, diagonals, legacyMoves, legacyStacks, oldPlacement}) {
   const color = seats[turn]
   if (over || eliminated.has(color)) return []
   const own = board.flatMap((cell,i) => cell[cell.length-1] === color ? [i] : [])
@@ -50,12 +51,12 @@ function options({board, seats, turn, over, eliminated, captureMode, legacyMoves
   const result = []
   board.forEach((cell,to) => {
     if (!cell.length) {
-      const place = first ? !board.some((other,i)=>other.length && adjacent(i,to)) :
-        (legacyMoves && !own.length) || own.some(i=>(legacyStacks || board[i].length===1) && adjacent(i,to))
+      const place = first ? !board.some((other,i)=>other.length && adjacent(i,to,diagonals)) :
+        (legacyMoves && !own.length) || own.some(i=>(legacyStacks || board[i].length===1) && adjacent(i,to,diagonals))
       if (place) result.push({from:null,to})
     } else if (cell.length === 1 && cell[0] !== color) {
       for (const from of own) {
-        if (board[from].length !== 1 || !adjacent(from,to)) continue
+        if (board[from].length !== 1 || !adjacent(from,to,diagonals)) continue
         if (captureMode==='move' || captureMode==='choose') result.push({from,to,capture:'move'})
         if (captureMode==='add' || captureMode==='choose') result.push({from,to,capture:'add'})
       }
@@ -161,14 +162,14 @@ function rateMove(game,move) {
   let value=points[turn]*16
   if (!board.some(cell=>cell.length===1 && cell[0]===me)) value-=24
   if (move.from===null) {
-    board.forEach((cell,i)=>{ if (!cell.length && adjacent(i,move.to)) value++ })
+    board.forEach((cell,i)=>{ if (!cell.length && adjacent(i,move.to,game.diagonals)) value++ })
   }
   if (botLevel==='advanced') {
     // Avoid helping the strongest rival or giving the left player a free point.
     value-=rival*10
     const left=(turn+1)%seats.length
     if (move.from===null && !game.eliminated.has(seats[left]) &&
-        board.some((cell,i)=>cell.length===1 && cell[0]===seats[left] && adjacent(i,move.to))) {
+        board.some((cell,i)=>cell.length===1 && cell[0]===seats[left] && adjacent(i,move.to,game.diagonals))) {
       value-=target && points[left]===target-1 ? 1000 : 10
     }
   }

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {start, geometry, boardSizes, moves, boardActions, act, scores, randomMove, botMove, leaveSeat, selectTurn} from './public/game.js'
+import {start, geometry, boardSizes, moves, boardActions, act, scores, winnerColors, randomMove, botMove, leaveSeat, selectTurn} from './public/game.js'
 
 function fixture() {
   return {...start(['A','B','C'],false),seats:['A','B','C'],turn:0}
@@ -443,4 +443,18 @@ test('all board sizes finish bot games within the placement and capture limit',(
     assert.ok(game.board.every(c=>c.length<=2))
     assert.equal(scores(game).reduce((sum,n)=>sum+n),0)
   }
+})
+
+test('winner needles include all tied leaders even if eliminated, only at the end',()=>{
+  const game=fixture()
+  game.board[0]=['A']
+  assert.deepEqual(winnerColors(game),[])
+  game.over=true
+  assert.deepEqual(winnerColors(game),['C'])
+  game.board[1]=['B']
+  game.board[2]=['C']
+  game.eliminated.add('B')
+  assert.deepEqual(winnerColors(game),['A','B','C'])
+  game.cancelled=true
+  assert.deepEqual(winnerColors(game),[])
 })

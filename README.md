@@ -77,12 +77,14 @@ Guests enter the code and choose a remaining color. The first member is host.
 If the host leaves the lobby, the next member becomes host. Only the host
 can start. Bots fill open seats.
 The ring keeps you at the bottom with your scoring neighbors on either side.
+Its center shows the round number during play. After the last move, a needle
+points to each winner.
 
 Both boards offer 6 × 6, 8 × 8 and 10 × 10. Square defaults to 8 × 8,
 with an option to turn off diagonals. Honeycomb defaults to 6 × 6 and
 uses staggered columns of hexagons. Only cells that share an edge count
 as neighbors, up to six per cell. The preview shows legal placements around
-one sample token. All sizes fit the same area on a given screen.
+one sample token. Both boards fill the available width regardless of screen height.
 
 The host sets one bot level for the whole room, including restarts and
 rematches. All three levels use fixed rules and the room’s seeded randomness.
@@ -128,12 +130,13 @@ against that target. Settings lock at creation.
 Each account may belong to multiple rooms. Only one is open at a time.
 The robot button switches automatic play on or off for your seat. It uses
 the room's bot level and keeps your name, scores and vote. The setting
-survives leaving, returning, refreshing and restarting. Play again starts
-a new round with manual control.
+survives leaving, returning, refreshing and restarting. Each new round
+starts with manual control.
 
 Restart is on the left, automatic play in the middle and Leave on the right.
-Leaving asks for confirmation only during an unfinished game. Once it ends,
-Play again replaces Restart and Leave returns directly to the home page.
+Leaving asks for confirmation only during an unfinished game. If a move is
+still saving, the confirmed exit waits for it. After the game ends, the next
+round button replaces Restart and Leave returns directly to the home page.
 Play pauses while any player who left
 has automatic play off. With automatic play on, you can leave and a bot
 takes your turns. Closing a tab sends no departure event. At least one
@@ -148,7 +151,9 @@ returning. Older rooms without timestamps follow.
 Pagination limits the cards rendered. Computing career totals still reads
 all member rooms and their past rounds.
 
-Room cards show every seat's current score unless the host chose to hide it.
+Select a room card to resume play or review the finished board. Each card
+shows the room settings, totals and each seat's score for the displayed
+round unless the host chose to hide scores until the end.
 Room and career totals include only completed rounds. Each archived round
 is replayed once per session and combined with
 the latest round when it finishes. Existing profiles keep their pre-upgrade
@@ -160,11 +165,11 @@ without changing any career or room totals. Solo players restart after confirmin
 A shared game pauses until every human agrees or one declines. Leaving
 during a vote cancels the proposal and pauses play as usual.
 
-The first player to select Play again starts a new round under the same code
-and archives the previous log. Other humans see a rematch invitation on
-the results board or at home. Accept joins the new round. Close leaves the
-results available and a bell marks Play again until they join. The new round
-waits for all humans. Members who left can reopen Results from the room card.
+The first player to select the next round (for example, Round 4 after Round 3)
+starts it under the same code and archives the previous log. Other humans
+see an invitation on the results board or at home. Accept joins the new
+round. Close leaves the results available and a bell marks the next round
+button until they join. The new round waits for all humans.
 
 Signed-in users with the code can read the lobby, including handles and Firebase
 user IDs. Six digits are guessable. Only room members can read started games

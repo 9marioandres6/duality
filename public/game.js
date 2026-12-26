@@ -19,13 +19,14 @@ export function geometry({shape='square',size=defaultSize(shape),diagonals=true}
   const directions=hex ? [[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]]
     : [[1,0],[0,1],[-1,0],[0,-1]]
   if (diagonals) directions.push([1,1],[-1,1],[-1,-1],[1,-1])
-  const width=hex?size+0.5:size
+  const height=hex?size+0.5:size
+  const width=hex?(size-1)*Math.sqrt(3)/2+2/Math.sqrt(3):size
   const index=new Map(), cells=[]
   for(let row=0;row<size;row++) {
     for(let col=0;col<size;col++) {
       const q=col, r=hex?row-Math.ceil(col/2):row
       index.set(q+','+r,cells.length)
-      // Coordinates in units of one cell's height within a square frame.
+      // Coordinates in units of one cell's height, with the first and last columns flush to the edges.
       const x=hex?width/2+(col-(size-1)/2)*Math.sqrt(3)/2:col+0.5
       const y=row+0.5+(hex && col%2===0?0.5:0)
       cells.push({q,r,x,y,label:String.fromCharCode(65+col)+(row+1)})
@@ -35,7 +36,7 @@ export function geometry({shape='square',size=defaultSize(shape),diagonals=true}
   const neighbors=cells.map(({q,r})=>directions
     .map(([x,y])=>index.get((q+x)+','+(r+y)))
     .filter(i=>i!==undefined).sort((a,b)=>a-b))
-  const layout={width,cells,neighbors}
+  const layout={width,height,cells,neighbors}
   layouts.set(key,layout)
   return layout
 }
@@ -178,6 +179,12 @@ function applyMove(game,move) {
 export function scores({board,seats}) {
   const counts = seats.map(c => board.filter(cell => cell[cell.length-1] === c).length)
   return seats.map((_,i) => counts[(i+1)%seats.length] - counts[(i+seats.length-1)%seats.length])
+}
+
+export function winnerColors(game,points=scores(game)) {
+  if (!game.over || game.cancelled) return []
+  const high=Math.max(...points)
+  return game.seats.filter((_,i)=>points[i]===high)
 }
 
 // Each legal placement and each distinct capture has equal probability.

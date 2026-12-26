@@ -1,10 +1,10 @@
-import {commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, defaultName, roomCards, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=13'
-import {moves, boardActions, scores, colors, captureModes, botLevels, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=13'
+import {commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, defaultName, roomCards, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=14'
+import {moves, boardActions, scores, winnerColors, colors, captureModes, botLevels, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=14'
 
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('confirm-action') && location.search!=='?v=13') location.replace('/?v=13')
-const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#3478fa', Pink:'#ff80cf', Lime:'#aff16a'}
+if (!$('confirm-action') && location.search!=='?v=14') location.replace('/?v=14')
+const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#3478fa', Pink:'#ffaddf', Lime:'#aff16a'}
 
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''
 const pattern = {1:'Mint',4:'Violet',6:'Coral',9:'Mint',11:'Violet',14:'Coral'}
@@ -15,7 +15,7 @@ let stopProfile, stopRooms, stopPreview, noticeTimer, loadTimer, nameTimer
 const rooms=new Map(), archives=new Map()
 let savingName=false, receivedRooms=false
 let code, room, game, selected, roomLimit
-let session=0, busy=false
+let session=0, busy=null, leaving=null
 
 // Profile pictures live separately so private profiles never need to be shared.
 const portraits=new Map()
@@ -146,7 +146,6 @@ document.addEventListener('click',e=>{
   if (!e.target.closest('#more')) menu(false)
 })
 document.addEventListener('keydown',e=>{
-  if (e.key==='Escape' && !$('rules').open && !$('profile').open && $('result')?.open) $('result').close()
   if (e.key==='Escape' && !$('menu').hidden) {
     menu(false)
     $('more').focus()
@@ -228,7 +227,8 @@ function disconnect() {
   stopRooms=stopPreview=game=room=code=selected=null
   stopProfile?.()
   stopProfile=profile=null
-  busy=false
+  busy=leaving=null
+  play.inert=false
   $('room-number').textContent=''
   play.textContent=''
   menu(false)
@@ -236,15 +236,43 @@ function disconnect() {
   notice('')
 }
 async function send(action,params={}) {
-  if (busy) return
+  if (busy || leaving) return
   const current=session
-  busy=true
   try {
-    await sendCommand({action,code,round:room?.round??0,...params})
+    busy=sendCommand({action,code,round:room?.round??0,...params})
+    await busy
   } catch(err) {
     if (current===session) failure(err)
   } finally {
-    if (current===session) busy=false
+    if (current===session) busy=null
+  }
+}
+
+// Keep a confirmed departure even if a move or a room transition is in flight.
+// Bind it to this session and round so a late response cannot exit a new game.
+async function leaveRoom() {
+  if (leaving || !room) return
+  const exit=leaving={code,round:room.round}
+  const button=$('leave')
+  button.setAttribute('aria-busy','true')
+  button.setAttribute('aria-label','Leaving room')
+  play.inert=true
+  clearTimeout(rooms.get(code)?.timer)
+  try {
+    if (busy) await busy.catch(()=>{}) // send reports errors from the preceding action
+    if (leaving!==exit || code!==exit.code || room?.round!==exit.round) return
+    await sendCommand({...exit,action:game && !game.over?'away':'leave'})
+  } catch(err) {
+    if (leaving===exit) failure(err)
+  } finally {
+    if (leaving===exit) {
+      leaving=null
+      play.inert=false
+      button.removeAttribute('aria-busy')
+      button.setAttribute('aria-label','Leave')
+      const entry=rooms.get(exit.code)
+      if (entry) scheduleBot(exit.code,entry)
+    }
   }
 }
 function loading() {
@@ -262,7 +290,7 @@ function recover(err) {
 function scheduleBot(id,entry) {
   const {room,game,doc}=entry
   clearTimeout(entry.timer)
-  if (!game || !automatic(game)) return
+  if (leaving?.code===id || !game || !automatic(game)) return
   const last=doc.log[doc.log.length-1]
   const priority=p=>(game.away.has(p.color)?2:0)+(last?.uid===p.uid?0:1)
   const rank=[...room.players].sort((a,b)=>priority(a)-priority(b)).findIndex(p=>p.uid===uid)
@@ -304,7 +332,7 @@ function updateInvitation() {
     shownInvites.add(key)
     try { sessionStorage.setItem(key,'seen') } catch {}
     invitation={id,round:entry.room.round}
-    $('result')?.close()
+    $('result')?.remove()
     $('rematch-room').textContent='Room '+id
     $('rematch-message').textContent='@'+entry.requester.name+' wants to play again.'
     dialog.showModal()
@@ -315,18 +343,19 @@ $('close-rematch').onclick=()=>$('rematch').close()
 $('accept-rematch').onclick=()=>{
   const {id,round}=invitation
   const entry=rooms.get(id)
-  if (busy || !entry?.requester || entry.room.round!==round) return
+  if (busy || leaving || !entry?.requester || entry.room.round!==round) return
   $('rematch').close()
   if (code===id) send('again',{round:round-1})
   else if (!code) send('back',{code:id})
 }
 for (const id of ['rules','profile','confirm-action']) $(id).addEventListener('close',updateInvitation)
 
-function playAgainLabel(button,requester) {
-  button.innerHTML=(requester?bell:'')+'Play again'
+function nextRoundLabel(button,requester) {
+  const label='Round '+(room.round+2)
+  button.innerHTML=(requester?bell:'')+label
   if (requester) {
     button.title='@'+requester.name+' wants to play again'
-    button.setAttribute('aria-label','Play again, requested by @'+requester.name)
+    button.setAttribute('aria-label',label+', requested by @'+requester.name)
   } else {
     button.removeAttribute('title')
     button.removeAttribute('aria-label')
@@ -341,7 +370,6 @@ function showActive() {
   if (game===state.game && game) return
   const animate=!!game && state.game?.lastMove && (game.lastMove?.to!==state.game.lastMove.to ||
     game.lastMove.color!==state.game.lastMove.color)
-  const dismissed=game?.over && !$('result')?.open
   if (game?.over!==state.game?.over || game?.vote?.id!==state.game?.vote?.id) $('confirm-action').close()
   room=state.room
   game=state.game
@@ -349,7 +377,7 @@ function showActive() {
   if (!game) return lobby(entry.doc)
   draw(animate)
   displayPortraits()
-  if(dismissed || entry.requester) $('result')?.close()
+  if(entry.requester) $('result')?.remove()
   updateInvitation()
 }
 
@@ -459,6 +487,8 @@ function signIn(user) {
       room=game=selected=null
       $('room-number').textContent=''
       code=profile.room
+      // A room opened from a long card list should start with the ring in view.
+      window.scrollTo(0,0)
       if (!code) home()
       else showActive()
     } catch(err) { if(current===session) recover(err) }
@@ -483,17 +513,29 @@ function cardContents(entry) {
   const hide=game.hidden && !game.over
   const me=room.players.find(p=>p.uid===uid).color
   const seats=[me,...game.seats.filter(c=>c!==me)]
-  return `<div class="card-meta">Round ${room.round+1} · ${boardLabel(room)} · ${goal(room.target)} · ${captureRule(room.captureMode)}${game.bots.size?' · '+botLabel(room.botLevel)+' bots':''}${directionRule(room)}</div>
-    <div class="score-row headings"><span>Player</span><span>${game.over?'Final':hide?'Hidden':'Live'}</span><span>Room total</span></div>
+  const hex=room.shape==='honeycomb'
+  const shapeIcon=hex?'<path d="M6 3h12l5 9-5 9H6l-5-9Z"/>':'<rect x="3" y="3" width="18" height="18" rx="2"/>'
+  return `<span class="card-table">
+    <span class="score-row headings"><span>Player</span><span>Round ${room.round+1}</span><span>Total</span></span>
     ${seats.map(color=>{
       const p=room.players.find(p=>p.color===color)
       const label=(color===me?'You':p?'@'+p.name:color+' bot')+
         (game.over?'':game.eliminated.has(color)?' · out':game.auto.has(color)?' · auto':'')
       const points=hide?'—':values[game.seats.indexOf(color)]
-      return `<div class="score-row${color===me?' self':''}">
+      return `<span class="score-row${color===me?' self':''}">
         <span>${portrait(p?.uid,color)}<span>${label}</span></span><span>${points}</span><b>${totals[color]}</b>
-      </div>`
-    }).join('')}`
+      </span>`
+    }).join('')}
+  </span>
+  <span class="room-settings">
+    <span class="card-size">
+      <svg viewBox="0 0 24 24" role="img" aria-label="${hex?'Honeycomb':'Square'}" fill="none" stroke="currentColor" stroke-width="1.9">${shapeIcon}</svg>
+      ${room.size}×${room.size}
+    </span>
+    <span>${room.target?goal(room.target):'Full Board'}</span>
+    <span>${room.captureMode==='choose'?'Move or Add':captureInfo[room.captureMode].label}</span>
+    <span>Bot level ${botLevels.indexOf(room.botLevel)+1}</span>
+  </span>`
 }
 
 function updateCards(changed) {
@@ -506,15 +548,14 @@ function updateCards(changed) {
   for(const [index,[id,entry]] of visible.entries()) {
     let card=$('card-'+id)
     if(!card) {
-      card=document.createElement('article')
+      card=document.createElement('button')
+      card.type='button'
       card.id='card-'+id
       card.className='room-card'
       card.dataset.room=id
-      card.innerHTML=`<header><h3>Room ${id}</h3><small></small></header>
-        <div class="stats"></div><div class="room-actions">
-        <button class="results">Results</button><button class="resume"></button></div>`
-      card.querySelector('.resume').onclick=()=>send(rooms.get(id)?.game.over?'rejoin':'back',{code:id})
-      card.querySelector('.results').onclick=()=>send('view',{code:id})
+      card.innerHTML=`<span class="card-header"><b>Room ${id}</b><small></small></span>
+        <span class="stats"></span>`
+      card.onclick=()=>send('open',{code:id})
       list.append(card)
     }
     if(list.children[index]!==card) list.insertBefore(card,list.children[index]??null)
@@ -524,12 +565,8 @@ function updateCards(changed) {
     card.querySelector('small').textContent=over?'Finished':paused(entry.game)?'Paused':'In play'
     const pending=entry.requester
     const last=pending && entry.history[entry.room.round-1]?.state
-    if (pending) card.querySelector('small').textContent='Rematch'
+    if (pending) card.querySelector('small').innerHTML=bell+'Rematch'
     card.querySelector('.stats').innerHTML=cardContents(last?{...last,totals:entry.totals}:entry)
-    card.querySelector('.results').hidden=!over && !last
-    const resume=card.querySelector('.resume')
-    playAgainLabel(resume,pending)
-    if (!over && !pending) resume.textContent='Return to game →'
   }
   displayPortraits()
   updateInvitation()
@@ -590,10 +627,10 @@ function preview(invite) {
 }
 // The preview and live buttons use the very same cell centers and move graph.
 function boardView(settings,render) {
-  const {width,cells}=geometry(settings)
-  return `<div class="board ${settings.shape}" style="--width:${width}">
+  const {width,height,cells}=geometry(settings)
+  return `<div class="board ${settings.shape}" style="--width:${width};--height:${height}">
     ${cells.map(({x,y,label},i)=>{
-      const position=settings.shape==='square'?'':`style="left:${100*x/width}%;top:${100*y/width}%"`
+      const position=settings.shape==='square'?'':`style="left:${100*x/width}%;top:${100*y/height}%"`
       return render(i,position,label)
     }).join('')}
   </div>`
@@ -728,7 +765,7 @@ function lobby(doc) {
     catch { prompt('Copy room code',code) }
   }
   if ($('start')) $('start').onclick=()=>send('start')
-  $('leave').onclick=()=>send('leave')
+  $('leave').onclick=leaveRoom
 }
 
 function playerName(color) {
@@ -737,14 +774,16 @@ function playerName(color) {
 }
 
 // SVG angles increase clockwise. The next seat is left of the bottom seat.
-function wheel(me,points) {
+function wheel(me,points,winners) {
   const {seats,turn,over,hidden,eliminated}=game
   const step=2*Math.PI/seats.length
   const origin=seats.indexOf(me)
   const playing=!over && !paused(game)
+  const round=room.round+1
+  const angleFor=i=>Math.PI/2+(i-origin)*step
   return `<svg class="wheel" viewBox="-217 -115 434 230" aria-label="Turn order">
     ${seats.map((color,i)=>{
-      const angle=Math.PI/2+(i-origin)*step
+      const angle=angleFor(i)
       const active=playing && i===turn
       const x=Math.cos(angle), y=Math.sin(angle)
       const polar=(r,a)=>[r*Math.cos(a),r*Math.sin(a)].join(' ')
@@ -768,28 +807,30 @@ function wheel(me,points) {
         </foreignObject>
       </g>`
     }).join('')}
+    ${winners.length?`<g class="needles" aria-label="Winners">
+      ${winners.map(color=>`<path class="needle" transform="rotate(${angleFor(seats.indexOf(color))*180/Math.PI})"
+        d="M0 -2.4 L20 -2.4 20 -6.5 32 0 20 6.5 20 2.4 0 2.4Z"><title>${playerName(color)}</title></path>`).join('')}
+      <circle r="4"/>
+    </g>`:`<text class="round-number" aria-label="Round ${round}" font-size="${round<100?25:18}">${round}</text>`}
     ${[-1,1].map(side=>`<g class="sign" transform="translate(${side*80*Math.sin(step/2)},${80*Math.cos(step/2)+(playing && turn===origin?9:0)})">
       <circle r="11"/><text>${side<0?'+':'−'}</text>
     </g>`).join('')}
   </svg>`
 }
 
-function resultPopup(points) {
+function resultPopup(points,winners) {
   const high=Math.max(...points)
-  const winners=game.seats.filter((_,i)=>points[i]===high)
   const title=game.cancelled?'Game closed':winners.map(playerName).join(' & ')+(winners.length===1?' wins!':' win!')
-  return `<dialog id="result" open aria-labelledby="result-title" style="--winner:${palette[winners[0]]}">
-    <form method="dialog"><button aria-label="Close results">×</button></form>
+  return `<div id="result" role="status" style="--winner:${palette[winners[0]]??'var(--accent)'}">
     <svg class="trophy" aria-hidden="true" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">
       <path d="M17 11H47V23Q47 42 32 42Q17 42 17 23Z" fill="currentColor" fill-opacity=".17"/>
       <path d="M17 16H7Q7 33 20 33M47 16H57Q57 33 44 33M32 42V53M21 55H43"/>
       <path d="M32 17L34 22L40 22L35 26L37 32L32 28L27 32L29 26L24 22L30 22Z" fill="currentColor" stroke="none"/>
     </svg>
     <small>Round ${room.round+1} complete</small>
-    <h3 id="result-title" role="status">${title}</h3>
+    <h3 id="result-title">${title}</h3>
     ${game.cancelled?'':`<b>${high} ${high===1?'point':'points'}</b>`}
-    ${game.filled?`<div class="finish-note">${game.filled} automatic ${game.filled===1?'move':'moves'}</div>`:''}
-  </dialog>`
+  </div>`
 }
 
 function restartVote(vote) {
@@ -822,7 +863,7 @@ function confirmAction(action) {
   $('accept-action').onclick=()=>{
     dialog.close()
     if (restart) send('restart',{revision:room.revision})
-    else send('away')
+    else leaveRoom()
   }
   dialog.showModal()
 }
@@ -835,44 +876,44 @@ function draw(animate=false) {
   const {sources,destinations}=boardActions(seats[turn]===me && !auto?moves(game):[],selected)
   const waiting=paused(game)
   $('room-number').textContent='/ '+code
-  play.innerHTML=`<section class="match">
-    ${wheel(me,points)}
-    <div class="table">
-      <div class="conditions"><span>${goal(room.target)}</span><span>${captureRule(room.captureMode)}${directionRule(room)}</span></div>
-      <div class="board-area">
-        ${boardView(game,(i,position,coordinate)=>{
-          const cell=board[i]
-          const move=destinations.get(i)
-          const source=sources.has(i)
-          const state=source?(i===selected?'source selected':'source'):
-            move?.capture==='move'?'dot target':move?'dot':''
-          const action=source?' select to move':move?.capture==='add'?' add to capture':
-            move?.capture==='move'?' move to capture':move?' place token':''
-          const last=lastMove?.to===i
-          const top=cell[cell.length-1]
-          const label=`${coordinate} ${top||'empty'}${cell.length===2?' full':''}${action}${last?' last move':''}`
-          return `<button ${position} class="cell ${state}${cell.length===2?' full':''}${last?' last':''}${last&&animate?' pulse':''}" aria-label="${label}"
-            ${source?`aria-pressed="${selected===i}"`:move?'':'disabled'}>${token(top)}</button>`
-        })}
-        ${game.vote?restartVote(game.vote):waiting?`<div class="waiting" role="status"><small>Paused</small>Waiting for ${waitingFor(game).map(playerName).join(', ')}</div>`:''}
-        ${over?resultPopup(points):''}
-      </div>
-      <div class="match-actions">
-        ${over?'<button class="primary" id="again">Play again</button>':`
-          <button id="restart" aria-label="Restart" title="Restart" ${waiting||game.away.size?'disabled':''}>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/>
+  const winners=winnerColors(game,points)
+  // Keep the controls mounted while the board changes. A bot move can
+  // arrive between pointer-down and pointer-up, especially on touch screens.
+  if (!play.querySelector('.match')) {
+    play.innerHTML=`<section class="match">
+      <div id="turn-order"></div>
+      <div class="table">
+        <div class="conditions"></div>
+        <div class="board-area"><div id="position"></div></div>
+        <div class="match-actions">
+          <div id="turn-actions"></div>
+          <button id="leave" aria-label="Leave" title="Leave">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M9 12h12m-5-5 5 5-5 5"/>
             </svg>
           </button>
-          <button id="auto" aria-label="Automatic play" aria-pressed="${auto}" title="${auto?'Take back control':'Let a bot play for you'}">${botIcon}</button>`}
-        <button id="leave" aria-label="Leave" title="Leave">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M9 12h12m-5-5 5 5-5 5"/>
-          </svg>
-        </button>
+        </div>
       </div>
-    </div>
-  </section>`
+    </section>`
+    $('leave').onclick=()=>game.over?leaveRoom():confirmAction('leave')
+  }
+  $('turn-order').innerHTML=wheel(me,points,winners)
+  play.querySelector('.conditions').innerHTML=`<span>${goal(room.target)}</span><span>${captureRule(room.captureMode)}${directionRule(room)}</span>`
+  $('position').innerHTML=`${boardView(game,(i,position,coordinate)=>{
+    const cell=board[i]
+    const move=destinations.get(i)
+    const source=sources.has(i)
+    const state=source?(i===selected?'source selected':'source'):
+      move?.capture==='move'?'dot target':move?'dot':''
+    const action=source?' select to move':move?.capture==='add'?' add to capture':
+      move?.capture==='move'?' move to capture':move?' place token':''
+    const last=lastMove?.to===i
+    const top=cell[cell.length-1]
+    const label=`${coordinate} ${top||'empty'}${cell.length===2?' full':''}${action}${last?' last move':''}`
+    return `<button ${position} class="cell ${state}${cell.length===2?' full':''}${last?' last':''}${last&&animate?' pulse':''}" aria-label="${label}"
+      ${source?`aria-pressed="${selected===i}"`:move?'':'disabled'}>${token(top)}</button>`
+  })}
+  ${game.vote?restartVote(game.vote):waiting?`<div class="waiting" role="status"><small>Paused</small>Waiting for ${waitingFor(game).map(playerName).join(', ')}</div>`:''}`
   play.querySelectorAll('.board button').forEach((btn,i)=>btn.onclick=()=>{
     if (busy) return
     const move=destinations.get(i)
@@ -882,19 +923,36 @@ function draw(animate=false) {
     draw()
   })
   if (over) {
-    playAgainLabel($('again'),rooms.get(code).requester)
+    if (!$('again')) {
+      $('turn-actions').innerHTML='<button class="primary" id="again"></button>'
+      $('position').insertAdjacentHTML('afterend',resultPopup(points,winners))
+      const result=$('result')
+      result.onanimationend=()=>result.remove()
+    }
+    nextRoundLabel($('again'),rooms.get(code).requester)
     $('again').onclick=()=>send('again')
   }
   else {
+    $('result')?.remove()
+    if (!$('restart')) {
+      $('turn-actions').innerHTML=`<button id="restart" aria-label="Restart" title="Restart">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/>
+        </svg>
+      </button>
+      <button id="auto" aria-label="Automatic play">${botIcon}</button>`
+      $('restart').onclick=()=>confirmAction('restart')
+    }
+    $('restart').disabled=waiting || game.away.size>0
+    $('auto').setAttribute('aria-pressed',String(auto))
+    $('auto').title=auto?'Take back control':'Let a bot play for you'
     $('auto').onclick=()=>send('auto',{enabled:!auto})
-    $('restart').onclick=()=>confirmAction('restart')
   }
   if (game.vote) {
     const proposal=game.vote.id
     $('decline').onclick=()=>send('decline',{proposal})
     if ($('agree')) $('agree').onclick=()=>send('agree',{proposal})
   }
-  $('leave').onclick=()=>over?send('leave'):confirmAction('leave')
 }
 
 async function connect() {

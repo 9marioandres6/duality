@@ -1,4 +1,4 @@
-import {start, colors, captureModes, botLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=13'
+import {start, colors, captureModes, botLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=14'
 
 export const roomDefaults={shape:'square',capacity:3,captureMode:'add',botLevel:'advanced',diagonals:true}
 export const targets=[6,9,12,15]
@@ -296,7 +296,10 @@ export function commands(fs,db,uid) {
         }
         return
       }
-      if (['move','bot','auto','away'].includes(action)) {
+      // An exit confirmed during the last move can arrive after a rematch.
+      // Never append an away event to the next round.
+      const leavingPrevious=action==='away' && round>data.round
+      if (!leavingPrevious && ['move','bot','auto','away'].includes(action)) {
         requireThat(doc?.members.includes(uid) && round===data.round,'Round changed.')
         const {room,game}=replay(doc)
         const color=room.players.find(p=>p.uid===uid).color
@@ -364,18 +367,21 @@ export function commands(fs,db,uid) {
         }
         return
       }
-      if (action==='leave' || action==='again') {
+      if (action==='leave' || leavingPrevious || action==='again') {
         const viewed=user.round??0
         requireThat(user.room===code && viewed===data.round,'Round changed.')
         requireThat(viewed<round || current.game?.over,'This game is still in progress.')
-        if (action==='leave') {
+        if (action==='leave' || leavingPrevious) {
           tx.update(profile,{room:null,round:0})
           return
         }
       } else {
-        requireThat(['rejoin','back','view'].includes(action) && !user.room && current.game,'Room unavailable.')
-        if(action==='view' || action==='back' && current.game.over) {
-          const pending=rematchRequester(doc,uid)
+        requireThat(['open','rejoin','back','view'].includes(action) && !user.room && current.game,'Room unavailable.')
+        // A room card opens the board it displays. Only an explicit round
+        // request or invitation acceptance should advance a finished game.
+        const pending=rematchRequester(doc,uid)
+        if(action==='view' || (action==='open' && pending) ||
+            (current.game.over && (action==='back' || action==='open'))) {
           requireThat(current.game.over || pending,'Round changed.')
           tx.update(profile,{room:code,round:pending?round-1:round})
           return

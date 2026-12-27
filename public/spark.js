@@ -1,4 +1,4 @@
-import {start, colors, captureModes, botLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=14'
+import {start, colors, captureModes, botLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=15'
 
 export const roomDefaults={shape:'square',capacity:3,captureMode:'add',botLevel:'advanced',diagonals:true}
 export const targets=[6,9,12,15]
@@ -166,21 +166,28 @@ export function roomCards(rooms,limit) {
   return {visible:entries.slice(0,limit),hasMore:entries.length>limit}
 }
 
-// The archive is immutable. Count it once per round, then include the current
-// board only after it ends. Older profiles already include settled pre-v5 games.
-export function standings(doc, state, history, profile, code, uid) {
+// The ring stops before the displayed round, even when a rematch has
+// already moved that board into the archive. The cards include every result.
+export function roomTotals(rounds,before=Infinity) {
   const totals=Object.fromEntries(colors.map(c=>[c,0]))
+  for (const {round,result} of rounds) {
+    if (!result || round>=before) continue
+    for (const [color,points] of Object.entries(result)) totals[color]+=points
+  }
+  return totals
+}
+
+// Older profiles already include settled pre-v5 games.
+export function standings(doc, state, history, profile, code, uid) {
+  const rounds=[...history,{round:state.room.round,version:doc.version,result:finalScores(state.game)}]
   const seat=state.room.players.find(p=>p.uid===uid)?.color
   let earned=0
-  function include(round,version,result) {
-    if(!result) return
-    for(const [color,points] of Object.entries(result)) totals[color]+=points
+  for (const {round,version,result} of rounds) {
+    if (!result) continue
     if(version>=5 || (profile.legacy?.room===code && profile.legacy.round===round))
       earned+=result[seat]??0
   }
-  history.forEach(({round,version,result})=>include(round,version,result))
-  include(state.room.round,doc.version,finalScores(state.game))
-  return {totals,earned}
+  return {totals:roomTotals(rounds),earned}
 }
 
 export function finalScores(game) {
@@ -296,7 +303,7 @@ export function commands(fs,db,uid) {
         }
         return
       }
-      // An exit confirmed during the last move can arrive after a rematch.
+      // An exit requested during the last move can arrive after a rematch.
       // Never append an away event to the next round.
       const leavingPrevious=action==='away' && round>data.round
       if (!leavingPrevious && ['move','bot','auto','away'].includes(action)) {

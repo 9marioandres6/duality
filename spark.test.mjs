@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {commands,replay,automatic,defaultName,roomCards,standings,finalScores,readRound,rematchRequester,retiredHexagon,removeRetiredRoom} from './public/spark.js'
+import {commands,replay,automatic,defaultName,roomCards,roomTotals,standings,finalScores,readRound,rematchRequester,retiredHexagon,removeRetiredRoom} from './public/spark.js'
 import {scores,moves,paused} from './public/game.js'
 
 // Minimal transactional adapter for offline tests. The same cases can run
@@ -261,6 +261,20 @@ test('other rooms remain paused when playing elsewhere',async t=>{
   await send(a,'rejoin',{code:other})
   assert.equal(replay(await second()).game.target,6)
   assert.equal((await second()).round,1)
+})
+
+test('ring totals stop before the reviewed round even when a rematch has archived it',()=>{
+  const history=[
+    {round:0,result:{Blue:4,Pink:-6,Mint:2}},
+    {round:1,result:{Mint:-2,Blue:5,Pink:-3}},
+    {round:2,result:{Pink:7,Mint:-4,Blue:-3}},
+    {round:3,result:null}
+  ]
+  assert.equal(roomTotals(history,0).Blue,0)
+  assert.equal(roomTotals(history,1).Blue,4)
+  const prior=roomTotals(history,2)
+  assert.deepEqual([prior.Blue,prior.Pink,prior.Mint],[9,-9,0])
+  assert.equal(roomTotals(history).Blue,6)
 })
 
 test('legacy settled points stay in profile while unclaimed results count once',()=>{

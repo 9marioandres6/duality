@@ -1,11 +1,12 @@
-import {commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, defaultName, roomCards, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=14'
-import {moves, boardActions, scores, winnerColors, colors, captureModes, botLevels, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=14'
+import {commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, defaultName, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=15'
+import {moves, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, botLevels, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=15'
 
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('confirm-action') && location.search!=='?v=14') location.replace('/?v=14')
+if (!$('rematch') && location.search!=='?v=15') location.replace('/?v=15')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#3478fa', Pink:'#ffaddf', Lime:'#aff16a'}
 
+const botNames = {Pink:'Pinky', Violet:'Vio', Gold:'Golden', Lime:'Lime', Blue:'Bluemoon', Coral:'Coral', Mint:'Minty'}
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''
 const pattern = {1:'Mint',4:'Violet',6:'Coral',9:'Mint',11:'Violet',14:'Coral'}
 $('tiles').innerHTML = Array.from({length:16},(_,i)=>`<div>${token(pattern[i])}</div>`).join('')
@@ -14,7 +15,7 @@ let uid, profile, db, fs, sendCommand
 let stopProfile, stopRooms, stopPreview, noticeTimer, loadTimer, nameTimer
 const rooms=new Map(), archives=new Map()
 let savingName=false, receivedRooms=false
-let code, room, game, selected, roomLimit
+let code, room, game, selected, reviewed, roomLimit
 let session=0, busy=null, leaving=null
 
 // Profile pictures live separately so private profiles never need to be shared.
@@ -248,7 +249,7 @@ async function send(action,params={}) {
   }
 }
 
-// Keep a confirmed departure even if a move or a room transition is in flight.
+// Keep a requested departure even if a move or a room transition is in flight.
 // Bind it to this session and round so a late response cannot exit a new game.
 async function leaveRoom() {
   if (leaving || !room) return
@@ -322,7 +323,7 @@ function updateInvitation() {
     if (ids.includes(invitation?.id) && rooms.get(invitation.id)?.requester) return
     dialog.close()
   }
-  if ($('profile').open || $('rules').open || $('confirm-action').open) return
+  if ($('profile').open || $('rules').open) return
   for (const id of ids) {
     const entry=rooms.get(id)
     if (!entry?.requester || !entry.totals) continue
@@ -348,7 +349,7 @@ $('accept-rematch').onclick=()=>{
   if (code===id) send('again',{round:round-1})
   else if (!code) send('back',{code:id})
 }
-for (const id of ['rules','profile','confirm-action']) $(id).addEventListener('close',updateInvitation)
+for (const id of ['rules','profile']) $(id).addEventListener('close',updateInvitation)
 
 function nextRoundLabel(button,requester) {
   const label='Round '+(room.round+2)
@@ -365,17 +366,20 @@ function nextRoundLabel(button,requester) {
 function showActive() {
   const entry=rooms.get(code)
   const viewed=profile.round??0
-  if (!entry || entry.room.round<viewed || (entry.room.round>viewed && !entry.history[viewed])) return loading()
+  if (!entry || entry.room.round<viewed || entry.history.length<viewed ||
+      (entry.room.round>viewed && !entry.history[viewed])) return loading()
   const state=entry.history[viewed]?.state ?? entry
   if (game===state.game && game) return
   const animate=!!game && state.game?.lastMove && (game.lastMove?.to!==state.game.lastMove.to ||
     game.lastMove.color!==state.game.lastMove.color)
-  if (game?.over!==state.game?.over || game?.vote?.id!==state.game?.vote?.id) $('confirm-action').close()
+  // Only announce the transition we watched. Loading a saved result is silent.
+  const finishedNow=game?.over===false && state.game?.over && room.round===viewed
+  if (!game?.over || room.round!==viewed) reviewed=null
   room=state.room
   game=state.game
   selected=null
   if (!game) return lobby(entry.doc)
-  draw(animate)
+  draw(animate,finishedNow)
   displayPortraits()
   if(entry.requester) $('result')?.remove()
   updateInvitation()
@@ -483,7 +487,6 @@ function signIn(user) {
       stopPreview?.()
       stopPreview=null
       $('rematch').close()
-      $('confirm-action').close()
       room=game=selected=null
       $('room-number').textContent=''
       code=profile.room
@@ -519,8 +522,8 @@ function cardContents(entry) {
     <span class="score-row headings"><span>Player</span><span>Round ${room.round+1}</span><span>Total</span></span>
     ${seats.map(color=>{
       const p=room.players.find(p=>p.color===color)
-      const label=(color===me?'You':p?'@'+p.name:color+' bot')+
-        (game.over?'':game.eliminated.has(color)?' · out':game.auto.has(color)?' · auto':'')
+      const label=(color===me?'You':p?'@'+p.name:botNames[color])+
+        (!game.over && game.auto.has(color)?' · auto':'')
       const points=hide?'—':values[game.seats.indexOf(color)]
       return `<span class="score-row${color===me?' self':''}">
         <span>${portrait(p?.uid,color)}<span>${label}</span></span><span>${points}</span><b>${totals[color]}</b>
@@ -578,11 +581,11 @@ function home() {
   play.innerHTML=`<section class="home">
     <h2>Hello, <span id="greeting">@${profile.name}</span></h2>
     <p id="career"></p>
+    <button id="new" class="primary"><span aria-hidden="true">＋</span> Create Room</button>
     <form class="field" id="join">
       <input aria-label="Room code" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Enter room code" autocomplete="off">
       <button aria-label="Join room" title="Join room">→</button>
     </form>
-    <button id="new" class="primary"><span aria-hidden="true">＋</span> Create Room</button>
     <div id="rooms" aria-label="My rooms"></div>
     <button hidden id="load-more" aria-controls="rooms">Load 5 more</button>
   </section>`
@@ -770,52 +773,79 @@ function lobby(doc) {
 
 function playerName(color) {
   const player=room.players.find(p=>p.color===color)
-  return player?'@'+player.name:color+' bot'
+  return player?'@'+player.name:botNames[color]
 }
 
 // SVG angles increase clockwise. The next seat is left of the bottom seat.
 function wheel(me,points,winners) {
-  const {seats,turn,over,hidden,eliminated}=game
+  const {seats,turn,over,hidden}=game
   const step=2*Math.PI/seats.length
   const origin=seats.indexOf(me)
   const playing=!over && !paused(game)
   const round=room.round+1
+  const prior=room.round ? roomTotals(rooms.get(code).history,room.round) : null
   const angleFor=i=>Math.PI/2+(i-origin)*step
-  return `<svg class="wheel" viewBox="-217 -115 434 230" aria-label="Turn order">
+  return `<svg class="wheel" viewBox="-217 -115 434 230" aria-label="${over?'Review scores':'Turn order'}">
     ${seats.map((color,i)=>{
       const angle=angleFor(i)
       const active=playing && i===turn
       const x=Math.cos(angle), y=Math.sin(angle)
       const polar=(r,a)=>[r*Math.cos(a),r*Math.sin(a)].join(' ')
       const a=angle-step/2,b=angle+step/2
-      const out=!over && eliminated.has(color)
-      const name=(color===me?'You':playerName(color))+(out?' · out':'')
+      const name=color===me?'You':playerName(color)
+      const total=prior?`(${prior[color]>0?'+':''}${prior[color]})`:''
       const score=over||!hidden?points[i]:''
       const center=Math.abs(x)<0.1
       const edge=Math.max(64,Math.abs(x)*96)
       const width=center?206:215-edge
       const left=center?-width/2:x>0?edge:-215
       const top=(center?y*102:y*99)-20
-      return `<g class="slice${active?' active':''}${out?' out':''}" aria-label="${name} ${score}${active?' to move':''}">
-        <title>${playerName(color)}${out?' · out':''}</title>
-        <g transform="translate(${active?x*9:0},${active?y*9:0})">
+      const align=center?'center':x<0?'right':'left'
+      return `<g class="slice${i===origin?' self':''}${active?' active':''}" data-color="${color}"
+        ${over?'role="button" tabindex="0" aria-pressed="false"':''}
+        aria-label="${name} ${total} ${score}${active?' to move':''}${over?', show scoring tokens':''}">
+        <title>${playerName(color)} ${total}</title>
+        <g class="sector" style="--shift:translate(${x*9}px,${y*9}px)">
           <path d="M${polar(75,a)} A75 75 0 0 1 ${polar(75,b)} L${polar(30,b)} A30 30 0 0 0 ${polar(30,a)}Z" fill="${palette[color]}"/>
           <text x="${x*53}" y="${y*53}" class="score" ${String(score).length>2?'textLength="35" lengthAdjust="spacingAndGlyphs"':''}>${score}</text>
         </g>
         <foreignObject x="${left}" y="${top}" width="${width}" height="40">
-          <div class="seat-name" style="text-align:${center?'center':x<0?'right':'left'}"><span>${name}</span></div>
+          <div class="seat-name" style="text-align:${align};justify-content:${align}"><span>${name}</span>${prior?` <span class="seat-total">${total}</span>`:''}</div>
         </foreignObject>
       </g>`
     }).join('')}
     ${winners.length?`<g class="needles" aria-label="Winners">
       ${winners.map(color=>`<path class="needle" transform="rotate(${angleFor(seats.indexOf(color))*180/Math.PI})"
-        d="M0 -2.4 L20 -2.4 20 -6.5 32 0 20 6.5 20 2.4 0 2.4Z"><title>${playerName(color)}</title></path>`).join('')}
+        d="M0 -2 L22 -2 22 -5 33 0 22 5 22 2 0 2Z"><title>${playerName(color)}</title></path>`).join('')}
       <circle r="4"/>
     </g>`:`<text class="round-number" aria-label="Round ${round}" font-size="${round<100?25:18}">${round}</text>`}
-    ${[-1,1].map(side=>`<g class="sign" transform="translate(${side*80*Math.sin(step/2)},${80*Math.cos(step/2)+(playing && turn===origin?9:0)})">
-      <circle r="11"/><text>${side<0?'+':'−'}</text>
-    </g>`).join('')}
+    <g class="signs">
+      ${[-1,1].map(side=>`<g class="sign" transform="translate(${side*80*Math.sin(step/2)},${80*Math.cos(step/2)})">
+        <circle r="11"/><text>${side<0?'+':'−'}</text>
+      </g>`).join('')}
+    </g>
   </svg>`
+}
+
+// Only the visible top token can contribute to a score. Filter the local
+// view without touching the shared board, its moves or the result.
+function reviewScore(color) {
+  reviewed=color
+  $('result')?.remove()
+  const {seats,board}=game
+  const pair=color && scoringNeighbors(seats,seats.indexOf(color))
+  for (const slice of play.querySelectorAll('.slice')) {
+    const active=slice.dataset.color===color
+    slice.classList.toggle('active',active)
+    slice.setAttribute('aria-pressed',String(active))
+  }
+  play.querySelectorAll('.board .cell').forEach((cell,i)=>{
+    const top=board[i].at(-1)
+    const hide=!!(pair && top && !pair.includes(top))
+    cell.classList.toggle('filtered',hide)
+    if (hide) cell.setAttribute('aria-hidden','true')
+    else cell.removeAttribute('aria-hidden')
+  })
 }
 
 function resultPopup(points,winners) {
@@ -848,27 +878,7 @@ function restartVote(vote) {
   </div>`
 }
 
-function confirmAction(action) {
-  const dialog=$('confirm-action')
-  const restart=action==='restart'
-  const me=room.players.find(p=>p.uid===uid).color
-  const vote=restart && room.players.length>1
-  $('confirm-title').textContent=restart?'Restart this game?':'Leave this game?'
-  $('confirm-detail').textContent=restart
-    ? (vote?'All players must agree to clear the board.':'This clears the board.')+' No points will be awarded.'
-    : game.auto.has(me)?'Your bot will keep playing for you. You can return at any time.'
-    : 'The game will pause until you return.'
-  $('accept-action').textContent=vote?'Request restart':restart?'Restart':'Leave'
-  $('cancel-action').onclick=()=>dialog.close()
-  $('accept-action').onclick=()=>{
-    dialog.close()
-    if (restart) send('restart',{revision:room.revision})
-    else leaveRoom()
-  }
-  dialog.showModal()
-}
-
-function draw(animate=false) {
+function draw(animate=false,finishedNow=false) {
   const {seats,turn,over,board,lastMove}=game
   const me=room.players.find(p=>p.uid===uid).color
   const points=scores(game)
@@ -895,7 +905,7 @@ function draw(animate=false) {
         </div>
       </div>
     </section>`
-    $('leave').onclick=()=>game.over?leaveRoom():confirmAction('leave')
+    $('leave').onclick=leaveRoom
   }
   $('turn-order').innerHTML=wheel(me,points,winners)
   play.querySelector('.conditions').innerHTML=`<span>${goal(room.target)}</span><span>${captureRule(room.captureMode)}${directionRule(room)}</span>`
@@ -909,8 +919,9 @@ function draw(animate=false) {
       move?.capture==='move'?' move to capture':move?' place token':''
     const last=lastMove?.to===i
     const top=cell[cell.length-1]
+    const eliminated=!over && game.eliminated.has(top)
     const label=`${coordinate} ${top||'empty'}${cell.length===2?' full':''}${action}${last?' last move':''}`
-    return `<button ${position} class="cell ${state}${cell.length===2?' full':''}${last?' last':''}${last&&animate?' pulse':''}" aria-label="${label}"
+    return `<button ${position} class="cell ${state}${cell.length===2?' full':''}${eliminated?' eliminated':''}${last?' last':''}${last&&animate?' pulse':''}" aria-label="${label}"
       ${source?`aria-pressed="${selected===i}"`:move?'':'disabled'}>${token(top)}</button>`
   })}
   ${game.vote?restartVote(game.vote):waiting?`<div class="waiting" role="status"><small>Paused</small>Waiting for ${waitingFor(game).map(playerName).join(', ')}</div>`:''}`
@@ -923,8 +934,20 @@ function draw(animate=false) {
     draw()
   })
   if (over) {
+    for (const slice of play.querySelectorAll('.slice')) {
+      const toggle=()=>reviewScore(reviewed===slice.dataset.color?null:slice.dataset.color)
+      slice.onclick=toggle
+      slice.onkeydown=event=>{
+        if (event.key!=='Enter' && event.key!==' ') return
+        event.preventDefault()
+        if (!event.repeat) toggle()
+      }
+    }
+    if (reviewed) reviewScore(reviewed)
     if (!$('again')) {
       $('turn-actions').innerHTML='<button class="primary" id="again"></button>'
+    }
+    if (finishedNow) {
       $('position').insertAdjacentHTML('afterend',resultPopup(points,winners))
       const result=$('result')
       result.onanimationend=()=>result.remove()
@@ -941,7 +964,7 @@ function draw(animate=false) {
         </svg>
       </button>
       <button id="auto" aria-label="Automatic play">${botIcon}</button>`
-      $('restart').onclick=()=>confirmAction('restart')
+      $('restart').onclick=()=>send('restart',{revision:room.revision})
     }
     $('restart').disabled=waiting || game.away.size>0
     $('auto').setAttribute('aria-pressed',String(auto))

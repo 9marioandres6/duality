@@ -77,14 +77,21 @@ Guests enter the code and choose a remaining color. The first member is host.
 If the host leaves the lobby, the next member becomes host. Only the host
 can start. Bots fill open seats.
 The ring keeps you at the bottom with your scoring neighbors on either side.
-Its center shows the round number during play. After the last move, a needle
-points to each winner.
+Its center shows the round number during play. From Round 2 onward, each
+name includes the player's total from earlier rounds in this room. The
+number inside each slice is the score for the displayed round.
+
+After the last move, a needle points to each winner. The win message appears
+only when the round finishes. Select a name or slice on the finished ring to
+see just the two colors that contributed to that score. Select it again to
+restore the whole board. Each player can review scores independently.
 
 Both boards offer 6 × 6, 8 × 8 and 10 × 10. Square defaults to 8 × 8,
 with an option to turn off diagonals. Honeycomb defaults to 6 × 6 and
 uses staggered columns of hexagons. Only cells that share an edge count
 as neighbors, up to six per cell. The preview shows legal placements around
-one sample token. Both boards fill the available width regardless of screen height.
+one sample token. Both boards fill a single centered column up to 420 pixels
+wide, with the ring above the board on phones and laptops.
 
 The host sets one bot level for the whole room, including restarts and
 rematches. All three levels use fixed rules and the room’s seeded randomness.
@@ -117,9 +124,9 @@ stack cannot move, be captured or anchor another placement or capture.
 Bots follow the same capture rule as human players.
 Restarts and rematches keep the capture rule.
 
-A player without a legal
-move on their turn stops playing for the round. The seating circle, tokens
-and scores stay in play. Even an eliminated player can win. When only one
+A player without a legal move on their turn stops playing for the round.
+Their tokens become slightly transparent while play continues. The seating
+circle, tokens and scores stay in play. Even an eliminated player can win. When only one
 player remains, the game automatically plays their remaining legal moves,
 preferring placements and checking the win condition after each move.
 
@@ -134,8 +141,8 @@ survives leaving, returning, refreshing and restarting. Each new round
 starts with manual control.
 
 Restart is on the left, automatic play in the middle and Leave on the right.
-Leaving asks for confirmation only during an unfinished game. If a move is
-still saving, the confirmed exit waits for it. After the game ends, the next
+Tap Leave once to return home. If a move is still saving, the exit
+waits for it. After the game ends, the next
 round button replaces Restart and Leave returns directly to the home page.
 Play pauses while any player who left
 has automatic play off. With automatic play on, you can leave and a bot
@@ -161,8 +168,9 @@ career balance. The one outstanding pre-upgrade round, if any, is recorded
 during migration so previously settled rounds are not counted twice.
 
 Restart keeps the room, seating and round number. It clears the board
-without changing any career or room totals. Solo players restart after confirming.
-A shared game pauses until every human agrees or one declines. Leaving
+without changing any career or room totals. Solo players restart immediately.
+In a shared game, Restart requests a vote. Play pauses until every human
+agrees or one declines. Leaving
 during a vote cancels the proposal and pauses play as usual.
 
 The first player to select the next round (for example, Round 4 after Round 3)

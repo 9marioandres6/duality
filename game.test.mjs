@@ -1,10 +1,25 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {start, geometry, boardSizes, moves, boardActions, act, scores, winnerColors, randomMove, botMove, leaveSeat, selectTurn} from './public/game.js'
+import {start, geometry, boardSizes, moves, boardActions, act, scoringNeighbors, scores, winnerColors, randomMove, botMove, leaveSeat, selectTurn} from './public/game.js'
 
 function fixture() {
   return {...start(['A','B','C'],false),seats:['A','B','C'],turn:0}
 }
+
+test('review follows both sides of the scoring ring and only the tops of stacks count',()=>{
+  const seats=['A','B','C','D','E']
+  const board=[['A'],['B','C'],['E'],['D','B'],['E','B'],['E'],['E'],[]]
+  assert.deepEqual(scoringNeighbors(seats,0),['B','E'])
+  assert.deepEqual(scoringNeighbors(seats,4),['A','D'])
+  const points=scores({seats,board})
+  assert.equal(points[0],-1)
+  for (const [i,color] of seats.entries()) {
+    const pair=scoringNeighbors(seats,i)
+    assert.ok(!pair.includes(color))
+    const shown=board.filter(cell=>pair.includes(cell.at(-1)))
+    assert.equal(scores({seats,board:shown})[i],points[i])
+  }
+})
 
 test('openings avoid every occupied neighbor including diagonals',()=>{
   const game=fixture()

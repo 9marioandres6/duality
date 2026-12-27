@@ -176,9 +176,17 @@ function applyMove(game,move) {
   game.over = true
 }
 
+// Read the two scoring seats in order: the left adds, the right subtracts.
+export function scoringNeighbors(seats,i) {
+  return [seats[(i+1)%seats.length],seats[(i+seats.length-1)%seats.length]]
+}
+
 export function scores({board,seats}) {
   const counts = seats.map(c => board.filter(cell => cell[cell.length-1] === c).length)
-  return seats.map((_,i) => counts[(i+1)%seats.length] - counts[(i+seats.length-1)%seats.length])
+  return seats.map((_,i) => {
+    const [left,right]=scoringNeighbors(counts,i)
+    return left-right
+  })
 }
 
 export function winnerColors(game,points=scores(game)) {
@@ -246,8 +254,7 @@ export function botMove(game, random = Math.random) {
   }
   // Preserve Basic's original preferences and seeded draws for existing logs.
   const {seats,turn,board}=game
-  const right=seats[(turn+seats.length-1)%seats.length]
-  const left=seats[(turn+1)%seats.length]
+  const [left,right]=scoringNeighbors(seats,turn)
   const gain=move=>board[move.to][0]===right ? 1 : board[move.to][0]===left ? -1 : 0
   const best=Math.max(...legal.map(gain))
   const pool=random()<0.85 ? legal.filter(move=>gain(move)===best) : legal

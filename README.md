@@ -77,6 +77,30 @@ the same user ID, rooms, and scores. Signing in to an existing account opens
 that account's separate history. Clearing site data can lose access to an
 unlinked guest account.
 
+## Solo games and offline saves
+
+Play now and Create Room → Bots only start on this device without a Firestore
+room. Starting a normal lobby alone checks membership in a transaction. If
+another human joined, the room starts online. Otherwise the transaction closes
+the lobby, clears the host’s online room pointer and returns the settings for
+local play. An invite lobby needs a connection for this step. Previously
+started online games stay online to preserve their synchronized history.
+
+Solo cards use a separate ID (for example, `#/play/solo-123456`). Each turn,
+restart, automatic move, pause and rematch runs against a local IndexedDB record
+using the same game commands and seeded replay. Only scores from earlier rounds
+are needed locally. No solo moves are queued for upload. Career points here
+include solo results on this browser. Switching browsers or devices does not
+carry them over. Clearing site storage removes local games. Online sign-in,
+profile sync, online room listeners and permitted Analytics still use the network.
+
+After the first successful online load and service worker installation, reopen
+the site offline to play solo. The browser caches only public game files. It
+uses the last player's ID to find local games, without granting any access to
+their online account. Reconnect reloads the site to restore online features.
+Bump the asset version in the HTML, modules, CSS and service worker (including
+the cache name) together on future changes to cached files.
+
 ## How rooms work
 
 Guests get a unique anonymous handle. They can choose a name on Main
@@ -225,7 +249,7 @@ Older logs use their original rules to reconstruct previously played moves.
 For games in progress, the first event with rules set to 6 or later marks the change
 to the new movement, bot and pause rules.
 
-Each turn uses a Firestore transaction to append an action. Every device
+Each online turn uses a Firestore transaction to append an action. Every device
 replays the same moves and seeded bot turns. Keep replay semantics stable.
 Rules protect settings, player identity and past actions. Clients ignore
 illegal or out-of-turn moves during replay. Rules cannot independently verify
@@ -239,7 +263,7 @@ interrupt online play. There has been no large-scale load test.
 
 ## Development
 
-Run `node --test game.test.mjs spark.test.mjs` without dependencies.
+Run `node --test *.test.mjs` without dependencies.
 The earlier backend is preserved in functions/, firebase.blaze.json and
 firestore.blaze.rules. Its matching callable client is in commit 178c0de.
 It uses separate collections and is not a drop-in upgrade for live Spark games.

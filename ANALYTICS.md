@@ -63,7 +63,9 @@ this game stream to avoid automatic tracking of room navigation and forms.
 - `login` is an explicit Google sign-in. `sign_up` is guest linking. Anonymous
   sessions and restored authentication do not emit either. `first_visit` is
   automatic. There is no separate tutorial completion step in the current game.
-- `room_created` includes quick play. `room_joined` is a successful invite join.
+- New local games use the same game events while online. In an offline-only
+  session the Analytics SDK is not loaded and no event backlog is uploaded.
+- `room_created` includes quick play and custom solo starts. `room_joined` is a successful invite join.
   `game_left` is an explicit departure before completion, even if play resumes.
   `game_restarted` counts an applied reset, not a vote. A rematch counts as
   another start only once everyone has returned.

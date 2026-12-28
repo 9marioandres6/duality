@@ -1,7 +1,6 @@
 import {commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=23'
 import {moves, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, botLevels, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=23'
 import {setupAnalytics,observeRound,settings} from './analytics.js?v=23'
-
 import {isSolo,openSoloStore} from './solo.js?v=23'
 
 let track=()=>{}, acceptNotice=()=>{}
@@ -405,6 +404,9 @@ async function sendCommand(data) {
   const creating=data.action==='quick' || (data.action==='create' && data.solo)
   if (!creating && !isSolo(data.code)) {
     if (!cloudCommand || !navigator.onLine) throw new RoomError('Connect to the internet to use online rooms and profiles.')
+    if (data.localIfAlone && !soloStore && room?.players.length===1) {
+      throw new RoomError('Enable browser storage before starting a solo game.')
+    }
     const result=await cloudCommand(data)
     if (!result?.solo || current!==session) return result
     // The server closed a lobby with just its host. A late join would have
@@ -486,7 +488,8 @@ function loading() {
 function recover(err) {
   finishQuickStart()
   if(err) console.error(err)
-  play.innerHTML='<section class="panel"><p>Could not load the game.</p><button class="primary">Retry</button></section>'
+  play.innerHTML='<section class="panel"><p>Could not load the game.</p><button class="primary">Retry</button><button id="fallback">Play offline</button></section>'
+  $('fallback').onclick=()=>location.replace('/?offline=1')
   play.querySelector('button').onclick=()=>location.reload()
 }
 function scheduleBot(id,entry) {
@@ -497,7 +500,7 @@ function scheduleBot(id,entry) {
   const priority=p=>(game.away.has(p.color)?2:0)+(last?.uid===p.uid?0:1)
   const rank=[...room.players].sort((a,b)=>priority(a)-priority(b)).findIndex(p=>p.uid===uid)
   entry.timer=setTimeout(async()=>{
-    if (rooms.get(id)!==entry) return
+    if (rooms.get(id)!==entry || (!isSolo(id) && offline())) return
     try {
       await sendCommand({action:'bot',code:id,round:room.round,revision:room.revision})
     } catch(err) {
@@ -853,7 +856,10 @@ function networkControls() {
   }
 }
 window.addEventListener('offline',networkControls)
-window.addEventListener('online',networkControls)
+window.addEventListener('online',()=>{
+  networkControls()
+  for (const [id,entry] of rooms) if (!isSolo(id)) scheduleBot(id,entry)
+})
 
 function home(landing=false) {
   if (history.state?.dualityRoom && !landing) history.back()
@@ -862,11 +868,12 @@ function home(landing=false) {
   stopPreview=null
   window.scrollTo(0,0)
   play.innerHTML=`<section class="${landing?'landing':'home'}">
-    ${landing?`<button id="learn" class="primary">
+    ${landing?'':'<div id="identity"></div><p id="career"></p>'}
+    ${landing || offlineMode?`<button id="learn" class="primary">
       <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round">
         <path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/>
       </svg> How to play</button>`
-      :`<div id="identity"></div><p id="career"></p>`}
+      :''}
     <button id="new" class="primary"><span aria-hidden="true">＋</span> Create Room</button>
     <div id="connection" hidden>Offline · Solo games only${offlineMode?'<button id="reconnect">Reconnect</button>':''}</div>
     <form class="field" id="join">
@@ -876,9 +883,8 @@ function home(landing=false) {
     ${landing?'':`<div id="rooms" aria-label="My rooms"></div>
       <button hidden id="load-more" aria-controls="rooms">Load 5 more</button>`}
   </section>`
-  if (landing) {
-    $('learn').onclick=showRules
-  } else {
+  if ($('learn')) $('learn').onclick=showRules
+  if (!landing) {
     showIdentity()
     roomLimit=5
     $('load-more').onclick=()=>{
@@ -1061,6 +1067,7 @@ function lobby(doc) {
       return p?`<div>${portrait(p.uid,p.color)}<span class="roster-name">@${p.name}</span> ${i===0?'<small>Host</small>':''}</div>`:'<div class="open"><i></i>Open seat</div>'
     }).join('')}</div>
     ${doc.roles?'':host?'<button class="primary" id="start">Start game</button>':'<p>Waiting for @'+room.players[0].name+'</p>'}
+    ${host && !doc.roles && doc.players.length===1?'<p class="solo-hint">Start alone to play bots on this device.</p>':''}
     <button id="leave">Leave room</button>
   </section>`
   displayPortraits()
@@ -1442,5 +1449,7 @@ async function startOffline() {
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch(()=>console.warn('Offline reload unavailable.'))
 }
-if (navigator.onLine) connect().catch(startOffline)
+const offlineRequest=new URLSearchParams(location.search).get('offline')==='1'
+if (offlineRequest) history.replaceState(null,'','/')
+if (navigator.onLine && !offlineRequest) connect().catch(startOffline)
 else startOffline()

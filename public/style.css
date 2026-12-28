@@ -422,3 +422,4 @@ button.text-link:hover {background:none;color:white}
 .solo-choice input {width:22px;height:22px}
 #connection {color:#d5cced;padding:12px;font-size:15px;background:#15122bea;border-radius:15px;margin-top:12px}
 #reconnect {padding:4px 8px;color:#ccbbff;text-decoration:underline}
+.solo-hint {margin:10px 0 0;font-size:14px;text-align:center}

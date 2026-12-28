@@ -18,6 +18,11 @@ for a normal session and check **Realtime Analytics**. Debug events may be
 filtered. The debug flag labels events, it does not by itself exclude them from
 reports. Local and preview hosts never initialize the SDK.
 
+To measure solo rounds while connected, filter game_started and game_completed
+by Human players equal to 1. Bot difficulty and Bots distinguish the fixed
+level and number of opponents. A local save does not require a Firestore write
+for Analytics to report an event. Sessions launched offline are not backfilled.
+
 ## One-time reporting setup
 
 Use the GA4 property linked to the Firebase project. Check existing entries first.

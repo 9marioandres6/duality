@@ -62,8 +62,10 @@ accounts and a bot in the same room.
 The landing page appears once per player per tab, unless a room is already
 open. Guests can create a room, enter a code or select How to play. Play now
 starts an 8 × 8 square game with two Basic bots. The first round follows
-the scoring example, with Violet moving first, Coral on the left and Minty
-on the right. Rules stays open until the board is ready.
+the scoring example when there are no previous rooms, with Violet moving
+first, Coral on the left and Minty on the right. Later quick starts vary the
+player and bot colors. Create and Join shuffle available colors. Live lobby
+updates preserve a selection while it remains available. Rules stays open until the board is ready.
 
 Main uses `#/main` and the current room uses `#/play/123456` with its own
 six-digit code. Browser Back, the Duality logo and Leave all return to Main
@@ -112,7 +114,7 @@ is used when available. Uploading or removing a picture overrides this default,
 including on later sign-ins. Use Google photo restores the Google picture.
 
 Room cards and lobbies show an avatar and color badge. A person icon is the
-fallback for humans and bots have a robot icon. Uploads are cropped to a
+fallback for humans. Each bot has its own vector portrait. Uploads are cropped to a
 128 × 128 JPEG in the browser. Only the thumbnail, a Google picture URL or
 an explicit removal is saved in `sparkAvatars`. Signed-in users with a user ID
 can read that avatar. Only the owner can update it. Listing avatars is blocked
@@ -121,7 +123,7 @@ and private profile documents remain owner-only. No Cloud Storage is required.
 Create Room shows the seat count (3–7) and your color. Advanced reveals board
 shape and size, diagonal moves, bot intelligence, capture rule, win condition
 and score visibility.
-New rooms default to three seats, Advanced bots, Add captures, a full board,
+New rooms default to three seats, Basic bots, Add captures, a full board,
 a square board, diagonals enabled and visible scores. Share the six-digit code from the lobby.
 Guests enter the code and choose a remaining color. The first member is host.
 If the host leaves the lobby, the next member becomes host. Only the host
@@ -143,15 +145,37 @@ as neighbors, up to six per cell. The preview shows legal placements around
 one sample token. Both boards fill a single centered column up to 420 pixels
 wide, with the ring above the board on phones and laptops.
 
-The host sets one bot level for the whole room, including restarts and
-rematches. All three levels use fixed rules and the room’s seeded randomness.
+### Bot personalities and levels
 
-- **Basic** usually favors immediate points, with some
-  random moves for variety. Existing rooms retain their original behavior.
-- **Medium** also looks for open space, tries to keep its last movable token
-  and checks for a win or loss on the current move.
-- **Advanced** also weighs the strongest rival’s score and avoids placing a
-  token where the player on its left can capture it for a point.
+Create Room → Advanced contains the bot level. The default is Basic. Restarting
+and rematching preserve the choice and the roster. A new room samples opponents
+from all remaining colors. The host's selection applies to every automated seat.
+There is no adjustment based on scores between rounds.
+
+| Character | Style | Tendency |
+| --- | --- | --- |
+| Vio | Strategist | Keeps future options open and projects deeper on Advanced |
+| Coral | Hunter | Pursues useful captures |
+| Minty | Guardian | Protects groups and the positive scoring neighbor |
+| Golden | Opportunist | Values immediate score swings |
+| Bluemoon | Controller | Competes for contested spaces |
+| Pinky | Gambler | Takes more risks while behind |
+| Lime | Explorer | Spreads into open territory |
+
+Basic rates immediate moves and varies its choices. Medium also evaluates space,
+exposure, survival and a possible reply. Advanced simulates multiple replies,
+protects mobile anchors and searches a bounded tree near the end. Predictions
+use capture and contact frequencies from the current round only. Calculations run
+in the browser. No player data is used by the self-play trainer.
+
+To run the tournament use `node tools/tournament.mjs 500 271828`. Each of
+500 starting positions is played three times to rotate each difficulty through
+every seat. Equal winners share the win. In 1,500 games with 2,500 seats per
+level, Basic earned 13.7%, Medium 20.6% and Advanced 25.7% of possible wins
+per seat. These are mixed-size, bot-only comparisons, not human win rates.
+`node tools/tournament.mjs train` tries paired changes to four scoring weights
+and evaluates the resulting candidate on separate seeds. It prints results
+without changing production. Recheck the level ordering before adopting weights.
 
 Each player's first token must be isolated. After that, place next to a
 round token of your color or capture a neighboring single opponent.
@@ -249,8 +273,11 @@ Older logs use their original rules to reconstruct previously played moves.
 For games in progress, the first event with rules set to 6 or later marks the change
 to the new movement, bot and pause rules.
 
-Each online turn uses a Firestore transaction to append an action. Every device
-replays the same moves and seeded bot turns. Keep replay semantics stable.
+Each online turn uses a Firestore transaction to append an action. In new rooms,
+`botVersion: 1` selects the seeded lineup and records the selected bot action
+in the log. Replaying never reruns a new search for an old move. Rooms without
+this marker retain their original bot choices, seating and seeded replay,
+including on rematches. Keep replay semantics stable.
 Rules protect settings, player identity and past actions. Clients ignore
 illegal or out-of-turn moves during replay. Rules cannot independently verify
 the board, end of play or final score. A modified client can submit spurious

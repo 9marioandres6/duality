@@ -287,3 +287,12 @@ export function leaveSeat(game,color) {
     }
   }
 }
+
+// Only for candidates returned by moves(). Copy the board array, since putToken
+// replaces entire cells. All simulations use the real elimination and end rules.
+export function simulate(game,move) {
+  const next={...game,board:game.board.slice(),eliminated:new Set(game.eliminated)}
+  applyMove(next,move)
+  finishAlone(next)
+  return next
+}

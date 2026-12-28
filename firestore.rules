@@ -115,7 +115,8 @@ service cloud.firestore {
       }
       function createRoom(r) {
         return code.matches('^[0-9]{6}$')
-          && r.keys().hasOnly(['players','capacity','members','seed','hidden','log','started','picks','target','captureMode','botLevel','diagonals','shape','size','zigzag','version','playedAt'])
+          && r.keys().hasOnly(['players','capacity','members','seed','hidden','log','started','picks','target','captureMode','botLevel','diagonals','shape','size','zigzag','version','playedAt','botVersion'])
+          && (!('botVersion' in r) || r.botVersion == 1)
           && validBoard(r)
           && r.get('diagonals',true) is bool
           && r.get('botLevel','basic') in ['basic','medium','advanced']
@@ -168,7 +169,7 @@ service cloud.firestore {
           && (event.kind=='away' ? leaving() : (linked(r)
             || (event.kind=='bot' && old.log.hasAny([{'uid':me(),'rules':7,'kind':'auto','enabled':true}]))))
           && r.log == old.log.concat([event])
-          && (event.kind == 'move'
+          && (event.kind == 'move' || (event.kind == 'bot' && old.get('botVersion',0)==1)
             ? validMove(event,old)
             : (event.kind == 'auto'
               ? (event.keys().hasOnly(['uid','rules','kind','enabled']) && event.enabled is bool)

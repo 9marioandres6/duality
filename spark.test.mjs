@@ -397,7 +397,7 @@ test('new defaults and locked side-only play survive restarts, archives and rema
   const id=await send(a,'create',{color:'Blue'})
   const defaults=await read('sparkRooms',id)
   assert.equal(defaults.capacity,3)
-  assert.equal(defaults.botLevel,'advanced')
+  assert.equal(defaults.botLevel,'basic')
   assert.equal(defaults.captureMode,'add')
   assert.equal(defaults.diagonals,true)
   delete defaults.diagonals

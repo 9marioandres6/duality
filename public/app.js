@@ -1,15 +1,16 @@
-import {commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=23'
-import {moves, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, botLevels, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=23'
-import {setupAnalytics,observeRound,settings} from './analytics.js?v=23'
-import {isSolo,openSoloStore} from './solo.js?v=23'
+import {shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=24'
+import {moves, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, botLevels, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=24'
+import {setupAnalytics,observeRound,settings} from './analytics.js?v=24'
+import {personalities} from './bots.js?v=24'
+import {avatar} from './portraits.js?v=24'
+import {isSolo,openSoloStore} from './solo.js?v=24'
 
 let track=()=>{}, acceptNotice=()=>{}
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('brand') && location.search!=='?v=23') location.replace('/?v=23')
+if (!$('brand') && location.search!=='?v=24') location.replace('/?v=24')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#3478fa', Pink:'#ffaddf', Lime:'#aff16a'}
 
-const botNames = {Pink:'Pinky', Violet:'Vio', Gold:'Golden', Lime:'Lime', Blue:'Bluemoon', Coral:'Coral', Mint:'Minty'}
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''
 const play = $('play')
 let uid, profile, db, fs, cloudCommand, anonymous
@@ -34,6 +35,7 @@ const botIcon=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
   <path d="M9 12v1m6-1v1m-5 4h4"/>
 </svg>`
 function portrait(id,color) {
+  if (!id && color) return `<span class="portrait robot">${avatar(color,palette[color])}</span>`
   const user=id?`data-user="${encodeURIComponent(id)}"`:''
   return `<span class="portrait${id?'':' robot'}" ${user} aria-hidden="true">
     ${id?personIcon:botIcon}${color?token(color):''}
@@ -259,7 +261,7 @@ $('play-now').onclick=async()=>{
   $('play-now').textContent='Starting…'
   if (code && !await leaveRoom()) return finishQuickStart()
   if (request!==quickStart) return
-  if (!await send('quick') && request===quickStart) {
+  if (!await send('quick',{repeat:rooms.size>0}) && request===quickStart) {
     finishQuickStart()
     if (!code && !$('learn') && !$('rooms')) home()
   }
@@ -792,7 +794,7 @@ function cardContents(entry) {
     <span class="score-row headings"><span>Player</span><span>Round ${room.round+1}</span><span>Total</span></span>
     ${seats.map(color=>{
       const p=room.players.find(p=>p.color===color)
-      const label=(color===me?'You':p?'@'+p.name:botNames[color])+
+      const label=(color===me?'You':p?'@'+p.name:personalities[color].name)+
         (!game.over && game.auto.has(color)?' · auto':'')
       const points=hide?'—':values[game.seats.indexOf(color)]
       return `<span class="score-row${color===me?' self':''}">
@@ -907,6 +909,7 @@ function home(landing=false) {
 function preview(invite) {
   stopPreview?.()
   let pick
+  const order=shuffled(colors)
   const invalid=()=>{
     if (code || !profile) return
     home()
@@ -924,7 +927,7 @@ function preview(invite) {
     }
     try {
       const options=available(doc)
-      pick=configure(invite,options,pick?.value,doc)
+      pick=configure(invite,order.filter(c=>options.includes(c)),pick?.value,doc)
     } catch { invalid() }
   },invalid)
 }
@@ -970,7 +973,16 @@ function setupBoard(fields) {
   })
 }
 
-function configure(invite,options=colors,previous,settings) {
+let lastDefault
+function configure(invite,options,previous,settings) {
+  if (!invite) {
+    options=shuffled(colors)
+    if (lastDefault===options[0]) {
+      const swap=1+Math.floor(Math.random()*(options.length-1))
+      ;[options[0],options[swap]]=[options[swap],options[0]]
+    }
+    lastDefault=options[0]
+  }
   if (!$('config')) window.scrollTo(0,0)
   const chosen=options.includes(previous)?previous:options[0]
   play.innerHTML=`<section class="panel">
@@ -1081,7 +1093,7 @@ function lobby(doc) {
 
 function playerName(color) {
   const player=room.players.find(p=>p.color===color)
-  return player?'@'+player.name:botNames[color]
+  return player?'@'+player.name:personalities[color].name
 }
 
 // SVG angles increase clockwise. The next seat is left of the bottom seat.
@@ -1109,6 +1121,8 @@ function wheel(me,points,winners,match=game,round=room.round+1,nameFor=playerNam
       const a=angle-step/2,b=angle+step/2
       const arc=`M${polar(75,a)} A75 75 0 0 1 ${polar(75,b)} L${polar(30,b)} A30 30 0 0 0 ${polar(30,a)}Z`
       const name=color===me?'You':nameFor(color)
+      const bot=match.bots?.has(color)
+      const face=bot?avatar(color,palette[color]):''
       const total=prior?`(${prior[color]>0?'+':''}${prior[color]})`:''
       const score=over||!hidden?points[i]:''
       const center=Math.abs(x)<0.1
@@ -1120,13 +1134,13 @@ function wheel(me,points,winners,match=game,round=room.round+1,nameFor=playerNam
       return `<g class="slice${i===origin?' self':''}${active?' active':''}" data-color="${color}"
         ${over?'role="button" tabindex="0" aria-pressed="false"':''}
         aria-label="${name} ${total} ${score}${active?' to move':''}${over?', show scoring tokens':''}">
-        <title>${nameFor(color)} ${total}</title>
+        <title>${nameFor(color)}${bot?' · '+personalities[color].role:''} ${total}</title>
         <g class="sector" style="--shift:translate(${x*9}px,${y*9}px)">
           <path d="${arc}" fill="${palette[color]}" stroke="url(#${rim})"/>
           <text x="${x*53}" y="${y*53}" class="score" ${String(score).length>2?'textLength="35" lengthAdjust="spacingAndGlyphs"':''}>${score}</text>
         </g>
         <foreignObject x="${left}" y="${top}" width="${width}" height="40">
-          <div class="seat-name" style="text-align:${align};justify-content:${align}"><span>${name}</span>${prior?` <span class="seat-total">${total}</span>`:''}</div>
+          <div class="seat-name${bot?' bot-seat':''}" style="text-align:${align};justify-content:${align}">${face}<span>${name}</span>${prior?` <span class="seat-total">${total}</span>`:''}</div>
         </foreignObject>
       </g>`
     }).join('')}
@@ -1156,7 +1170,7 @@ function renderExample() {
   const points=scores(match)
   const count=color=>board.filter(cell=>cell.at(-1)===color).length
   $('score-example').innerHTML=`
-    ${wheel('Violet',points,[],match,1,color=>botNames[color])}
+    ${wheel('Violet',points,[],match,1,color=>personalities[color].name)}
     <div class="calculation">
       ${boardView(match,i=>`<span class="cell${board[i].length===2?' full':''}">${token(board[i].at(-1))}</span>`)}
       <svg viewBox="0 0 400 524" aria-hidden="true" fill="none" stroke-width="2.5">

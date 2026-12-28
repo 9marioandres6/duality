@@ -1,6 +1,7 @@
-import {start, colors, captureModes, botLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=23'
+import {chooseBot,observeMove} from './bots.js?v=24'
+import {start, colors, captureModes, botLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=24'
 
-export const roomDefaults={shape:'square',capacity:3,captureMode:'add',botLevel:'advanced',diagonals:true}
+export const roomDefaults={shape:'square',capacity:3,captureMode:'add',botLevel:'basic',diagonals:true}
 export const targets=[6,9,12,15]
 
 export class RoomError extends Error {}
@@ -45,15 +46,31 @@ export function cardSeats(seats,totals) {
   return [...seats].sort((a,b)=>totals[b]-totals[a])
 }
 
-function roomSeed(quick) {
-  // Choose an ordinary replayable opening that matches the example.
-  // Only the introductory round puts Violet first with Coral on the left.
-  const seeds=crypto.getRandomValues(new Uint32Array(quick?128:1))
-  if (!quick) return seeds[0]
-  return seeds.find(seed=>{
-    const {seats,turn}=start(['Violet','Coral','Mint'],false,stream(seed))
-    return seats[turn]==='Violet' && seats[(turn+1)%3]==='Coral'
-  }) ?? seeds[0]
+export function shuffled(items,random=Math.random) {
+  const result=items.slice()
+  for (let i=result.length-1;i>0;i--) {
+    const j=Math.floor(random()*(i+1))
+    ;[result[i],result[j]]=[result[j],result[i]]
+  }
+  return result
+}
+
+function opponents(seed,humans) {
+  const spare=colors.filter(c=>!humans.includes(c))
+  // A separate stream keeps the opponents fixed across restarts and rematches.
+  return shuffled(spare,stream(Math.imul(seed,2654435761)))
+}
+
+function roomSeed(quick,color,intro) {
+  if (!quick) return crypto.getRandomValues(new Uint32Array(1))[0]
+  // The first quick game matches the example. Subsequent games vary the trio.
+  for (const seed of crypto.getRandomValues(new Uint32Array(1024))) {
+    const pair=opponents(seed,[color]).slice(0,2)
+    if (intro && (pair[0]!=='Coral' || pair[1]!=='Mint')) continue
+    const {seats,turn}=start([color,...pair],false,stream(seed))
+    if (seats[turn]===color && (!intro || seats[(turn+1)%3]==='Coral')) return seed
+  }
+  return 121 // Known tutorial opening if no sampled seed matches.
 }
 
 export function archived(fs,db,code,round) {
@@ -94,7 +111,7 @@ export function replay(doc) {
   if (roles ? players.length < humans.length : !doc.started) return {room,game:null}
 
   const random = stream(seed+round)
-  const spare = colors.filter(c=>!humans.includes(c))
+  const spare = doc.botVersion===1 ? opponents(seed,humans) : colors.filter(c=>!humans.includes(c))
   const bots = new Set(roles ? colors.filter((c,i)=>roles[i]==='Random') :
     spare.slice(0,capacity-humans.length))
   const newBoard=rng=>({
@@ -167,9 +184,13 @@ export function replay(doc) {
       room.restartAt=index+1
     }
     const turn=game.seats[game.turn]
-    if (event.kind==='bot' && automatic(game)) playBot()
-    if (event.kind==='move' && color===turn && !automatic(game)) {
-      act(game,event.from,event.to,{capture:event.capture,autoFinish:false})
+    const bot=event.kind==='bot' && automatic(game)
+    if (bot && !doc.botVersion) playBot()
+    else if (bot || (event.kind==='move' && color===turn && !automatic(game))) {
+      const before=game.turn
+      if (act(game,event.from,event.to,{capture:event.capture,autoFinish:false}) && doc.botVersion) {
+        observeMove(game,event,before)
+      }
     }
   }
   upgrade()
@@ -256,7 +277,8 @@ export function commands(fs,db,uid) {
   const handle = name=>fs.doc(db,'sparkHandles','handle-'+name)
   return async data => {
     const quick=data.action==='quick'
-    if (quick) data={action:'create',color:'Violet',botLevel:'basic',size:8}
+    const intro=quick && !data.repeat
+    if (quick) data={action:'create',color:intro?'Violet':shuffled(colors)[0],botLevel:'basic',size:8}
     const {action,name,capacity=roomDefaults.capacity,hidden=false,target=0,
       captureMode=roomDefaults.captureMode,botLevel=roomDefaults.botLevel,diagonals=roomDefaults.diagonals,
       shape=roomDefaults.shape,size=defaultSize(shape)}=data
@@ -354,7 +376,13 @@ export function commands(fs,db,uid) {
           return
         }
         if (action==='bot') {
-          if (room.revision===data.revision && automatic(game)) append({kind:'bot'})
+          if (room.revision!==data.revision || !automatic(game)) return
+          // Store the selected action once. Historical logs without coordinates
+          // still use the original seeded bot implementation during replay.
+          const selected=doc.botVersion===1
+            ? chooseBot(game,stream(doc.seed^Math.imul(round+1,22695477)^Math.imul(room.revision,2654435761)))
+            : {}
+          append({kind:'bot',...selected})
           return
         }
         if (action==='away') {
@@ -380,7 +408,7 @@ export function commands(fs,db,uid) {
         requireThat(colors.includes(data.color),'Choose your color.')
         if (action==='create') {
           requireThat(!doc,'Code collision. Try again.')
-          const seed=roomSeed(quick)
+          const seed=roomSeed(quick,data.color,intro)
           requireThat(Number.isInteger(capacity) && capacity>=3 && capacity<=7 && typeof hidden==='boolean' && typeof diagonals==='boolean','Invalid game settings.')
           requireThat(typeof shape==='string' && Object.hasOwn(boardSizes,shape) && boardSizes[shape].includes(size),'Invalid board shape or size.')
           requireThat(target===0 || targets.includes(target),'Choose a target of 6, 9, 12 or 15.')
@@ -389,7 +417,7 @@ export function commands(fs,db,uid) {
           const board=shape==='honeycomb'?{shape,size,zigzag:true,diagonals:false}:{shape,size,diagonals}
           // A quick match starts in the same write, so nobody can join its bot seats.
           const status=quick?{started:true,version:6,playedAt:timestamp()}:{started:false}
-          tx.set(ref,{capacity,hidden,target,captureMode,botLevel,...board,seed,players:[player],members:[uid],log:[],...status,picks:{[uid]:data.color}})
+          tx.set(ref,{capacity,hidden,target,captureMode,botLevel,botVersion:1,...board,seed,players:[player],members:[uid],log:[],...status,picks:{[uid]:data.color}})
         } else {
           requireThat(available(doc).includes(data.color),'That color was just taken. Choose another.')
           tx.update(ref,{players:[...doc.players,player],members:[...doc.members,uid],picks:{...doc.picks,[uid]:data.color}})

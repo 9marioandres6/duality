@@ -31,9 +31,19 @@ try {
   const quickRef=fs.doc(guest,'sparkRooms',quick)
   const quickData=(await fs.getDoc(quickRef)).data()
   assert.equal(replay(quickData).game.bots.size,2)
+  assert.equal(quickData.botVersion,1)
+  await assertFails(fs.updateDoc(quickRef,{botVersion:2}))
+  for(const invalid of [{},{from:null,to:64},{from:3,to:4,capture:'move'}]) {
+    await assertFails(fs.updateDoc(quickRef,{playedAt:fs.serverTimestamp(),
+      log:[{kind:'bot',rules:7,uid:'guest',...invalid}]}))
+  }
   await assertFails(fs.getDoc(fs.doc(db.bob,'sparkRooms',quick)))
   await assertFails(fs.updateDoc(quickRef,{botLevel:'advanced'}))
   await guestCommand({action:'move',code:quick,revision:0,round:0,from:null,to:27})
+  await guestCommand({action:'bot',code:quick,round:0,revision:1})
+  const recorded=(await fs.getDoc(quickRef)).data().log.at(-1)
+  assert.equal(recorded.kind,'bot')
+  assert.ok(Number.isInteger(recorded.to))
   await guestCommand({action:'rename',name:'guest_registered'})
   await guestCommand({action:'away',code:quick,round:0})
   const invalid=fs.writeBatch(guest)
@@ -169,7 +179,7 @@ try {
   assert.equal(valid.diagonals,false)
   assert.equal(valid.zigzag,true)
   await send('eve','leave',{code:original})
-  for (const invalid of [{captureMode:'other'},{botLevel:'expert'},{diagonals:'no'},{shape:'disk'},
+  for (const invalid of [{botVersion:2},{captureMode:'other'},{botLevel:'expert'},{diagonals:'no'},{shape:'disk'},
     {size:4},{size:12},{diagonals:true},{zigzag:false},{shape:'square',size:4}]) {
     const batch=fs.writeBatch(db.eve)
     batch.set(fixed,{...valid,...invalid})

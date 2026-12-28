@@ -1,14 +1,14 @@
-import {shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=24'
-import {moves, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, botLevels, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=24'
-import {setupAnalytics,observeRound,settings} from './analytics.js?v=24'
-import {personalities} from './bots.js?v=24'
-import {avatar} from './portraits.js?v=24'
-import {isSolo,openSoloStore} from './solo.js?v=24'
+import {shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=25'
+import {moves, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, botLevels, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=25'
+import {setupAnalytics,observeRound,settings} from './analytics.js?v=25'
+import {personalities} from './bots.js?v=25'
+import {avatar} from './portraits.js?v=25'
+import {isSolo,openSoloStore} from './solo.js?v=25'
 
 let track=()=>{}, acceptNotice=()=>{}
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('brand') && location.search!=='?v=24') location.replace('/?v=24')
+if (!$('brand') && location.search!=='?v=25') location.replace('/?v=25')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#3478fa', Pink:'#ffaddf', Lime:'#aff16a'}
 
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''

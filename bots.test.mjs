@@ -87,3 +87,55 @@ test('lookahead and memory do not mutate real moves and all variants finish lega
     }
   }
 })
+
+// Positions use the scoring ring, not fixed colors. The symbols M, L and R
+// mean our seat, the positive left neighbor and the negative right neighbor.
+function position(rows,me,level,shape='square',diagonals=true,mode='add') {
+  const seats=[me,...colors.filter(c=>c!==me).slice(0,2)]
+  const board=rows.join('').split('').map(cell=>{
+    if (cell==='.') return []
+    if (cell==='#') return [seats[2],me]
+    return [seats['MLR'.indexOf(cell)]]
+  })
+  return {...start(seats,false,()=>0,0,mode,level,diagonals,shape,6),board,turn:0,seats}
+}
+function exits(game,turn) {
+  return moves({...game,turn}).filter(move=>move.from===null).map(move=>move.to)
+}
+for (const level of botLevels) {
+  test(level+' blocks the last right exit before capturing, but preserves the identical left exit',()=>{
+    for (const me of colors) for (const [shape,diagonals] of [['square',true],['square',false],['honeycomb',false]]) {
+      const trap=position(['RR....','MMM...','......','......','......','.....L'],me,level,shape,diagonals)
+      const free=position(['LL....','MMM...','......','......','......','.....R'],me,level,shape,diagonals)
+      assert.deepEqual(exits(trap,2),[2])
+      assert.ok(moves(trap).some(move=>move.capture==='add'))
+      for(const roll of [0.01,0.5,0.95]) {
+        const block=chooseBot(trap,()=>roll)
+        assert.deepEqual(block,{from:null,to:2})
+        assert.deepEqual(exits(simulate(trap,block),2),[])
+        const other=chooseBot(free,()=>roll)
+        assert.deepEqual(exits(simulate(free,other),1),[2])
+      }
+    }
+  })
+
+  test(level+' vacates the left player’s blocked exit instead of adding a stack from the same source',()=>{
+    for (const me of colors) {
+      const game=position(['L#....','MR....','M.....','M.....','......','......'],me,level,'square',false,'choose')
+      const add=moves(game).find(m=>m.capture==='add' && m.to===7)
+      assert.deepEqual(exits(simulate(game,add),1),[])
+      const move=chooseBot(game,()=>0.5)
+      assert.deepEqual(move,{from:6,to:7,capture:'move'})
+      assert.deepEqual(exits(simulate(game,move),1),[6])
+    }
+  })
+
+  test(level+' advances toward the right opponent before contact is possible',()=>{
+    for(const me of colors) {
+      const game=position(['R.....','......','...M..','......','......','.....L'],me,level)
+      const reversed=position(['L.....','......','...M..','......','......','.....R'],me,level)
+      assert.equal(chooseBot(game,()=>0.5).to,8)
+      assert.equal(chooseBot(reversed,()=>0.5).to,22)
+    }
+  })
+}

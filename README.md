@@ -162,17 +162,33 @@ There is no adjustment based on scores between rounds.
 | Pinky | Gambler | Takes more risks while behind |
 | Lime | Explorer | Spreads into open territory |
 
-Basic rates immediate moves and varies its choices. Medium also evaluates space,
-exposure, survival and a possible reply. Advanced simulates multiple replies,
-protects mobile anchors and searches a bounded tree near the end. Predictions
-use capture and contact frequencies from the current round only. Calculations run
-in the browser. No player data is used by the self-play trainer.
+All seven styles evaluate territory. During the opening, bots look for ways to
+pin the right neighbor against an edge and keep the left neighbor's paths open.
+Each candidate gets a new map of empty spaces up to four steps from live tokens.
+Equally close seats share the space. Stacks and eliminated tokens block paths.
+A bot values closing the last route even if a capture is available. A winning
+move still takes priority, and the weight of territory fades as the board fills.
 
-To run the tournament use `node tools/tournament.mjs 500 271828`. Each of
-500 starting positions is played three times to rotate each difficulty through
-every seat. Equal winners share the win. In 1,500 games with 2,500 seats per
-level, Basic earned 13.7%, Medium 20.6% and Advanced 25.7% of possible wins
-per seat. These are mixed-size, bot-only comparisons, not human win rates.
+Basic varies its choices among nearby alternatives. Medium also evaluates a
+reply from the next seat's perspective. Advanced checks whether the advantage
+lasts through multiple replies and searches a bounded tree near the end.
+Predictions use capture and contact frequencies from the current round only.
+Calculations run in the browser. No player data is used for self-play.
+
+Run `node tools/tournament.mjs 150 169487` to rotate the levels through each
+seat in 150 starting positions. In 450 games with 750 seats per level, Basic,
+Medium and Advanced earned 13.2%, 20.5% and 26.3% wins per seat respectively.
+Ties split the win equally. These are bot-only comparisons.
+
+For a paired comparison, run
+`node tools/compare-bots.mjs /path/to/previous/public/bots.js` with the previous
+release's game.js alongside its bots.js. Against release c102a44, the current
+Advanced bots earned 74.9% of the wins across 300 pairs of games. Each pair
+swaps engines between seats with the same starting position and random streams.
+After three moves per seat on average, the left neighbor had 1.26 more open
+placements than the right for the revised bots, versus 1.26 fewer for the
+previous bots. The opening measurement excludes games already over.
+
 `node tools/tournament.mjs train` tries paired changes to four scoring weights
 and evaluates the resulting candidate on separate seeds. It prints results
 without changing production. Recheck the level ordering before adopting weights.

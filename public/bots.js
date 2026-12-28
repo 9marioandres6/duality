@@ -1,4 +1,4 @@
-import {geometry,moves,scores,simulate} from './game.js?v=24'
+import {geometry,moves,scores,simulate} from './game.js?v=25'
 
 // Preferences influence tradeoffs at all three strengths. No private player data.
 export const personalities={
@@ -49,6 +49,91 @@ function unique(legal) {
   })
 }
 
+// The first few available placements matter most. A player with no way
+// to expand may still capture, but the resulting stack cannot spread.
+function routes(count) {
+  return count?50+6*count+10*Math.min(3,count):0
+}
+
+// Split contested cells between the closest seats. Only the scoring neighbors
+// directly change our score, but we also need room to avoid being boxed in.
+const shareTables=new Map()
+function territoryShares(seats,me,left,right) {
+  const key=(1<<seats)|me
+  if (shareTables.has(key)) return shareTables.get(key)
+  const shares=new Float64Array(1<<seats)
+  for (let mask=1;mask<shares.length;mask++) {
+    let count=0
+    for (let m=mask;m;m&=m-1) count++
+    shares[mask]=((mask&left?1:0)-(mask&right?1.25:0)+(mask&me?0.42:0))/count
+  }
+  shareTables.set(key,shares)
+  return shares
+}
+
+// Flood the empty board outward from every movable token simultaneously.
+// A bit per seat lets equally close players share territory without counting
+// the same destination twice. A covered token can neither spread nor be crossed.
+const reachWeight=[0,1,0.85,0.65,0.4]
+function territory(game,seat=game.turn) {
+  const {board,seats,eliminated}=game
+  const {neighbors}=geometry(game)
+  const n=seats.length, length=board.length
+  const me=1<<seat, left=1<<((seat+1)%n), right=1<<((seat+n-1)%n)
+  const cells=new Int16Array(length)
+  for (let i=0;i<length;i++) {
+    const cell=board[i]
+    if (!cell.length) continue
+    cells[i]=cell.length===1 && !eliminated.has(cell[0]) ? 1<<seats.indexOf(cell[0]) : -1
+  }
+  const owner=new Int16Array(length),distance=new Uint8Array(length),queue=new Uint8Array(length)
+  const shares=territoryShares(n,me,left,right)
+  // Only empty neighbors are expansion routes. Capturing a single instead
+  // creates a permanent wall, and Move also vacates the source square.
+  function evaluate(move) {
+    owner.set(cells)
+    if (move) {
+      owner[move.to]=move.capture?-1:me
+      if (move.capture==='move') owner[move.from]=0
+    }
+    let end=0,own=0,positive=0,negative=0,area=0
+    distance.fill(0)
+    for (let i=0;i<length;i++) if (owner[i]>0) queue[end++]=i
+    for (let at=0;at<end;at++) {
+      const i=queue[at],d=distance[i],mask=owner[i]
+      if (d) {
+        area+=shares[mask]*reachWeight[d]
+        if (d===1) {
+          if (mask&left) positive++
+          if (mask&right) negative++
+          if (mask&me) own++
+        }
+        if (d===reachWeight.length-1) continue
+      }
+      for (const j of neighbors[i]) {
+        if (!owner[j]) {
+          owner[j]=mask
+          distance[j]=d+1
+          queue[end++]=j
+        } else if (distance[j]===d+1) owner[j]|=mask
+      }
+    }
+    const score=routes(positive)-1.25*routes(negative)+0.52*routes(own)+area*5
+    return {score,negative}
+  }
+  const before=evaluate()
+  return {
+    score:before.score,
+    change(move) {
+      const after=evaluate(move)
+      // When either move seals a pocket, keep an extra live token on the
+      // board rather than spending the opening turn on a single capture.
+      const seal=!move.capture && before.negative>0 && after.negative===0
+      return after.score-before.score+(seal?36:0)
+    }
+  }
+}
+
 function rank(game,legal,random,tuning,forecast=false) {
   const {board,seats,turn,botLevel,target}=game
   const n=seats.length,me=seats[turn],left=(turn+1)%n,right=(turn+n-1)%n
@@ -65,6 +150,9 @@ function rank(game,legal,random,tuning,forecast=false) {
     else if (cell.length===1 && cell[0]===me) singles++
   }
   const late=empty<=Math.max(4,n) || (target>0 && Math.max(...points)>=target-2)
+  // Forecasts use the acting seat’s scoring neighbors, just like real turns.
+  const influence=late?null:territory(game)
+  const early=Math.min(1,empty/board.length*1.6)
   const candidates=unique(legal).map(move=>{
     const victim=board[move.to][0]
     const changes=points.slice()
@@ -119,6 +207,10 @@ function rank(game,legal,random,tuning,forecast=false) {
       if (late) value+=swing*7
       if (!victim && threat && target && changes[left]===target-1) value-=60
     }
+    if (influence) {
+      value+=influence.change(move)*early
+      if (victim) value-=empty/board.length*14
+    }
     if (forecast) value+=(appetite-0.5)*(victim?20:enemy*3)
     else value+=(random()-0.5)*((basic?22:botLevel==='medium'?13:2)+variance*2)
     // A direct win takes precedence even for the most adventurous personality.
@@ -152,14 +244,20 @@ export function chooseBot(game,random=Math.random,tuning=weights) {
   if (first.value>=40000 || ranked.length===1) return first.move
   if (game.botLevel==='basic') {
     const safe=ranked.filter(c=>c.value>-40000)
-    if (safe.length && random()<0.14) return safe[Math.floor(random()*safe.length)].move
+    if (safe.length && random()<0.14) {
+      const close=safe.filter(c=>first.value-c.value<12)
+      return close[Math.floor(random()*close.length)].move
+    }
     return first.move
   }
   const advanced=game.botLevel==='advanced'
   const seat=game.turn,style=personalities[game.seats[seat]]??{}
-  const late=advanced && (game.board.filter(c=>!c.length).length<=4 ||
+  const empty=game.board.filter(c=>!c.length).length
+  const late=advanced && (empty<=4 ||
     (game.target && Math.max(...scores(game))>=game.target-1))
   const depth=advanced?(style.plan?4:2):1
+  const early=advanced && !late?Math.min(1,empty/game.board.length*1.6):0
+  const position=early?territory(game,seat).score:0
   let best=-Infinity,chosen=first.move
   for (const {move,value} of ranked.slice(0,advanced?6:3)) {
     let child=simulate(game,move)
@@ -171,7 +269,9 @@ export function chooseBot(game,random=Math.random,tuning=weights) {
       child=simulate(child,reply.move)
     }
     const projected=outcome(child,seat)
-    const total=child.over?projected:value+projected*(advanced?0.38:0.24)
+    // Check whether the corridor still exists after the predicted replies.
+    const lasting=early && !child.over ? (territory(child,seat).score-position)*early : 0
+    const total=child.over?projected:value+projected*(advanced?0.38:0.24)+lasting*0.55
     if (total>best) {best=total;chosen=move}
   }
   return chosen

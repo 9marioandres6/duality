@@ -1,4 +1,4 @@
-import {start, colors, captureModes, botLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=22'
+import {start, colors, captureModes, botLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=23'
 
 export const roomDefaults={shape:'square',capacity:3,captureMode:'add',botLevel:'advanced',diagonals:true}
 export const targets=[6,9,12,15]
@@ -183,7 +183,7 @@ export function replay(doc) {
 // Active and finished games share a single, newest-first list.
 export function roomCards(rooms,limit) {
   const entries=[...rooms].filter(([,entry])=>entry.game && entry.totals)
-  const recent=entry=>entry.doc.playedAt?.toMillis?.()??0
+  const recent=entry=>entry.doc.playedAt?.toMillis?.()??(Number.isFinite(entry.doc.playedAt)?entry.doc.playedAt:0)
   entries.sort((a,b)=>recent(b[1])-recent(a[1]))
   return {visible:entries.slice(0,limit),hasMore:entries.length>limit}
 }
@@ -315,6 +315,15 @@ export function commands(fs,db,uid) {
       })
       if (action==='start') {
         requireThat(doc && !doc.started && doc.members[0]===uid,'Only the host can start.')
+        // Recheck membership inside this transaction. A concurrent join causes
+        // a retry and starts an ordinary shared game instead of dropping a guest.
+        if (data.localIfAlone && doc.members.length===1 && doc.players.length===1) {
+          const user=(await tx.get(profile)).data()
+          requireThat(user?.room===code,'Room changed.')
+          tx.delete(ref)
+          tx.update(profile,{room:null,round:0})
+          return {solo:doc}
+        }
         tx.update(ref,{started:true,version:6,playedAt:timestamp()})
         return
       }

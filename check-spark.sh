@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -eu
-node --test game.test.mjs spark.test.mjs analytics.test.mjs
+node --test game.test.mjs spark.test.mjs analytics.test.mjs solo.test.mjs
 temp=$(mktemp -d)
 cp rules-check.mjs "$temp/"
 mkdir "$temp/public"

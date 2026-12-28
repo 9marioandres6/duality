@@ -53,7 +53,7 @@ body:has(.landing) {
 #play:has(.landing) {position:relative;isolation:isolate;overflow:hidden;padding:78px 24px 90px}
 #play:has(.landing)::before {
   content:'';position:absolute;top:56%;left:50%;height:min(100%,198vw,1040px);aspect-ratio:941/1672;
-  transform:translate(-50%,-50%) rotate(-11deg) scale(1.2);background:url('landing.webp?v=22') center/contain no-repeat;
+  transform:translate(-50%,-50%) rotate(-11deg) scale(1.2);background:url('landing.webp?v=23') center/contain no-repeat;
   mask-image:linear-gradient(transparent,#000 6%,#000 94%,transparent),linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);
   mask-composite:intersect;z-index:-2;opacity:.84
 }
@@ -416,3 +416,9 @@ button.text-link:hover {background:none;color:white}
 .privacy-setting {padding:14px;margin-top:16px;border-radius:12px;background:#151329}
 .privacy-setting p {font-size:14px;color:#ddd8ee}
 #privacy-analytics {color:#dbcaff;border-color:#8c83b470;margin-top:10px;font-size:14px}
+
+.solo-choice {justify-content:center;margin:10px auto 18px;gap:11px;text-align:left;font-weight:600}
+.solo-choice small {display:block;font-size:13px;letter-spacing:0;text-transform:none;font-weight:400}
+.solo-choice input {width:22px;height:22px}
+#connection {color:#d5cced;padding:12px;font-size:15px;background:#15122bea;border-radius:15px;margin-top:12px}
+#reconnect {padding:4px 8px;color:#ccbbff;text-decoration:underline}

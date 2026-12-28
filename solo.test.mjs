@@ -1,0 +1,87 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {readFile} from 'node:fs/promises'
+import {soloTurn,isSolo} from './public/solo.js'
+import {automatic,replay,finalScores,standings,roomCards} from './public/spark.js'
+
+const player='local-player'
+function client(){
+  let record
+  const state=()=>replay(record.doc)
+  async function send(action,fields={}) {
+    const data={action,code:record?.id,revision:record?.doc.log.length,round:record?.doc.round??0,...fields}
+    record=await soloTurn(player,'you',structuredClone(record),data)
+    return record
+  }
+  return {state,send}
+}
+
+test('solo quick start, saved moves, stale tabs, pause, restart and identity isolation',async()=>{
+  const {send,state}=client()
+  const first=await send('quick')
+  assert.ok(isSolo(first.id))
+  assert.ok(!isSolo(first.id.slice(5)))
+  assert.equal(state().room.botLevel,'basic')
+  assert.equal(state().game.bots.size,2)
+  assert.equal(state().game.seats[state().game.turn],'Violet')
+  const moved=await send('move',{from:null,to:0})
+  assert.deepEqual(state().game.board[0],['Violet'])
+  assert.ok(automatic(state().game))
+  assert.deepEqual(await send('bot',{revision:0}),moved)
+  const bot=await send('bot')
+  assert.deepEqual(await send('bot',{revision:1}),bot)
+  await assert.rejects(soloTurn('other','different',bot,{code:bot.id,action:'open'}),/unavailable/)
+  await send('away')
+  assert.ok(!automatic(state().game))
+  await send('open')
+  assert.ok(automatic(state().game))
+  await send('restart')
+  assert.deepEqual(state().game.board,replay(first.doc).game.board)
+})
+
+for(const [shape,capacity,captureMode,botLevel] of [['square',3,'move','basic'],['honeycomb',7,'choose','advanced'],['square',5,'add','medium']]) {
+  test('saved solo '+shape+' with '+capacity+' seats keeps settings and counts completed rounds once',async()=>{
+    const {send,state}=client()
+    const settings={shape,capacity,captureMode,botLevel,size:6,diagonals:false,target:6,hidden:true}
+    const initial=await send('create',{...settings,color:'Pink'})
+    assert.equal(state().game.bots.size,capacity-1)
+    await send('auto',{enabled:true})
+    await send('away')
+    let finished
+    for(let i=0;i<110 && !state().game.over;i++) {
+      assert.ok(automatic(state().game))
+      finished=await send('bot')
+    }
+    const result=finalScores(state().game)
+    assert.ok(result)
+    await send('open')
+    assert.equal((await send('leave')).id,initial.id)
+    await send('open')
+    const next=await send('again')
+    for (const [key,value] of Object.entries(settings)) assert.equal(state().room[key],value)
+    assert.equal(next.history.length,1)
+    assert.deepEqual(next.history[0].result,result)
+    assert.deepEqual(finalScores(replay(finished.doc).game),result)
+    assert.equal(state().game.auto.size,0)
+    assert.equal(standings(next.doc,state(),next.history,{},next.id,player).earned,result.Pink)
+    await assert.rejects(send('bot',{round:0}),/Round changed/)
+  })
+}
+test('local and online rooms are sorted together by activity',()=>{
+  const rooms=new Map([['web',{game:{},totals:{},doc:{playedAt:{toMillis:()=>123}}}],
+    ['solo-012345',{game:{},totals:{},doc:{playedAt:124}}]])
+  assert.equal(roomCards(rooms,1).visible[0][0],'solo-012345')
+  rooms.get('web').doc.playedAt={toMillis:()=>125}
+  assert.equal(roomCards(rooms,1).visible[0][0],'web')
+})
+
+test('all versioned shell assets are available to the offline worker',async()=>{
+  const worker=await readFile('public/sw.js','utf8')
+  const sources=await Promise.all(['index.html','app.js','solo.js','spark.js','style.css'].map(path=>readFile('public/'+path,'utf8')))
+  const version=worker.match(/\?v=(\d+)/)[1]
+  for (const [,file,release] of sources.join('\n').matchAll(/([\w.]+)\?v=(\d+)/g)) {
+    assert.ok(worker.includes("'"+file+"'"),file)
+    assert.equal(release,version,file)
+    await readFile('public/'+file)
+  }
+})

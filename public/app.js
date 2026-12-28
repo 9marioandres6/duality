@@ -1,17 +1,22 @@
-import {commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=22'
-import {moves, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, botLevels, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=22'
-import {setupAnalytics,observeRound,settings} from './analytics.js?v=22'
+import {commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=23'
+import {moves, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, botLevels, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=23'
+import {setupAnalytics,observeRound,settings} from './analytics.js?v=23'
+
+import {isSolo,openSoloStore} from './solo.js?v=23'
 
 let track=()=>{}, acceptNotice=()=>{}
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('brand') && location.search!=='?v=22') location.replace('/?v=22')
+if (!$('brand') && location.search!=='?v=23') location.replace('/?v=23')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#3478fa', Pink:'#ffaddf', Lime:'#aff16a'}
 
 const botNames = {Pink:'Pinky', Violet:'Vio', Gold:'Golden', Lime:'Lime', Blue:'Bluemoon', Coral:'Coral', Mint:'Minty'}
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''
 const play = $('play')
-let uid, profile, db, fs, sendCommand, anonymous
+let uid, profile, db, fs, cloudCommand, anonymous
+let soloStore,offlineMode=false
+const lastPlayer='duality.lastPlayer'
+const offline=()=>offlineMode || !navigator.onLine
 let stopProfile, stopRooms, stopPreview, noticeTimer, loadTimer, nameTimer
 const rooms=new Map(), archives=new Map()
 let savingName=false, receivedRooms=false
@@ -318,6 +323,8 @@ function failure(err) {
 }
 function disconnect() {
   finishQuickStart()
+  soloStore?.close()
+  soloStore=cloudCommand=null
   clearTimeout(loadTimer)
   clearTimeout(nameTimer)
   savingName=false
@@ -344,6 +351,79 @@ function disconnect() {
   document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close())
   notice('')
 }
+// Only the local record changes during solo play. The Firestore profile continues
+// to represent the player's online room and never receives local scores or IDs.
+function receiveSolo(saved,observe=false) {
+  const {id,doc,history,revision}=saved
+  if (!isSolo(id) || doc.members.length!==1 || doc.members[0]!==uid) return
+  const previous=rooms.get(id)
+  if (previous?.revision>=revision) return
+  const entry={...replay(doc),doc,history,revision}
+  entry.room.players[0].name=profile.name
+  Object.assign(entry,standings(doc,entry,history,profile,id,uid))
+  if (observe) observeRound(previous,entry,true,track)
+  clearTimeout(previous?.timer)
+  rooms.set(id,entry)
+  scheduleBot(id,entry)
+  if (id===code) showActive()
+  else updateCards(id)
+  updatePoints()
+}
+async function loadSolo(current) {
+  try {
+    const store=await openSoloStore(uid,saved=>{
+      if (current===session) receiveSolo(saved)
+    })
+    if (current!==session) return store.close()
+    soloStore=store
+    const records=await store.list()
+    if (current!==session) return
+    for (const saved of records) {
+      try { receiveSolo(saved) }
+      catch { notice('A saved solo game could not be restored.') }
+    }
+  } catch {
+    if (current===session) notice('Enable browser storage to play solo games.')
+  }
+}
+
+function switchRoom(id,landing=false) {
+  stopPreview?.()
+  stopPreview=null
+  $('rematch').close()
+  room=game=selected=reviewed=null
+  $('room-number').textContent=''
+  code=id
+  window.scrollTo(0,0)
+  if (code) showActive()
+  else if (quickStart) loading()
+  else home(landing && location.hash!=='#/main')
+}
+
+async function sendCommand(data) {
+  const current=session
+  const creating=data.action==='quick' || (data.action==='create' && data.solo)
+  if (!creating && !isSolo(data.code)) {
+    if (!cloudCommand || !navigator.onLine) throw new RoomError('Connect to the internet to use online rooms and profiles.')
+    const result=await cloudCommand(data)
+    if (!result?.solo || current!==session) return result
+    // The server closed a lobby with just its host. A late join would have
+    // resulted in a shared start instead. Reuse the host's exact settings.
+    const doc=result.solo
+    data={...doc,action:'create',color:doc.picks[uid],solo:true}
+  }
+  if (!soloStore) throw new RoomError('Enable browser storage to play solo games.')
+  const saved=await soloStore.send(profile.name,data)
+  if (current!==session) return
+  receiveSolo(saved,true)
+  if (data.action==='quick' || data.action==='create' || data.action==='open') {
+    switchRoom(saved.id)
+  } else if (data.action==='away' || data.action==='leave') {
+    switchRoom(profile.room)
+  }
+  return saved.id
+}
+
 async function send(action,params={}) {
   if (busy || leaving) return
   const current=session
@@ -422,6 +502,7 @@ function scheduleBot(id,entry) {
       await sendCommand({action:'bot',code:id,round:room.round,revision:room.revision})
     } catch(err) {
       if (rooms.get(id)===entry) failure(err)
+      if (isSolo(id)) return
     }
     if (rooms.get(id)===entry) scheduleBot(id,entry)
   },botDelay(room.round)+rank*400)
@@ -486,7 +567,7 @@ function nextRoundLabel(button,requester) {
 
 function showActive() {
   const entry=rooms.get(code)
-  const viewed=profile.round??0
+  const viewed=isSolo(code)?entry?.room.round:(profile.round??0)
   if (!entry || entry.room.round<viewed || entry.history.length<viewed ||
       (entry.room.round>viewed && !entry.history[viewed])) return loading()
   const state=entry.history[viewed]?.state ?? entry
@@ -512,8 +593,9 @@ function updatePoints() {
   const entries=[...rooms.values()]
   const ready=receivedRooms && entries.every(entry=>entry.totals)
   const total=ready?entries.reduce((sum,r)=>sum+r.earned,profile.points):'…'
-  $('points').textContent=total+' career points'
-  if ($('career')) $('career').textContent=total+' career points'
+  const label=total+(offlineMode?' solo points on this device':' career points')
+  $('points').textContent=label
+  if ($('career')) $('career').textContent=label
 }
 
 // Each archived log is fetched and replayed once per session, never per bot move.
@@ -581,7 +663,7 @@ function watchRooms(current) {
     }
     // If another player already deleted our active room, clear the stale
     // profile link. The transaction rechecks the room before writing.
-    if (!receivedRooms && code && !rooms.has(code)) cleanup(code)
+    if (!receivedRooms && code && !isSolo(code) && !rooms.has(code)) cleanup(code)
     if (!snap.metadata?.fromCache) synced=true
     receivedRooms=true
     updatePoints()
@@ -599,6 +681,10 @@ function accountState(user) {
 function showIdentity() {
   const area=$('identity')
   if (!area) return
+  if (offlineMode) {
+    area.innerHTML='<h2>Solo games</h2>'
+    return
+  }
   if (!anonymous || !/^anonymous_\d{6}$/.test(profile.name)) {
     area.innerHTML='<h2>Hello, <span id="greeting"></span></h2>'
     $('greeting').textContent='@'+profile.name
@@ -631,12 +717,28 @@ function showIdentity() {
   $('guest-name').onsubmit=event=>{event.preventDefault();save()}
 }
 
-function signIn(user,fromGuest) {
+function selectPlayer(user) {
   uid=user.uid
   agreed=false
   try { agreed=localStorage.getItem(agreementKey())==='yes' } catch {}
   renderAgreement()
-  sendCommand=commands(fs,db,uid)
+}
+
+function firstScreen(fromGuest) {
+  const saved=history.state?.dualityRoom
+  const resume=isSolo(saved) && rooms.has(saved)
+  let landing=!fromGuest && !offlineMode
+  try {
+    const seen='entered/'+uid
+    if (sessionStorage.getItem(seen)) landing=false
+    sessionStorage.setItem(seen,'yes')
+  } catch {}
+  switchRoom(resume?saved:profile.room,landing)
+}
+
+function signIn(user,fromGuest) {
+  selectPlayer(user)
+  cloudCommand=commands(fs,db,uid)
   accountState(user)
   watchPhoto(uid)
   const current=session
@@ -649,31 +751,16 @@ function signIn(user,fromGuest) {
       if (next.legacy===undefined) return await sendCommand({action:'migrate'})
       const previous=profile
       profile=next
-      if(!stopRooms) watchRooms(current)
-      if(previous && previous.room===profile.room && previous.round===profile.round) {
+      if (!previous) {
+        try { localStorage.setItem(lastPlayer,uid) } catch {}
+        await loadSolo(current)
+        if (current!==session) return
+        watchRooms(current)
+        firstScreen(fromGuest)
+      } else if (isSolo(code) || (previous.room===profile.room && previous.round===profile.round)) {
         showIdentity()
         updateCards()
-        return
-      }
-      stopPreview?.()
-      stopPreview=null
-      $('rematch').close()
-      room=game=selected=null
-      $('room-number').textContent=''
-      code=profile.room
-      // A room opened from a long card list should start with the ring in view.
-      window.scrollTo(0,0)
-      let landing=!previous && !code && !fromGuest
-      if (!previous) {
-        try {
-          const seen='entered/'+uid
-          if (sessionStorage.getItem(seen)) landing=false
-          sessionStorage.setItem(seen,'yes')
-        } catch {}
-      }
-      if (code) showActive()
-      else if (quickStart) loading()
-      else home(landing && location.hash!=='#/main')
+      } else switchRoom(profile.room)
     } catch(err) { if(current===session) recover(err) }
   },err=>{ if(current===session) recover(err) })
 }
@@ -736,8 +823,9 @@ function updateCards(changed) {
       card.id='card-'+id
       card.className='room-card'
       card.dataset.room=id
-      card.innerHTML=`<span class="card-header"><b>Room ${id}</b><small></small></span>
+      card.innerHTML=`<span class="card-header"><b>${isSolo(id)?'Solo · '+id.slice(5):'Room '+id}</b><small></small></span>
         <span class="stats"></span>`
+      if (isSolo(id)) card.title='Saved on this device'
       card.onclick=()=>send('open',{code:id})
       list.append(card)
     }
@@ -755,6 +843,18 @@ function updateCards(changed) {
   updateInvitation()
 }
 
+function networkControls() {
+  if ($('join')) $('join').hidden=offline()
+  if ($('connection')) $('connection').hidden=!offline()
+  const solo=$('solo')
+  if (solo) {
+    if (offline()) solo.checked=true
+    solo.disabled=offline()
+  }
+}
+window.addEventListener('offline',networkControls)
+window.addEventListener('online',networkControls)
+
 function home(landing=false) {
   if (history.state?.dualityRoom && !landing) history.back()
   else history.replaceState(null,'',landing?location.pathname+location.search:'#/main')
@@ -768,6 +868,7 @@ function home(landing=false) {
       </svg> How to play</button>`
       :`<div id="identity"></div><p id="career"></p>`}
     <button id="new" class="primary"><span aria-hidden="true">＋</span> Create Room</button>
+    <div id="connection" hidden>Offline · Solo games only${offlineMode?'<button id="reconnect">Reconnect</button>':''}</div>
     <form class="field" id="join">
       <input aria-label="Room code" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Enter room code" autocomplete="off">
       <button aria-label="Join room" title="Join room">→</button>
@@ -787,6 +888,8 @@ function home(landing=false) {
     updateCards()
     updatePoints()
   }
+  networkControls()
+  if ($('reconnect')) $('reconnect').onclick=()=>location.reload()
   $('new').onclick=()=>configure()
   const input=$('join').querySelector('input')
   input.oninput=()=>input.value=input.value.replace(/\D/g,'')
@@ -915,7 +1018,9 @@ function configure(invite,options=colors,previous,settings) {
           </div>
         </fieldset>
         <label class="toggle"><input type="checkbox" name="hide"> Hide scores until the end</label>
-        </details>`}
+        </details>
+        <label class="toggle solo-choice"><input type="checkbox" name="solo" id="solo">
+          <span>Bots only <small>Saved on this device</small></span></label>`}
       <button class="primary">${invite?'Join room':'Create Room'}</button>
       <p class="agreement" id="room-notice">${$('play-notice').innerHTML}</p>
     </form></section>`
@@ -924,6 +1029,7 @@ function configure(invite,options=colors,previous,settings) {
   $('back').onclick=()=>home()
   const fields=$('config').elements
   if(!invite) {
+    networkControls()
     setupBoard(fields)
     $('config').onchange=event=>{
       $('target-control').hidden=fields.condition.value!=='points'
@@ -935,7 +1041,7 @@ function configure(invite,options=colors,previous,settings) {
     if (busy || leaving) return
     const color=fields.color.value
     if (invite) send('join',{code:invite,color})
-    else send('create',{capacity:Number(fields.count.value),hidden:fields.hide.checked,color,
+    else send('create',{solo:fields.solo.checked || offline(),capacity:Number(fields.count.value),hidden:fields.hide.checked,color,
       shape:fields.shape.value,size:Number(fields.size.value),
       diagonals:fields.diagonals.checked,botLevel:fields.botLevel.value,captureMode:fields.captureMode.value,target:fields.condition.value==='points'?Number(fields.target.value):0})
   }
@@ -962,7 +1068,7 @@ function lobby(doc) {
     try { await navigator.clipboard.writeText(code); notice('Code copied') }
     catch { prompt('Copy room code',code) }
   }
-  if ($('start')) $('start').onclick=()=>send('start')
+  if ($('start')) $('start').onclick=()=>send('start',{localIfAlone:true})
   $('leave').onclick=leaveRoom
 }
 
@@ -1124,7 +1230,7 @@ function draw(animate=false,finishedNow=false) {
   const auto=game.auto.has(me)
   const {sources,destinations}=boardActions(seats[turn]===me && !auto?moves(game):[],selected)
   const waiting=paused(game)
-  $('room-number').textContent='/ '+code
+  $('room-number').textContent=isSolo(code)?'/ Solo':'/ '+code
   const winners=winnerColors(game,points)
   // Keep the controls mounted while the board changes. A bot move can
   // arrive between pointer-down and pointer-up, especially on touch screens.
@@ -1233,6 +1339,9 @@ async function connect() {
   const auth = authSDK.getAuth(firebaseApp)
   authSDK.onAuthStateChanged(auth,user=>{
     if (user?.uid && user.uid===uid) return accountState(user)
+    if (!user) {
+      try { localStorage.removeItem(lastPlayer) } catch {}
+    }
     if (!user && uid) history.replaceState(null,'',location.pathname+location.search)
     const fromGuest=!!uid && anonymous && user && !user.isAnonymous
     disconnect()
@@ -1314,4 +1423,24 @@ async function connect() {
   }
 }
 
-connect().catch(recover)
+async function startOffline() {
+  offlineMode=true
+  disconnect()
+  let player
+  try { player=localStorage.getItem(lastPlayer) } catch {}
+  selectPlayer({uid:player || 'offline'})
+  profile={name:'you',points:0,room:null,legacy:null}
+  portraits.set(uid,{photo:null,stop(){}})
+  $('register').hidden=$('logout').hidden=$('account').hidden=true
+  const analytics=setupAnalytics({options:{}})
+  acceptNotice=analytics.acceptNotice
+  receivedRooms=true
+  await loadSolo(session)
+  firstScreen(false)
+}
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(()=>console.warn('Offline reload unavailable.'))
+}
+if (navigator.onLine) connect().catch(startOffline)
+else startOffline()

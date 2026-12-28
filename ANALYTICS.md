@@ -47,12 +47,17 @@ this game stream to avoid automatic tracking of room navigation and forms.
 
 ## Scope
 
-- The notice above Play now and the final Create Room and Join room buttons
+- The notice below Play now and the final Create Room and Join room buttons
   covers the terms, privacy policy and Google Analytics cookies. The first
-  action below that notice enables Analytics unless the player has chosen to
+  click on one of these buttons enables Analytics unless the player has chosen to
   keep it off in Privacy Policy or previously declined. Neither opening a
   document nor starting room setup sets a choice. Players can withdraw through
-  Privacy Policy. The game remembers their choice per browser origin. Google Analytics uses browser identifiers. No player IDs,
+  Privacy Policy. The game remembers their choice per browser origin.
+- A successful quick game, room creation or join hides the notice across all
+  three screens. A separate versioned flag in local storage remembers this
+  per player in this browser. A failed request leaves the notice visible.
+  Previous Analytics choices and older games do not prove acceptance.
+- Google Analytics uses browser identifiers. No player IDs,
   handles, photos, room codes, move logs or personal fields are set as event
   parameters. The page URL is set to the site root and the referrer is cleared.
 - `login` is an explicit Google sign-in. `sign_up` is guest linking. Anonymous

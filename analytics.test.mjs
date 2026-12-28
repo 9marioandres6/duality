@@ -75,7 +75,7 @@ test('no start on reload, no duration invented, no cancelled result',()=>{
 test('analytics starts once after the notice, omits room links and respects refusal across plays',async t=>{
   const app={options:{projectId:'dualidad-1cd03'}}
   let loads=0,config,saved=null,onStorage
-  const events=[],privacy={},notice={},status={}
+  const events=[],privacy={},notice={},joiner={},status={}
   const sdk={isSupported:async()=>true,setConsent(){},setAnalyticsCollectionEnabled(){},
     initializeAnalytics:(_,options)=>{config=options.config;return {}},
     logEvent:(_,event,params)=>events.push([event,params])}
@@ -83,7 +83,8 @@ test('analytics starts once after the notice, omits room links and respects refu
   const tick=()=>new Promise(r=>setImmediate(r))
   Object.assign(globalThis,{location:new URL('https://localhost/?analytics_debug=1#/play/123456'),
     window:{addEventListener:(name,fn)=>{if (name==='storage') onStorage=fn}},
-    document:{getElementById:id=>id==='privacy-analytics'?privacy:status,querySelectorAll:()=>[notice]},
+    document:{getElementById:id=>id==='privacy-analytics'?privacy:status,
+      querySelectorAll:selector=>selector==='.policy-joiner'?[joiner]:[notice]},
     localStorage:{getItem:()=>saved,setItem:(key,value)=>{saved=value}}})
   t.after(()=>{for (const k of ['window','document','location','localStorage']) delete globalThis[k]})
   const local=setupAnalytics(app,load)
@@ -96,7 +97,8 @@ test('analytics starts once after the notice, omits room links and respects refu
   const {track,acceptNotice}=setupAnalytics(app,load)
   track('rules_opened')
   assert.equal(saved,null)
-  assert.match(notice.textContent,/Google Analytics cookies/)
+  assert.equal(joiner.textContent,',')
+  assert.equal(notice.textContent,' and Google Analytics cookies.')
   assert.equal(loads,0)
   acceptNotice()
   acceptNotice()
@@ -112,7 +114,8 @@ test('analytics starts once after the notice, omits room links and respects refu
   privacy.onclick()
   acceptNotice()
   assert.equal(saved,'no')
-  assert.match(notice.textContent,/is off/)
+  assert.equal(joiner.textContent,' and')
+  assert.equal(notice.textContent,'. Google Analytics is off.')
   track('game_completed')
   await tick()
   assert.deepEqual(events.map(e=>e[0]),['page_view','game_started'])
@@ -129,6 +132,7 @@ test('analytics starts once after the notice, omits room links and respects refu
   const blocked=setupAnalytics(app,async()=>{throw Error('blocked')})
   onStorage({key:'duality.analytics.v1',newValue:'yes'})
   assert.match(privacy.textContent,/Turn off/)
+  assert.equal(joiner.textContent,',')
   blocked.track('game_started')
   await tick()
 })

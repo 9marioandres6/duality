@@ -1,4 +1,4 @@
-import {start, colors, captureModes, botLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=21'
+import {start, colors, captureModes, botLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=22'
 
 export const roomDefaults={shape:'square',capacity:3,captureMode:'add',botLevel:'advanced',diagonals:true}
 export const targets=[6,9,12,15]

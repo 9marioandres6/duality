@@ -29,12 +29,15 @@ export function setupAnalytics(app,load=()=>import('https://www.gstatic.com/fire
   }
   function update(value) {
     choice=value
+    for (const joiner of document.querySelectorAll('.policy-joiner')) {
+      joiner.textContent=choice==='no'?' and':','
+    }
     for (const notice of document.querySelectorAll('.analytics-notice')) {
-      notice.textContent=choice==='no'?'. Google Analytics is off.':', including the use of Google Analytics cookies.'
+      notice.textContent=choice==='no'?'. Google Analytics is off.':' and Google Analytics cookies.'
     }
     status.textContent=choice==='yes'?'Google Analytics cookies are enabled for visits and gameplay on this browser.':
       choice==='no'?'Google Analytics is off on this browser. Playing again will keep it off.':
-      'Google Analytics cookies will measure visits and gameplay when you select Play now, Create Room or Join room below the notice. You can keep them off here.'
+      'Google Analytics cookies will measure visits and gameplay when you select Play now, Create Room or Join room. You can keep them off here.'
     control.textContent=choice==='yes'?'Turn off analytics':choice==='no'?'Allow analytics':'Keep analytics off'
     if (!production) return
     if (choice==='yes') {

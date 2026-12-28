@@ -61,8 +61,13 @@ The landing page appears once per player per tab, unless a room is already
 open. Guests can create a room, enter a code or select How to play. Play now
 starts an 8 × 8 square game with two Basic bots. The first round follows
 the scoring example, with Violet moving first, Coral on the left and Minty
-on the right. Leaving returns to the main page. My rooms in the landing
-page menu also opens that page.
+on the right. Rules stays open until the board is ready.
+
+Main uses `#/main` and the current room uses `#/play/123456` with its own
+six-digit code. Browser Back, the Duality logo and Leave all return to Main
+with the same pause and automatic play behavior. Starting a new round in
+the same room keeps the same history entry. Returning players can also
+open My rooms from the landing page footer.
 
 Firebase signs new visitors in anonymously. Their session belongs to that
 browser until they use Register to link a new Google identity. Linking keeps
@@ -72,7 +77,9 @@ unlinked guest account.
 
 ## How rooms work
 
-Guests get a unique anonymous handle. Registration replaces that default
+Guests get a unique anonymous handle. They can choose a name on Main
+and save it with Enter, the checkmark or by leaving the field.
+Registration replaces the default handle
 with the part of the Google email before the @ sign, preserving custom names.
 A suffix breaks ties. Edits in My profile autosave. The Google profile picture
 is used when available. Uploading or removing a picture overrides this default,
@@ -165,8 +172,9 @@ Play pauses while any player who left
 has automatic play off. With automatic play on, you can leave and a bot
 takes your turns. Closing a tab sends no departure event. At least one
 room member must have Duality open to schedule bot turns, even if they
-are on the home page. The usual delay is one second, though network
-latency and browser throttling can add time.
+are on the home page. Bot turns wait 1 second in round 1, 0.8 seconds
+in round 2, 0.65 seconds in round 3 and 0.5 seconds from round 4 onward.
+Network latency and browser throttling can add time.
 
 Home shows five room cards at a time, including both ongoing and finished
 games. Load 5 more expands the list until all rooms are visible. Games

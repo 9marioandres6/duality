@@ -1,4 +1,4 @@
-import {start, colors, captureModes, botLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=16'
+import {start, colors, captureModes, botLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=17'
 
 export const roomDefaults={shape:'square',capacity:3,captureMode:'add',botLevel:'advanced',diagonals:true}
 export const targets=[6,9,12,15]
@@ -219,6 +219,11 @@ export function readRound(doc,saved) {
   // Archives written before version 5 only contained a log and round number.
   const legacy=saved.round===0 && (doc.roles || !saved.log[0]?.kind)
   return replay({...doc,...saved,version:saved.version ?? (legacy?0:4)})
+}
+
+// Firestore stores the first round as zero.
+export function botDelay(round) {
+  return [1000,800,650][round] ?? 500
 }
 
 export function automatic(game) {

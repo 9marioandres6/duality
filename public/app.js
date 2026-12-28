@@ -1,11 +1,11 @@
-import {commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=20'
-import {moves, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, botLevels, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=20'
-import {setupAnalytics,observeRound,settings} from './analytics.js?v=20'
+import {commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=21'
+import {moves, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, botLevels, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=21'
+import {setupAnalytics,observeRound,settings} from './analytics.js?v=21'
 
-let track=()=>{}
+let track=()=>{}, acceptNotice=()=>{}
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('brand') && location.search!=='?v=20') location.replace('/?v=20')
+if (!$('brand') && location.search!=='?v=21') location.replace('/?v=21')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#3478fa', Pink:'#ffaddf', Lime:'#aff16a'}
 
 const botNames = {Pink:'Pinky', Violet:'Vio', Gold:'Golden', Lime:'Lime', Blue:'Bluemoon', Coral:'Coral', Mint:'Minty'}
@@ -206,13 +206,13 @@ function finishQuickStart() {
 $('rules').oncancel=event=>{ if (quickStart) event.preventDefault() }
 
 // Opening a policy keeps the rules dialog, scroll position and game intact.
-for (const link of document.querySelectorAll('.text-link[aria-controls]')) {
-  link.onclick=()=>{
-    const dialog=$(link.getAttribute('aria-controls'))
-    dialog.showModal()
-    dialog.querySelector('.legal-body').scrollTop=0
-  }
-}
+document.addEventListener('click',event=>{
+  const link=event.target.closest('.text-link[aria-controls]')
+  if (!link) return
+  const dialog=$(link.getAttribute('aria-controls'))
+  dialog.showModal()
+  dialog.querySelector('.legal-body').scrollTop=0
+})
 
 function showRules() {
   $('switch-room').hidden=!code
@@ -226,6 +226,7 @@ function showRules() {
 $('how').onclick=showRules
 $('play-now').onclick=async()=>{
   if (busy || leaving || quickStart || !profile) return
+  acceptNotice()
   const request=quickStart={from:code}
   $('rules').querySelector('button').disabled=true
   $('play-now').disabled=true
@@ -887,7 +888,8 @@ function configure(invite,options=colors,previous,settings) {
         </fieldset>
         <label class="toggle"><input type="checkbox" name="hide"> Hide scores until the end</label>
         </details>`}
-      <button class="primary">${invite?'Join room':'Create Room'}</button>
+      <p class="agreement" id="room-notice">${$('play-notice').innerHTML}</p>
+      <button class="primary" aria-describedby="room-notice">${invite?'Join room':'Create Room'}</button>
     </form></section>`
   displayPortraits()
   $('back').onclick=()=>home()
@@ -901,6 +903,8 @@ function configure(invite,options=colors,previous,settings) {
   }
   $('config').onsubmit=e=>{
     e.preventDefault()
+    if (busy || leaving) return
+    acceptNotice()
     const color=fields.color.value
     if (invite) send('join',{code:invite,color})
     else send('create',{capacity:Number(fields.count.value),hidden:fields.hide.checked,color,
@@ -1193,7 +1197,9 @@ async function connect() {
     import('https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js')
   ])
   const firebaseApp=sdk.initializeApp(config)
-  track=setupAnalytics(firebaseApp)
+  const analytics=setupAnalytics(firebaseApp)
+  track=analytics.track
+  acceptNotice=analytics.acceptNotice
   fs=firestore
   db=fs.getFirestore(firebaseApp)
   const auth = authSDK.getAuth(firebaseApp)

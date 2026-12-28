@@ -6,7 +6,7 @@ configuration from Firebase Hosting. Online play uses the default
 Firestore database. No Cloud Functions, service account key or billing upgrade
 is required by the Spark version.
 
-See [Analytics](ANALYTICS.md) for the opt-in, reporting setup and verification steps.
+See [Analytics](ANALYTICS.md) for the analytics notice, reporting setup and verification steps.
 
 ## Automated releases
 

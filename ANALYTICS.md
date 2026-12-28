@@ -3,12 +3,13 @@
 ## Verify collection
 
 Open [the debug link](https://dualidad-1cd03.web.app/?analytics_debug=1) on the published site.
-Open **Privacy Policy** in the footer and enable the optional Google Analytics checkbox. Close the policy.
+If you previously opted out, open **Privacy Policy**, choose **Allow analytics** and close the policy.
 Select **How to play**, then **Play now**. Turn on the robot to finish a round and
 select **Round 2**. In Firebase for `dualidad-1cd03`, check **Analytics → DebugView**
-for `page_view`, `rules_opened`, `room_created`, `game_started`, `autoplay_enabled`,
+for `page_view`, `room_created`, `game_started`, `autoplay_enabled`,
 `game_completed`, then another `game_started` with `rematch_started`. Quick creation
-and the first start can arrive in either order. Inspect the completion parameters.
+and the first start can arrive in either order. A first visit does not send
+`rules_opened` before the notice has been accepted. Inspect the completion parameters.
 If the dashboard stays empty, check that Firebase has a linked GA4 **web** stream
 for this web app and that the browser allows Google Analytics scripts and cookies.
 
@@ -46,9 +47,12 @@ this game stream to avoid automatic tracking of room navigation and forms.
 
 ## Scope
 
-- Analytics is optional on both default production domains. The preference is
-  per browser origin. The checkbox above **Play now** and the one in **Privacy Policy** stay in sync. Leaving it unchecked keeps the game playable. The SDK loads only
-  after opt-in. Google Analytics uses browser identifiers. No player IDs,
+- The notice above Play now and the final Create Room and Join room buttons
+  covers the terms, privacy policy and Google Analytics cookies. The first
+  action below that notice enables Analytics unless the player has chosen to
+  keep it off in Privacy Policy or previously declined. Neither opening a
+  document nor starting room setup sets a choice. Players can withdraw through
+  Privacy Policy. The game remembers their choice per browser origin. Google Analytics uses browser identifiers. No player IDs,
   handles, photos, room codes, move logs or personal fields are set as event
   parameters. The page URL is set to the site root and the referrer is cleared.
 - `login` is an explicit Google sign-in. `sign_up` is guest linking. Anonymous

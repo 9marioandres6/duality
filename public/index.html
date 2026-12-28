@@ -3,9 +3,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Duality</title>
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=20">
-<link rel="stylesheet" href="style.css?v=20">
-<link rel="preload" href="landing.webp?v=20" as="image">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=21">
+<link rel="stylesheet" href="style.css?v=21">
+<link rel="preload" href="landing.webp?v=21" as="image">
 <body>
 <section id="app">
   <header>
@@ -59,13 +59,10 @@
       <button aria-label="Close privacy policy">×</button>
     </form>
     <div class="legal-body" tabindex="0">
-      <p>Duality uses Google Firebase to run the game, keep your place and sync turns between players. You can play with Google Analytics turned off.</p>
+      <p>Duality uses Google Firebase to run the game, keep your place and sync turns between players.</p>
       <div class="privacy-setting">
-        <label class="consent">
-          <input type="checkbox" id="privacy-analytics" autocomplete="off" disabled>
-          <span>Allow Google Analytics cookies to measure visits and gameplay (optional)</span>
-        </label>
-        <p>Your choice applies immediately in this browser. You can change it here at any time.</p>
+        <p id="analytics-status" aria-live="polite">Google Analytics measures visits and gameplay on this browser.</p>
+        <button type="button" id="privacy-analytics" aria-describedby="analytics-status" disabled>Keep analytics off</button>
       </div>
       <h3>Guest and Google accounts</h3>
       <p>When you visit, Firebase creates or restores a sign-in session. Guests get an account ID and a generated name. If you choose Google sign-in, Firebase receives your Google account details. Duality may use the part of your email before the @ sign as your player name and show your Google photo. You can change both in My profile.</p>
@@ -73,10 +70,10 @@
       <p>Players in your room see names, colors, pictures, moves and results. People with a room code can see lobby details, including player names and account IDs, before the game starts. Signed-in players, including guests, can look up avatars if they know the account ID.</p>
       <h3>Saved games and browser storage</h3>
       <p>Firebase stores your profile, room membership, settings, moves and scores so players can resume and review rounds. Rooms and results can remain after you leave. Your browser stores sign-in information, session state and your analytics choice. Clearing site data can disconnect a guest account and does not delete saved games from Firebase.</p>
-      <h3>Optional analytics</h3>
+      <h3>Google Analytics</h3>
       <p>With your permission, Google Analytics uses cookies and browser identifiers to report visits, device information, approximate location and game events such as starts, finishes and rematches. We use this to understand how people play and improve Duality. Our game events omit names, email addresses, player IDs and room codes.</p>
       <h3>Your choices</h3>
-      <p>Turning off analytics stops future collection on this browser. It does not erase earlier reports. You can remove your picture in My profile and clear cookies in your browser settings. See <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener noreferrer">how Google uses data from partner sites</a>.</p>
+      <p>You can change your choice here at any time. Turning off analytics stops future collection on this browser and stays in effect when you play again. It does not erase earlier reports. You can remove your picture in My profile and clear cookies in your browser settings. See <a href="https://policies.google.com/technologies/partner-sites" target="_blank" rel="noopener noreferrer">how Google uses data from partner sites</a>.</p>
       <h3>Contact</h3>
       <p>To ask about your data or request access, correction or deletion, email <a href="mailto:mario.chalita@mi.unc.edu.ar">mario.chalita@mi.unc.edu.ar</a>.</p>
     </div>
@@ -140,16 +137,15 @@
     </div>
     <footer>
       <p id="switch-room" hidden></p>
-      <div class="consent">
-        <input type="checkbox" id="rules-analytics" autocomplete="off" disabled>
-        <span><label for="rules-analytics">Allow Google Analytics cookies to measure visits and gameplay (optional).</label>
-          <button class="text-link" aria-haspopup="dialog" aria-controls="privacy">Privacy Policy</button></span>
-      </div>
-      <button class="primary" id="play-now">Play now</button>
+      <p class="agreement" id="play-notice">By clicking the button below, you agree to our
+        <button type="button" class="text-link" aria-haspopup="dialog" aria-controls="terms">Terms of Service</button>
+        and
+        <button type="button" class="text-link" aria-haspopup="dialog" aria-controls="privacy">Privacy Policy</button><span class="analytics-notice">, including the use of Google Analytics cookies.</span></p>
+      <button class="primary" id="play-now" aria-describedby="play-notice">Play now</button>
     </footer>
   </dialog>
 </section>
 <div id="notice" role="alert"></div>
-<script type="module" src="app.js?v=20"></script>
+<script type="module" src="app.js?v=21"></script>
 </body>
 </html>

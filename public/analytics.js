@@ -4,8 +4,9 @@ const preference='duality.analytics.v1'
 export function setupAnalytics(app,load=()=>import('https://www.gstatic.com/firebasejs/11.10.0/firebase-analytics.js')) {
   const silent=()=>{}
   const production=hosts.includes(location.hostname) && app.options.projectId==='dualidad-1cd03'
-  const controls=['rules-analytics','privacy-analytics'].map(id=>document.getElementById(id))
-  if (controls.some(control=>!control)) return silent
+  const control=document.getElementById('privacy-analytics')
+  const status=document.getElementById('analytics-status')
+  if (!control || !status) return {track:silent,acceptNotice:silent}
   let choice,ready,active,generation=0
   try { choice=localStorage.getItem(preference) } catch {}
   const debug=new URLSearchParams(location.search).get('analytics_debug')==='1'
@@ -28,7 +29,13 @@ export function setupAnalytics(app,load=()=>import('https://www.gstatic.com/fire
   }
   function update(value) {
     choice=value
-    for (const control of controls) control.checked=choice==='yes'
+    for (const notice of document.querySelectorAll('.analytics-notice')) {
+      notice.textContent=choice==='no'?'. Google Analytics is off.':', including the use of Google Analytics cookies.'
+    }
+    status.textContent=choice==='yes'?'Google Analytics cookies are enabled for visits and gameplay on this browser.':
+      choice==='no'?'Google Analytics is off on this browser. Playing again will keep it off.':
+      'Google Analytics cookies will measure visits and gameplay when you select Play now, Create Room or Join room below the notice. You can keep them off here.'
+    control.textContent=choice==='yes'?'Turn off analytics':choice==='no'?'Allow analytics':'Keep analytics off'
     if (!production) return
     if (choice==='yes') {
       ready??=start(++generation)
@@ -41,25 +48,27 @@ export function setupAnalytics(app,load=()=>import('https://www.gstatic.com/fire
       ready=null
     }
   }
-  for (const control of controls) {
-    control.disabled=false
-    control.onchange=()=>{
-      const value=control.checked?'yes':'no'
-      try { localStorage.setItem(preference,value) } catch {}
-      update(value)
-    }
+  function save(value) {
+    try { localStorage.setItem(preference,value) } catch {}
+    update(value)
   }
+  // A previous refusal or withdrawal always survives later play actions.
+  function acceptNotice() {
+    if (choice==null) save('yes')
+  }
+  control.disabled=false
+  control.onclick=()=>save(choice==='no'?'yes':'no')
   window.addEventListener('storage',e=>{
     if (e.key===preference || e.key===null) update(e.newValue)
   })
   update(choice)
-  if (!production) return silent
-  return (event,params={})=>{
-    if (choice!=='yes') return
+  function track(event,params={}) {
+    if (!production || choice!=='yes') return
     ready?.then(client=>{
       if (client && choice==='yes') client.sdk.logEvent(client.analytics,event,{...page,...params})
     }).catch(silent)
   }
+  return {track,acceptNotice}
 }
 
 // Keep parameters low-cardinality. Never pass through profile or document fields.

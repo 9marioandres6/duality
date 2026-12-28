@@ -153,6 +153,7 @@ function putToken(board,color,{from,to,capture}) {
 }
 
 function applyMove(game,move) {
+  game.turns=(game.turns??0)+1
   const {from,to}=move
   putToken(game.board,game.seats[game.turn],move)
   game.lastMove={from,to,color:game.seats[game.turn]}

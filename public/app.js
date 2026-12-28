@@ -1,9 +1,11 @@
-import {commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=18'
-import {moves, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, botLevels, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=18'
+import {commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=19'
+import {moves, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, botLevels, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=19'
+import {setupAnalytics,observeRound,settings} from './analytics.js?v=19'
 
+let track=()=>{}
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('brand') && location.search!=='?v=18') location.replace('/?v=18')
+if (!$('brand') && location.search!=='?v=19') location.replace('/?v=19')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#3478fa', Pink:'#ffaddf', Lime:'#aff16a'}
 
 const botNames = {Pink:'Pinky', Violet:'Vio', Gold:'Golden', Lime:'Lime', Blue:'Bluemoon', Coral:'Coral', Mint:'Minty'}
@@ -208,6 +210,7 @@ function showRules() {
   $('switch-room').textContent=code?'Starting a new game leaves room '+code+'.':''
   if (!$('score-example').hasChildNodes()) renderExample()
   $('rules').showModal()
+  track('rules_opened')
   $('instructions').scrollTop=0
 }
 $('how').onclick=showRules
@@ -314,6 +317,11 @@ async function send(action,params={}) {
   try {
     busy=sendCommand({action,code,round:room?.round??0,...params})
     await busy
+    if (current===session) {
+      if (action==='quick' || action==='create') track('room_created',{entry_mode:action})
+      if (action==='join') track('room_joined')
+      if (action==='auto' && params.enabled) track('autoplay_enabled')
+    }
     return true
   } catch(err) {
     if (current===session) failure(err)
@@ -335,7 +343,9 @@ async function leaveRoom() {
   try {
     if (busy) await busy.catch(()=>{}) // send reports errors from the preceding action
     if (leaving!==exit || code!==exit.code || room?.round!==exit.round) return
+    const active=game && !game.over && room.ready ? settings(room) : null
     await sendCommand({...exit,action:game && !game.over?'away':'leave'})
+    if (active && leaving===exit) track('game_left',active)
     return true
   } catch(err) {
     if (leaving===exit) failure(err)
@@ -479,6 +489,7 @@ async function loadHistory(id,doc,round) {
 
 function watchRooms(current) {
   const cleaning=new Set()
+  let synced=false
   function cleanup(id) {
     if(cleaning.has(id)) return
     cleaning.add(id)
@@ -509,6 +520,7 @@ function watchRooms(current) {
       const entry={...replay(doc),doc,history:previous?.history??[],earned:previous?.earned??0}
       const requester=rematchRequester(doc,uid)
       entry.requester=entry.room.players.find(p=>p.uid===requester)
+      if (!snap.metadata?.fromCache) observeRound(previous,entry,synced,track)
       rooms.set(id,entry)
       scheduleBot(id,entry)
       const render=history=>{
@@ -534,6 +546,7 @@ function watchRooms(current) {
     // If another player already deleted our active room, clear the stale
     // profile link. The transaction rechecks the room before writing.
     if (!receivedRooms && code && !rooms.has(code)) cleanup(code)
+    if (!snap.metadata?.fromCache) synced=true
     receivedRooms=true
     updatePoints()
   },err=>{ if(current===session) recover(err) })
@@ -1170,6 +1183,7 @@ async function connect() {
     import('https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js')
   ])
   const firebaseApp=sdk.initializeApp(config)
+  track=setupAnalytics(firebaseApp)
   fs=firestore
   db=fs.getFirestore(firebaseApp)
   const auth = authSDK.getAuth(firebaseApp)
@@ -1194,13 +1208,18 @@ async function connect() {
   const existing=$('existing-account')
   $('stay-guest').onclick=()=>existing.close()
   existing.onclose=()=>{ $('sign-in').onclick=null }
+  async function googleLogin(provider,credential) {
+    if (credential) await authSDK.signInWithCredential(auth,credential)
+    else await authSDK.signInWithPopup(auth,provider)
+    track('login',{method:'google'})
+  }
   $('register').onclick=async()=>{
     const button=$('register')
     const guest=auth.currentUser
     const provider=new authSDK.GoogleAuthProvider()
     button.disabled=true
     try {
-      if (!guest) return await authSDK.signInWithPopup(auth,provider)
+      if (!guest) return await googleLogin(provider)
       if (!guest.isAnonymous) return
       let linked
       try {
@@ -1212,7 +1231,7 @@ async function connect() {
         // guest rooms, a custom profile or a session that is still loading.
         const hasProgress=!receivedRooms || rooms.size || profile?.room || portraits.get(uid)?.photo ||
           !/^anonymous_\d{6}$/.test(profile?.name)
-        if (credential && !hasProgress) return await authSDK.signInWithCredential(auth,credential)
+        if (credential && !hasProgress) return await googleLogin(provider,credential)
         // Some providers don't return a reusable credential. Open the new
         // sign-in popup directly from the player's next click in that case.
         $('guest-warning').hidden=!hasProgress
@@ -1221,8 +1240,7 @@ async function connect() {
           if (guest.uid!==uid) return
           button.disabled=true
           try {
-            if (credential) await authSDK.signInWithCredential(auth,credential)
-            else await authSDK.signInWithPopup(auth,provider)
+            await googleLogin(provider,credential)
           } catch(error) {
             if (error.code!=='auth/popup-closed-by-user') notice('Could not sign in. Please try again.')
           } finally {
@@ -1232,6 +1250,7 @@ async function connect() {
         existing.showModal()
         return
       }
+      track('sign_up',{method:'google'})
       const user=linked.user
       if (uid!==user.uid) return
       accountState(user)

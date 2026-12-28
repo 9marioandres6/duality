@@ -1,4 +1,4 @@
-import {start, colors, captureModes, botLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=18'
+import {start, colors, captureModes, botLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=19'
 
 export const roomDefaults={shape:'square',capacity:3,captureMode:'add',botLevel:'advanced',diagonals:true}
 export const targets=[6,9,12,15]
@@ -105,6 +105,7 @@ export function replay(doc) {
   game.legacyMoves=doc.version!==6
   game.legacyEnd=!(doc.version>=5)
   if (round) game.away=new Set(humans)
+  room.ready=!round
 
   // Keep already played moves and their original random stream intact.
   function playBot() {
@@ -147,6 +148,7 @@ export function replay(doc) {
       if (event.enabled===false) game.auto.delete(color)
     }
     if (event.kind==='back') game.away.delete(color)
+    if (!game.away.size) room.ready=true
     if (event.kind==='away') {
       delete game.vote
       game.away.add(color)
@@ -162,6 +164,7 @@ export function replay(doc) {
     if (game.vote?.yes.length===players.length) {
       // Same seating, first turn, room and round. No score or archive.
       game={...newBoard(stream(seed+round)),auto:game.auto}
+      room.restartAt=index+1
     }
     const turn=game.seats[game.turn]
     if (event.kind==='bot' && automatic(game)) playBot()

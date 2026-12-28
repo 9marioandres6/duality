@@ -3,9 +3,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Duality</title>
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=18">
-<link rel="stylesheet" href="style.css?v=18">
-<link rel="preload" href="landing.webp?v=18" as="image">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=19">
+<link rel="stylesheet" href="style.css?v=19">
+<link rel="preload" href="landing.webp?v=19" as="image">
 <body>
 <section id="app">
   <header>
@@ -28,7 +28,12 @@
       </nav>
     </div>
   </header>
+  <aside id="usage" hidden aria-label="Optional analytics">
+    <p>Allow Google Analytics cookies to measure visits and gameplay on this browser? You can play either way and change this below.</p>
+    <button value="no">Decline</button><button value="yes">Allow</button>
+  </aside>
   <main id="play"><div class="loader" role="status" aria-label="Loading"></div></main>
+  <button id="usage-settings" hidden>Analytics settings</button>
   <dialog id="existing-account" aria-labelledby="existing-title">
     <h3 id="existing-title">This Google account is already registered</h3>
     <p id="guest-warning" hidden>Signing in opens your existing profile. You’ll lose access to this guest’s rooms and scores.</p>
@@ -93,6 +98,6 @@
   </dialog>
 </section>
 <div id="notice" role="alert"></div>
-<script type="module" src="app.js?v=18"></script>
+<script type="module" src="app.js?v=19"></script>
 </body>
 </html>

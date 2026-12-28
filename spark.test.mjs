@@ -3,8 +3,8 @@ import assert from 'node:assert/strict'
 import {commands,replay,automatic,botDelay,defaultName,guestName,cardSeats,roomCards,roomTotals,standings,finalScores,readRound,rematchRequester,retiredHexagon,removeRetiredRoom} from './public/spark.js'
 import {scores,moves,paused} from './public/game.js'
 
-test('bot delay decreases for the first four rounds, then stays at half a second',()=>{
-  assert.deepEqual([0,1,2,3,4,20].map(botDelay),[1000,800,650,500,500,500])
+test('bot delay drops by 200 ms each round until it reaches 400 ms',()=>{
+  assert.deepEqual([0,1,2,3,4,20].map(botDelay),[1000,800,600,400,400,400])
 })
 
 // Minimal transactional adapter for offline tests. The same cases can run

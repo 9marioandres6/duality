@@ -1,9 +1,9 @@
-import {commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=17'
-import {moves, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, botLevels, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=17'
+import {commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=18'
+import {moves, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, botLevels, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=18'
 
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('brand') && location.search!=='?v=17') location.replace('/?v=17')
+if (!$('brand') && location.search!=='?v=18') location.replace('/?v=18')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#3478fa', Pink:'#ffaddf', Lime:'#aff16a'}
 
 const botNames = {Pink:'Pinky', Violet:'Vio', Gold:'Golden', Lime:'Lime', Blue:'Bluemoon', Coral:'Coral', Mint:'Minty'}
@@ -670,11 +670,6 @@ function cardContents(entry) {
 }
 
 function updateCards(changed) {
-  if ($('past-rooms')) {
-    const joined=[...rooms.values()].some(entry=>entry.game)
-    $('past-rooms').hidden=!joined
-    $('player-count').hidden=joined
-  }
   const list=$('rooms')
   if (!list) return
   const {visible,hasMore}=roomCards(rooms,roomLimit)
@@ -725,16 +720,11 @@ function home(landing=false) {
       <input aria-label="Room code" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Enter room code" autocomplete="off">
       <button aria-label="Join room" title="Join room">→</button>
     </form>
-    ${landing?`<footer>
-      <span id="player-count">3–7 players · Friends or bots</span>
-      <button id="past-rooms" hidden>My rooms <span aria-hidden="true">→</span></button>
-    </footer>`:`<div id="rooms" aria-label="My rooms"></div>
+    ${landing?'':`<div id="rooms" aria-label="My rooms"></div>
       <button hidden id="load-more" aria-controls="rooms">Load 5 more</button>`}
   </section>`
   if (landing) {
     $('learn').onclick=showRules
-    $('past-rooms').onclick=goMain
-    updateCards()
   } else {
     showIdentity()
     roomLimit=5
@@ -933,8 +923,16 @@ function wheel(me,points,winners,match=game,round=room.round+1,nameFor=playerNam
   const origin=seats.indexOf(me)
   const playing=!over && !paused(match)
   const prior=round>1 ? roomTotals(rooms.get(code).history,round-1) : null
+  const rim=match===game?'wheel-rim':'example-rim'
   const angleFor=i=>Math.PI/2+(i-origin)*step
   return `<svg class="wheel" viewBox="-217 -115 434 230" aria-label="${over?'Review scores':'Turn order'}">
+    <defs>
+      <linearGradient id="${rim}" x1="25%" y1="0%" x2="65%" y2="100%">
+        <stop stop-color="white" stop-opacity=".52"/>
+        <stop offset=".5" stop-color="white" stop-opacity=".14"/>
+        <stop offset="1" stop-color="#120929" stop-opacity=".32"/>
+      </linearGradient>
+    </defs>
     ${seats.map((color,i)=>{
       const angle=angleFor(i)
       const active=playing && i===turn
@@ -956,7 +954,7 @@ function wheel(me,points,winners,match=game,round=room.round+1,nameFor=playerNam
         aria-label="${name} ${total} ${score}${active?' to move':''}${over?', show scoring tokens':''}">
         <title>${nameFor(color)} ${total}</title>
         <g class="sector" style="--shift:translate(${x*9}px,${y*9}px)">
-          <path d="${arc}" fill="${palette[color]}"/>
+          <path d="${arc}" fill="${palette[color]}" stroke="url(#${rim})"/>
           <text x="${x*53}" y="${y*53}" class="score" ${String(score).length>2?'textLength="35" lengthAdjust="spacingAndGlyphs"':''}>${score}</text>
         </g>
         <foreignObject x="${left}" y="${top}" width="${width}" height="40">

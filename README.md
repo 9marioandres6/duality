@@ -66,11 +66,11 @@ on the right. Rules stays open until the board is ready.
 Main uses `#/main` and the current room uses `#/play/123456` with its own
 six-digit code. Browser Back, the Duality logo and Leave all return to Main
 with the same pause and automatic play behavior. Starting a new round in
-the same room keeps the same history entry. Returning players can also
-open My rooms from the landing page footer.
+the same room keeps the same history entry. Returning players can tap
+the Duality logo on the landing page to see their rooms.
 
 Firebase signs new visitors in anonymously. Their session belongs to that
-browser until they use Register to link a new Google identity. Linking keeps
+browser until they use Sign Up to link a new Google identity. Linking keeps
 the same user ID, rooms, and scores. Signing in to an existing account opens
 that account's separate history. Clearing site data can lose access to an
 unlinked guest account.
@@ -173,7 +173,7 @@ has automatic play off. With automatic play on, you can leave and a bot
 takes your turns. Closing a tab sends no departure event. At least one
 room member must have Duality open to schedule bot turns, even if they
 are on the home page. Bot turns wait 1 second in round 1, 0.8 seconds
-in round 2, 0.65 seconds in round 3 and 0.5 seconds from round 4 onward.
+in round 2, 0.6 seconds in round 3 and 0.4 seconds from round 4 onward.
 Network latency and browser throttling can add time.
 
 Home shows five room cards at a time, including both ongoing and finished

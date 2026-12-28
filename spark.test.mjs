@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {commands,replay,automatic,defaultName,roomCards,roomTotals,standings,finalScores,readRound,rematchRequester,retiredHexagon,removeRetiredRoom} from './public/spark.js'
+import {commands,replay,automatic,defaultName,guestName,cardSeats,roomCards,roomTotals,standings,finalScores,readRound,rematchRequester,retiredHexagon,removeRetiredRoom} from './public/spark.js'
 import {scores,moves,paused} from './public/game.js'
 
 // Minimal transactional adapter for offline tests. The same cases can run
@@ -211,6 +211,38 @@ test('names come from the email prefix and stay unique across edits',async t=>{
   await send(a,'rename',{name:'u_'+a})
   assert.equal(replay(await room()).room.players[0].name,'u_'+a)
   assert.equal(await read('sparkHandles','handle-'+a),undefined)
+})
+
+test('quick play starts a guest with two basic bots and keeps the same game after registration',async t=>{
+  const {users:[member],send,read}=await setup(t,1)
+  const name=guestName()
+  assert.match(name,/^anonymous_\d{6}$/)
+  await send('guest','register',{name,auto:true})
+  const code=await send('guest','quick')
+  const saved=()=>read('sparkRooms',code)
+  const {room,game}=replay(await saved())
+  assert.equal(room.capacity,3)
+  assert.equal(room.botLevel,'basic')
+  assert.equal(room.shape,'square')
+  assert.equal(room.size,8)
+  assert.equal(game.board.length,64)
+  assert.equal(game.seats[game.turn],'Violet')
+  assert.equal(game.seats[(game.turn+1)%3],'Coral')
+  assert.deepEqual([...game.bots],['Coral','Mint'])
+  await assert.rejects(send('guest','quick'),/Already in a room/)
+  await send('guest','move',{code,revision:0,round:0,from:null,to:27})
+  await send('guest','rename',{name:member,auto:true})
+  const linked=await read('sparkProfiles','guest')
+  assert.equal(linked.room,code)
+  assert.notEqual(linked.name,member)
+  assert.equal(await read('sparkHandles','handle-'+name),undefined)
+  assert.deepEqual(replay(await saved()).game.board[27],['Violet'])
+})
+
+test('card ranking uses cumulative points and leaves the actual seating unchanged',()=>{
+  const seats=['Violet','Mint','Coral','Blue']
+  assert.deepEqual(cardSeats(seats,{Violet:-7,Mint:3,Coral:1,Blue:3}),['Mint','Blue','Coral','Violet'])
+  assert.deepEqual(seats,['Violet','Mint','Coral','Blue'])
 })
 
 test('each room size fills missing seats with bots',()=>{

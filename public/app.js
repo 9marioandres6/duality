@@ -1,17 +1,15 @@
-import {commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, defaultName, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=15'
-import {moves, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, botLevels, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=15'
+import {commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=16'
+import {moves, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, botLevels, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=16'
 
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('rematch') && location.search!=='?v=15') location.replace('/?v=15')
+if (!$('play-now') && location.search!=='?v=16') location.replace('/?v=16')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#3478fa', Pink:'#ffaddf', Lime:'#aff16a'}
 
 const botNames = {Pink:'Pinky', Violet:'Vio', Gold:'Golden', Lime:'Lime', Blue:'Bluemoon', Coral:'Coral', Mint:'Minty'}
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''
-const pattern = {1:'Mint',4:'Violet',6:'Coral',9:'Mint',11:'Violet',14:'Coral'}
-$('tiles').innerHTML = Array.from({length:16},(_,i)=>`<div>${token(pattern[i])}</div>`).join('')
 const play = $('play')
-let uid, profile, db, fs, sendCommand
+let uid, profile, db, fs, sendCommand, anonymous
 let stopProfile, stopRooms, stopPreview, noticeTimer, loadTimer, nameTimer
 const rooms=new Map(), archives=new Map()
 let savingName=false, receivedRooms=false
@@ -139,6 +137,7 @@ $('remove-photo').onclick=()=>savePhoto(null)
 $('google-photo').onclick=()=>savePhoto(googlePicture)
 
 function menu(open) {
+  $('my-rooms').hidden=!profile || !!code || !!$('rooms')
   $('menu').hidden=!open
   $('more').setAttribute('aria-expanded',String(open))
 }
@@ -152,7 +151,22 @@ document.addEventListener('keydown',e=>{
     $('more').focus()
   }
 })
-$('how').onclick=()=>$('rules').showModal()
+$('my-rooms').onclick=()=>home()
+function showRules() {
+  $('switch-room').hidden=!code
+  $('switch-room').textContent=code?'Starting a new game leaves room '+code+'.':''
+  if (!$('score-example').hasChildNodes()) renderExample()
+  $('rules').showModal()
+  $('instructions').scrollTop=0
+}
+$('how').onclick=showRules
+$('play-now').onclick=async()=>{
+  if (busy || leaving || !profile) return
+  const current=session
+  $('rules').close()
+  if (code && !await leaveRoom()) return
+  if (current===session) await send('quick')
+}
 $('account').onclick=()=>{
   if (!profile) return
   $('profile-photo').innerHTML=portrait(uid)
@@ -225,7 +239,7 @@ function disconnect() {
   archives.clear()
   stopRooms?.()
   stopPreview?.()
-  stopRooms=stopPreview=game=room=code=selected=null
+  stopRooms=stopPreview=game=room=code=selected=uid=null
   stopProfile?.()
   stopProfile=profile=null
   busy=leaving=null
@@ -263,6 +277,7 @@ async function leaveRoom() {
     if (busy) await busy.catch(()=>{}) // send reports errors from the preceding action
     if (leaving!==exit || code!==exit.code || room?.round!==exit.round) return
     await sendCommand({...exit,action:game && !game.over?'away':'leave'})
+    return true
   } catch(err) {
     if (leaving===exit) failure(err)
   } finally {
@@ -323,7 +338,7 @@ function updateInvitation() {
     if (ids.includes(invitation?.id) && rooms.get(invitation.id)?.requester) return
     dialog.close()
   }
-  if ($('profile').open || $('rules').open) return
+  if ($('profile').open || $('rules').open || $('existing-account').open) return
   for (const id of ids) {
     const entry=rooms.get(id)
     if (!entry?.requester || !entry.totals) continue
@@ -349,7 +364,7 @@ $('accept-rematch').onclick=()=>{
   if (code===id) send('again',{round:round-1})
   else if (!code) send('back',{code:id})
 }
-for (const id of ['rules','profile']) $(id).addEventListener('close',updateInvitation)
+for (const id of ['rules','profile','existing-account']) $(id).addEventListener('close',updateInvitation)
 
 function nextRoundLabel(button,requester) {
   const label='Round '+(room.round+2)
@@ -462,11 +477,22 @@ function watchRooms(current) {
   },err=>{ if(current===session) recover(err) })
 }
 
-function signIn(user) {
-  uid=user.uid
-  sendCommand=commands(fs,db,uid)
+function accountState(user) {
+  anonymous=!!user.isAnonymous
+  $('register').hidden=!anonymous
+  $('logout').hidden=anonymous
   const google=user.providerData?.find(p=>p.providerId==='google.com')?.photoURL??user.photoURL
   googlePicture=googlePhoto(google)?google:null
+}
+
+function greeting() {
+  return anonymous && /^anonymous_\d{6}$/.test(profile.name)?'Anonymous':'@'+profile.name
+}
+
+function signIn(user,fromGuest) {
+  uid=user.uid
+  sendCommand=commands(fs,db,uid)
+  accountState(user)
   watchPhoto(uid)
   const current=session
   loading()
@@ -474,13 +500,13 @@ function signIn(user) {
     if(current!==session) return
     try {
       const next=snap.data()
-      if (!next) return await sendCommand({action:'register',name:defaultName(user.email),auto:true})
+      if (!next) return await sendCommand({action:'register',name:anonymous?guestName():defaultName(user.email),auto:true})
       if (next.legacy===undefined) return await sendCommand({action:'migrate'})
       const previous=profile
       profile=next
       if(!stopRooms) watchRooms(current)
       if(previous && previous.room===profile.room && previous.round===profile.round) {
-        if ($('greeting')) $('greeting').textContent='@'+profile.name
+        if ($('greeting')) $('greeting').textContent=greeting()
         updateCards()
         return
       }
@@ -492,7 +518,15 @@ function signIn(user) {
       code=profile.room
       // A room opened from a long card list should start with the ring in view.
       window.scrollTo(0,0)
-      if (!code) home()
+      let landing=!previous && !code && !fromGuest
+      if (!previous) {
+        try {
+          const seen='entered/'+uid
+          if (sessionStorage.getItem(seen)) landing=false
+          sessionStorage.setItem(seen,'yes')
+        } catch {}
+      }
+      if (!code) home(landing)
       else showActive()
     } catch(err) { if(current===session) recover(err) }
   },err=>{ if(current===session) recover(err) })
@@ -515,7 +549,7 @@ function cardContents(entry) {
   const values=scores(game)
   const hide=game.hidden && !game.over
   const me=room.players.find(p=>p.uid===uid).color
-  const seats=[me,...game.seats.filter(c=>c!==me)]
+  const seats=cardSeats(game.seats,totals)
   const hex=room.shape==='honeycomb'
   const shapeIcon=hex?'<path d="M6 3h12l5 9-5 9H6l-5-9Z"/>':'<rect x="3" y="3" width="18" height="18" rx="2"/>'
   return `<span class="card-table">
@@ -575,27 +609,32 @@ function updateCards(changed) {
   updateInvitation()
 }
 
-function home() {
+function home(landing=false) {
   stopPreview?.()
   stopPreview=null
-  play.innerHTML=`<section class="home">
-    <h2>Hello, <span id="greeting">@${profile.name}</span></h2>
-    <p id="career"></p>
+  window.scrollTo(0,0)
+  play.innerHTML=`<section class="${landing?'landing':'home'}">
+    ${landing?`<img class="hero" src="landing.webp" alt="A seven-player Duality game with melting colorful tokens" width="941" height="1672">
+      <button id="learn" class="primary">How to play <span aria-hidden="true">→</span></button>`
+      :`<h2>Hello, <span id="greeting">${greeting()}</span></h2><p id="career"></p>`}
     <button id="new" class="primary"><span aria-hidden="true">＋</span> Create Room</button>
     <form class="field" id="join">
       <input aria-label="Room code" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Enter room code" autocomplete="off">
       <button aria-label="Join room" title="Join room">→</button>
     </form>
-    <div id="rooms" aria-label="My rooms"></div>
-    <button hidden id="load-more" aria-controls="rooms">Load 5 more</button>
+    ${landing?'':`<div id="rooms" aria-label="My rooms"></div>
+      <button hidden id="load-more" aria-controls="rooms">Load 5 more</button>`}
   </section>`
-  roomLimit=5
-  $('load-more').onclick=()=>{
-    roomLimit+=5
+  if (landing) $('learn').onclick=showRules
+  else {
+    roomLimit=5
+    $('load-more').onclick=()=>{
+      roomLimit+=5
+      updateCards()
+    }
     updateCards()
+    updatePoints()
   }
-  updateCards()
-  updatePoints()
   $('new').onclick=()=>configure()
   const input=$('join').querySelector('input')
   input.oninput=()=>input.value=input.value.replace(/\D/g,'')
@@ -671,6 +710,7 @@ function setupBoard(fields) {
 }
 
 function configure(invite,options=colors,previous,settings) {
+  if (!$('config')) window.scrollTo(0,0)
   const chosen=options.includes(previous)?previous:options[0]
   play.innerHTML=`<section class="panel">
     <button id="back" aria-label="Back">←</button>
@@ -777,22 +817,36 @@ function playerName(color) {
 }
 
 // SVG angles increase clockwise. The next seat is left of the bottom seat.
-function wheel(me,points,winners) {
-  const {seats,turn,over,hidden}=game
+function wheel(me,points,winners,match=game,round=room.round+1,nameFor=playerName) {
+  const {seats,turn,over,hidden}=match
   const step=2*Math.PI/seats.length
   const origin=seats.indexOf(me)
-  const playing=!over && !paused(game)
-  const round=room.round+1
-  const prior=room.round ? roomTotals(rooms.get(code).history,room.round) : null
+  const playing=!over && !paused(match)
+  const prior=round>1 ? roomTotals(rooms.get(code).history,round-1) : null
+  const gradient=match===game?'glaze':'sample-glaze'
   const angleFor=i=>Math.PI/2+(i-origin)*step
   return `<svg class="wheel" viewBox="-217 -115 434 230" aria-label="${over?'Review scores':'Turn order'}">
+    <defs>
+      <linearGradient id="${gradient}" x1="12%" y1="0%" x2="48%" y2="100%">
+        <stop stop-color="white" stop-opacity=".36"/>
+        <stop offset=".4" stop-color="white" stop-opacity=".04"/>
+        <stop offset=".76" stop-color="#1a0838" stop-opacity=".09"/>
+        <stop offset="1" stop-color="#1a0838" stop-opacity=".22"/>
+      </linearGradient>
+      <linearGradient id="${gradient}-rim" x2="0%" y2="100%">
+        <stop stop-color="white" stop-opacity=".65"/>
+        <stop offset=".55" stop-color="white" stop-opacity=".05"/>
+        <stop offset="1" stop-color="#130c27" stop-opacity=".3"/>
+      </linearGradient>
+    </defs>
     ${seats.map((color,i)=>{
       const angle=angleFor(i)
       const active=playing && i===turn
       const x=Math.cos(angle), y=Math.sin(angle)
       const polar=(r,a)=>[r*Math.cos(a),r*Math.sin(a)].join(' ')
       const a=angle-step/2,b=angle+step/2
-      const name=color===me?'You':playerName(color)
+      const arc=`M${polar(75,a)} A75 75 0 0 1 ${polar(75,b)} L${polar(30,b)} A30 30 0 0 0 ${polar(30,a)}Z`
+      const name=color===me?'You':nameFor(color)
       const total=prior?`(${prior[color]>0?'+':''}${prior[color]})`:''
       const score=over||!hidden?points[i]:''
       const center=Math.abs(x)<0.1
@@ -804,9 +858,10 @@ function wheel(me,points,winners) {
       return `<g class="slice${i===origin?' self':''}${active?' active':''}" data-color="${color}"
         ${over?'role="button" tabindex="0" aria-pressed="false"':''}
         aria-label="${name} ${total} ${score}${active?' to move':''}${over?', show scoring tokens':''}">
-        <title>${playerName(color)} ${total}</title>
+        <title>${nameFor(color)} ${total}</title>
         <g class="sector" style="--shift:translate(${x*9}px,${y*9}px)">
-          <path d="M${polar(75,a)} A75 75 0 0 1 ${polar(75,b)} L${polar(30,b)} A30 30 0 0 0 ${polar(30,a)}Z" fill="${palette[color]}"/>
+          <path d="${arc}" fill="${palette[color]}"/>
+          <path d="${arc}" fill="url(#${gradient})" stroke="url(#${gradient}-rim)" stroke-width="1.6" stroke-linejoin="round"/>
           <text x="${x*53}" y="${y*53}" class="score" ${String(score).length>2?'textLength="35" lengthAdjust="spacingAndGlyphs"':''}>${score}</text>
         </g>
         <foreignObject x="${left}" y="${top}" width="${width}" height="40">
@@ -816,7 +871,7 @@ function wheel(me,points,winners) {
     }).join('')}
     ${winners.length?`<g class="needles" aria-label="Winners">
       ${winners.map(color=>`<path class="needle" transform="rotate(${angleFor(seats.indexOf(color))*180/Math.PI})"
-        d="M0 -2 L22 -2 22 -5 33 0 22 5 22 2 0 2Z"><title>${playerName(color)}</title></path>`).join('')}
+        d="M0 -2 L22 -2 22 -5 33 0 22 5 22 2 0 2Z"><title>${nameFor(color)}</title></path>`).join('')}
       <circle r="4"/>
     </g>`:`<text class="round-number" aria-label="Round ${round}" font-size="${round<100?25:18}">${round}</text>`}
     <g class="signs">
@@ -826,6 +881,42 @@ function wheel(me,points,winners) {
     </g>
   </svg>`
 }
+
+// The illustration uses the same scoring, seats, token shapes and lighting
+// as a live game. All annotations are in the coordinate space of the board.
+function renderExample() {
+  const match={shape:'square',size:8,seats:['Violet','Coral','Mint'],turn:0,over:false,
+    board:Array.from({length:64},()=>[])}
+  const {board}=match
+  for (const i of [14,22,30,38,46]) board[i]=['Mint']
+  for (const i of [34,43,51]) board[i]=['Coral']
+  board[35]=['Violet','Coral']
+  for (const i of [20,28,29,36]) board[i]=['Violet']
+  const points=scores(match)
+  const count=color=>board.filter(cell=>cell.at(-1)===color).length
+  $('score-example').innerHTML=`
+    ${wheel('Violet',points,[],match,1,color=>botNames[color])}
+    <div class="calculation">
+      ${boardView(match,i=>`<span class="cell${board[i].length===2?' full':''}">${token(board[i].at(-1))}</span>`)}
+      <svg viewBox="0 0 400 524" aria-hidden="true" fill="none" stroke-width="2.5">
+        <path d="M211 1 L273 31" stroke="${palette.Violet}"/>
+        <text x="120" y="71" fill="${palette.Coral}">${count('Coral')}</text>
+        <text x="160" y="71" fill="#e5e0f5">−</text>
+        <text x="200" y="71" fill="${palette.Mint}">${count('Mint')}</text>
+        <text x="243" y="71" fill="#e5e0f5">=</text>
+        <text x="292" y="71" fill="#ce89ff">${points[0]}</text>
+        <g stroke="${palette.Coral}">
+          <path d="M120 83 L150 324" stroke-width="1.8"/>
+          <rect x="101" y="324" width="99" height="149" rx="21"/>
+        </g>
+        <g stroke="${palette.Mint}">
+          <path d="M205 83 L324 175" stroke-width="1.8"/>
+          <rect x="299" y="175" width="50" height="248" rx="19"/>
+        </g>
+      </svg>
+    </div>`
+}
+$('rules').addEventListener('close',()=>$('score-example').replaceChildren())
 
 // Only the visible top token can contribute to a score. Filter the local
 // view without touching the shared board, its moves or the result.
@@ -990,33 +1081,80 @@ async function connect() {
   db=fs.getFirestore(firebaseApp)
   const auth = authSDK.getAuth(firebaseApp)
   authSDK.onAuthStateChanged(auth,user=>{
-    $('welcome').hidden = !!user
-    $('app').hidden = !user
-    $('error').textContent = ''
+    if (user?.uid && user.uid===uid) return accountState(user)
+    const fromGuest=!!uid && anonymous && user && !user.isAnonymous
     disconnect()
-    if (user) {
-      try { signIn(user) } catch(err) { recover(err) }
-    }
-  })
-  $('logout').onclick = () => authSDK.signOut(auth).catch(()=>alert('Sign-out failed. Please try again.'))
-  return () => authSDK.signInWithPopup(auth,new authSDK.GoogleAuthProvider())
-}
-
-let ready = connect().catch(()=>null)
-$('login').onclick = async () => {
-  $('login').disabled = true
-  $('error').textContent = ''
-  try {
-    const signIn = await ready
-    if (!signIn) {
-      ready = connect().catch(()=>null)
-      $('error').textContent = 'Sign-in unavailable. Check your connection and retry on Firebase Hosting.'
+    $('register').hidden=$('logout').hidden=true
+    if (!user) {
+      loading()
+      authSDK.signInAnonymously(auth).catch(err=>{
+        $('register').hidden=false
+        recover(err)
+      })
       return
     }
-    await signIn()
-  } catch (e) {
-    $('error').textContent = e.code==='auth/popup-blocked'?'Allow pop-ups and try again.':'Sign-in interrupted. Please try again. '+(e.code||'')
-  } finally {
-    $('login').disabled = false
+    try { signIn(user,fromGuest) } catch(err) { recover(err) }
+  })
+  $('logout').onclick=()=>authSDK.signOut(auth).catch(failure)
+
+  const existing=$('existing-account')
+  $('stay-guest').onclick=()=>existing.close()
+  existing.onclose=()=>{ $('sign-in').onclick=null }
+  $('register').onclick=async()=>{
+    const button=$('register')
+    const guest=auth.currentUser
+    const provider=new authSDK.GoogleAuthProvider()
+    button.disabled=true
+    try {
+      if (!guest) return await authSDK.signInWithPopup(auth,provider)
+      if (!guest.isAnonymous) return
+      let linked
+      try {
+        linked=await authSDK.linkWithPopup(guest,provider)
+      } catch (err) {
+        if (!['auth/credential-already-in-use','auth/email-already-in-use'].includes(err.code)) throw err
+        const credential=authSDK.GoogleAuthProvider.credentialFromError(err)
+        // Switching to an existing account changes uid. Never silently abandon
+        // guest rooms, a custom profile or a session that is still loading.
+        const hasProgress=!receivedRooms || rooms.size || profile?.room || portraits.get(uid)?.photo ||
+          !/^anonymous_\d{6}$/.test(profile?.name)
+        if (credential && !hasProgress) return await authSDK.signInWithCredential(auth,credential)
+        // Some providers don't return a reusable credential. Open the new
+        // sign-in popup directly from the player's next click in that case.
+        $('guest-warning').hidden=!hasProgress
+        $('sign-in').onclick=async()=>{
+          existing.close()
+          if (guest.uid!==uid) return
+          button.disabled=true
+          try {
+            if (credential) await authSDK.signInWithCredential(auth,credential)
+            else await authSDK.signInWithPopup(auth,provider)
+          } catch(error) {
+            if (error.code!=='auth/popup-closed-by-user') notice('Could not sign in. Please try again.')
+          } finally {
+            button.disabled=false
+          }
+        }
+        existing.showModal()
+        return
+      }
+      const user=linked.user
+      if (uid!==user.uid) return
+      accountState(user)
+      if (googlePicture) await sendCommand({action:'photo',initial:true,photo:googlePicture})
+        .catch(()=>notice('Registered. Google photo unavailable.'))
+      if (uid===user.uid && user.email && /^anonymous_\d{6}$/.test(profile?.name)) {
+        await sendCommand({action:'rename',name:defaultName(user.email),auto:true})
+      }
+      if (uid===user.uid && $('learn')) home()
+    } catch(err) {
+      if (err.code!=='auth/popup-closed-by-user') {
+        notice(err.code==='auth/popup-blocked'?'Allow pop-ups to register with Google.':'Could not finish registration. Please try again.')
+      }
+    } finally {
+      button.disabled=false
+    }
   }
 }
+
+connect().catch(recover)

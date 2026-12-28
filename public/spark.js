@@ -1,4 +1,4 @@
-import {start, colors, captureModes, botLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=15'
+import {start, colors, captureModes, botLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=16'
 
 export const roomDefaults={shape:'square',capacity:3,captureMode:'add',botLevel:'advanced',diagonals:true}
 export const targets=[6,9,12,15]
@@ -35,6 +35,25 @@ function stream(seed) {
 export function defaultName(email='') {
   const local=(email||'').split('@')[0].toLowerCase().replace(/[^a-z0-9_]/g,'_')
   return (local || 'player').slice(0,18).padEnd(3,'_')
+}
+
+export function guestName() {
+  return 'anonymous_'+inviteCode()
+}
+
+export function cardSeats(seats,totals) {
+  return [...seats].sort((a,b)=>totals[b]-totals[a])
+}
+
+function roomSeed(quick) {
+  // Choose an ordinary replayable opening that matches the example.
+  // Only the introductory round puts Violet first with Coral on the left.
+  const seeds=crypto.getRandomValues(new Uint32Array(quick?128:1))
+  if (!quick) return seeds[0]
+  return seeds.find(seed=>{
+    const {seats,turn}=start(['Violet','Coral','Mint'],false,stream(seed))
+    return seats[turn]==='Violet' && seats[(turn+1)%3]==='Coral'
+  }) ?? seeds[0]
 }
 
 export function archived(fs,db,code,round) {
@@ -228,6 +247,8 @@ export function commands(fs,db,uid) {
   const profile = fs.doc(db,'sparkProfiles',uid)
   const handle = name=>fs.doc(db,'sparkHandles','handle-'+name)
   return async data => {
+    const quick=data.action==='quick'
+    if (quick) data={action:'create',color:'Violet',botLevel:'basic',size:8}
     const {action,name,capacity=roomDefaults.capacity,hidden=false,target=0,
       captureMode=roomDefaults.captureMode,botLevel=roomDefaults.botLevel,diagonals=roomDefaults.diagonals,
       shape=roomDefaults.shape,size=defaultSize(shape)}=data
@@ -261,8 +282,8 @@ export function commands(fs,db,uid) {
         if (previous && (action==='register' || previous.name===name)) return
         let next=name
         for(let tries=0;(await tx.get(handle(next))).exists();tries++){
-          requireThat(action==='register' && data.auto && tries<8,'That name is taken.')
-          next=name.slice(0,12)+'_'+inviteCode().slice(0,5)
+          requireThat(data.auto && tries<8,'That name is taken.')
+          next=name.startsWith('anonymous_')?guestName():name.slice(0,12)+'_'+inviteCode().slice(0,5)
         }
         const ref=previous?.room && fs.doc(db,'sparkRooms',previous.room)
         const doc=ref && (await tx.get(ref)).data()
@@ -342,14 +363,16 @@ export function commands(fs,db,uid) {
         requireThat(colors.includes(data.color),'Choose your color.')
         if (action==='create') {
           requireThat(!doc,'Code collision. Try again.')
-          const seed=crypto.getRandomValues(new Uint32Array(1))[0]
+          const seed=roomSeed(quick)
           requireThat(Number.isInteger(capacity) && capacity>=3 && capacity<=7 && typeof hidden==='boolean' && typeof diagonals==='boolean','Invalid game settings.')
           requireThat(typeof shape==='string' && Object.hasOwn(boardSizes,shape) && boardSizes[shape].includes(size),'Invalid board shape or size.')
           requireThat(target===0 || targets.includes(target),'Choose a target of 6, 9, 12 or 15.')
           requireThat(captureModes.includes(captureMode),'Choose Move, Add or Choose for captures.')
           requireThat(botLevels.includes(botLevel),'Choose a bot intelligence level.')
           const board=shape==='honeycomb'?{shape,size,zigzag:true,diagonals:false}:{shape,size,diagonals}
-          tx.set(ref,{capacity,hidden,target,captureMode,botLevel,...board,seed,players:[player],members:[uid],log:[],started:false,picks:{[uid]:data.color}})
+          // A quick match starts in the same write, so nobody can join its bot seats.
+          const status=quick?{started:true,version:6,playedAt:timestamp()}:{started:false}
+          tx.set(ref,{capacity,hidden,target,captureMode,botLevel,...board,seed,players:[player],members:[uid],log:[],...status,picks:{[uid]:data.color}})
         } else {
           requireThat(available(doc).includes(data.color),'That color was just taken. Choose another.')
           tx.update(ref,{players:[...doc.players,player],members:[...doc.members,uid],picks:{...doc.picks,[uid]:data.color}})

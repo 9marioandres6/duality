@@ -1,7 +1,8 @@
 # Duality on Firebase Spark
 
-Play solo with bots or invite friends on separate devices. Google sign-in
-uses the Firebase Hosting web configuration. Online play uses the default
+Play solo with bots or invite friends on separate devices. Enable both
+Anonymous and Google in Firebase Authentication. The app reads its web
+configuration from Firebase Hosting. Online play uses the default
 Firestore database. No Cloud Functions, service account key or billing upgrade
 is required by the Spark version.
 
@@ -54,9 +55,25 @@ Manual deployment of rules
 requires an authorized project account. Test online play with two Google
 accounts and a bot in the same room.
 
+## Getting started
+
+The landing page appears once per player per tab, unless a room is already
+open. Guests can create a room, enter a code or select How to play. Play now
+starts an 8 × 8 square game with two Basic bots. The first round follows
+the scoring example, with Violet moving first, Coral on the left and Minty
+on the right. Leaving returns to the main page. My rooms in the landing
+page menu also opens that page.
+
+Firebase signs new visitors in anonymously. Their session belongs to that
+browser until they use Register to link a new Google identity. Linking keeps
+the same user ID, rooms, and scores. Signing in to an existing account opens
+that account's separate history. Clearing site data can lose access to an
+unlinked guest account.
+
 ## How rooms work
 
-Your first handle comes from the part of your Google email before the @ sign.
+Guests get a unique anonymous handle. Registration replaces that default
+with the part of the Google email before the @ sign, preserving custom names.
 A suffix breaks ties. Edits in My profile autosave. The Google profile picture
 is used when available. Uploading or removing a picture overrides this default,
 including on later sign-ins. Use Google photo restores the Google picture.
@@ -158,7 +175,8 @@ returning. Older rooms without timestamps follow.
 Pagination limits the cards rendered. Computing career totals still reads
 all member rooms and their past rounds.
 
-Select a room card to resume play or review the finished board. Each card
+Select a room card to resume play or review the finished board. Players
+appear in descending order of total points for the room. Each card
 shows the room settings, totals and each seat's score for the displayed
 round unless the host chose to hide scores until the end.
 Room and career totals include only completed rounds. Each archived round

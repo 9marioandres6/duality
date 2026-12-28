@@ -3,24 +3,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Duality</title>
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=15">
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=16">
+<link rel="stylesheet" href="style.css?v=16">
+<link rel="preload" href="landing.webp" as="image">
 <body>
-<main id="welcome">
-  <div class="art" aria-hidden="true"><div id="tiles"></div></div>
-  <h1>Duality</h1>
-  <p>A strategy game for 3–7 players</p>
-  <button id="login">
-    <svg width="20" height="20" viewBox="0 0 18 18" aria-hidden="true">
-      <path fill="#4285f4" d="M17.6 9.2q0-.9-.16-1.7H9v3.4h4.82a4.1 4.1 0 0 1-1.79 2.69v2.23h2.89Q17.6 13.4 17.6 9.2"/>
-      <path fill="#34a853" d="M9 18q3.56 0 5.92-2.18l-2.89-2.23A5.4 5.4 0 0 1 3.9 10.7H.92v2.3A9 9 0 0 0 9 18"/>
-      <path fill="#fbbc05" d="M3.9 10.7a5.5 5.5 0 0 1 0-3.4V5H.92a9 9 0 0 0 0 8z"/>
-      <path fill="#ea4335" d="M9 3.55q2 0 3.42 1.34L15 2.32A9 9 0 0 0 .92 5L3.9 7.3A5.4 5.4 0 0 1 9 3.55"/>
-    </svg>Continue with Google
-  </button>
-  <div role="alert" id="error"></div>
-</main>
-<section hidden id="app">
+<section id="app">
   <header>
     <strong><svg width="34" height="34" viewBox="0 0 40 40" aria-hidden="true">
       <rect x="2" y="2" width="16" height="16" rx="5" fill="#b699ff"/>
@@ -29,17 +16,34 @@
       <rect x="22" y="22" width="16" height="16" rx="5" fill="#b699ff"/>
     </svg>Duality <span id="room-number"></span></strong>
     <div id="actions">
+      <button id="register" hidden title="Register or sign in with Google">
+        <svg width="20" height="20" viewBox="0 0 18 18" aria-hidden="true">
+          <path fill="#4285f4" d="M17.6 9.2q0-.9-.16-1.7H9v3.4h4.82a4.1 4.1 0 0 1-1.79 2.69v2.23h2.89Q17.6 13.4 17.6 9.2"/>
+          <path fill="#34a853" d="M9 18q3.56 0 5.92-2.18l-2.89-2.23A5.4 5.4 0 0 1 3.9 10.7H.92v2.3A9 9 0 0 0 9 18"/>
+          <path fill="#fbbc05" d="M3.9 10.7a5.5 5.5 0 0 1 0-3.4V5H.92a9 9 0 0 0 0 8z"/>
+          <path fill="#ea4335" d="M9 3.55q2 0 3.42 1.34L15 2.32A9 9 0 0 0 .92 5L3.9 7.3A5.4 5.4 0 0 1 9 3.55"/>
+        </svg><span>Register</span>
+      </button>
       <button id="more" aria-label="Menu" aria-expanded="false" aria-controls="menu">
         <svg width="6" height="24" fill="currentColor" aria-hidden="true"><circle cx="3" cy="4" r="2"/><circle cx="3" cy="12" r="2"/><circle cx="3" cy="20" r="2"/></svg>
       </button>
       <nav id="menu" hidden>
+        <button id="my-rooms" hidden>My rooms</button>
         <button id="how">Rules</button>
         <button id="account">My profile</button>
-        <button id="logout">Sign out</button>
+        <button id="logout" hidden>Sign out</button>
       </nav>
     </div>
   </header>
-  <main id="play"></main>
+  <main id="play"><div class="loader" role="status" aria-label="Loading"></div></main>
+  <dialog id="existing-account" aria-labelledby="existing-title">
+    <h3 id="existing-title">This Google account is already registered</h3>
+    <p id="guest-warning" hidden>Signing in opens your existing profile. You’ll lose access to this guest’s rooms and scores.</p>
+    <div class="vote-actions">
+      <button id="stay-guest" autofocus>Stay as guest</button>
+      <button id="sign-in" class="primary">Sign in</button>
+    </div>
+  </dialog>
   <dialog id="profile" aria-label="My profile">
     <form method="dialog"><button aria-label="Close">×</button></form>
     <small>My profile</small>
@@ -70,23 +74,32 @@
     </div>
   </dialog>
   <dialog id="rules" aria-label="Rules">
-    <form method="dialog"><button aria-label="Close">×</button></form>
-    <h2>How to play</h2>
-    <p>One player, one color.</p>
-    <p>Players take turns placing one token at a time.</p>
-    <p>After your first move, you can only place a token next to one of your own.</p>
-    <p>If an opponent’s token is next to yours, you can eat it.</p>
-    <p>Eating a token forms a stack. A stack cannot move or be used to make another move.</p>
-    <p>Your tokens don’t count toward your score.</p>
-    <dl class="score-guide">
-      <dt>Your color</dt><dd>0 points</dd>
-      <dt>The player on your left</dt><dd class="plus">+1 point</dd>
-      <dt>The player on your right</dt><dd class="minus">−1 point</dd>
-      <dt>Any other color</dt><dd>0 points</dd>
-    </dl>
+    <form method="dialog" class="rules-heading">
+      <h2>How to play</h2>
+      <button aria-label="Close">×</button>
+    </form>
+    <div id="instructions" tabindex="0">
+      <p>One player, one color.</p>
+      <p>Players take turns placing one token at a time.</p>
+      <p>After your first move, you can only place a token next to one of your own.</p>
+      <p>If an opponent’s token is next to yours, you can eat it.</p>
+      <p>Eating a token forms a stack. A stack cannot move or be used to make another move.</p>
+      <p>Your tokens don’t count toward your score.</p>
+      <dl class="score-guide">
+        <dt>Your color</dt><dd>0 points</dd>
+        <dt>The player on your left</dt><dd class="plus">+1 point</dd>
+        <dt>The player on your right</dt><dd class="minus">−1 point</dd>
+        <dt>Any other color</dt><dd>0 points</dd>
+      </dl>
+      <figure id="score-example" role="img" aria-label="You are violet. Four coral tokens on your left minus five mint tokens on your right give you minus one point."></figure>
+    </div>
+    <footer>
+      <p id="switch-room" hidden></p>
+      <button class="primary" id="play-now">Play now</button>
+    </footer>
   </dialog>
 </section>
 <div id="notice" role="alert"></div>
-<script type="module" src="app.js?v=15"></script>
+<script type="module" src="app.js?v=16"></script>
 </body>
 </html>

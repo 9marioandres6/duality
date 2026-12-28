@@ -3,10 +3,9 @@ const hosts=['dualidad-1cd03.web.app','dualidad-1cd03.firebaseapp.com']
 const preference='duality.analytics.v1'
 export function setupAnalytics(app,load=()=>import('https://www.gstatic.com/firebasejs/11.10.0/firebase-analytics.js')) {
   const silent=()=>{}
-  if (!hosts.includes(location.hostname) || app.options.projectId!=='dualidad-1cd03') return silent
-  const panel=document.getElementById('usage')
-  const change=document.getElementById('usage-settings')
-  if (!panel || !change) return silent
+  const production=hosts.includes(location.hostname) && app.options.projectId==='dualidad-1cd03'
+  const controls=['rules-analytics','privacy-analytics'].map(id=>document.getElementById(id))
+  if (controls.some(control=>!control)) return silent
   let choice,ready,active,generation=0
   try { choice=localStorage.getItem(preference) } catch {}
   const debug=new URLSearchParams(location.search).get('analytics_debug')==='1'
@@ -29,8 +28,8 @@ export function setupAnalytics(app,load=()=>import('https://www.gstatic.com/fire
   }
   function update(value) {
     choice=value
-    panel.hidden=!!choice
-    change.hidden=!choice
+    for (const control of controls) control.checked=choice==='yes'
+    if (!production) return
     if (choice==='yes') {
       ready??=start(++generation)
     } else {
@@ -42,15 +41,19 @@ export function setupAnalytics(app,load=()=>import('https://www.gstatic.com/fire
       ready=null
     }
   }
-  change.onclick=()=>{panel.hidden=false;change.hidden=true;panel.querySelector('button').focus()}
-  for (const button of panel.querySelectorAll('button')) button.onclick=()=>{
-    try { localStorage.setItem(preference,button.value) } catch {}
-    update(button.value)
+  for (const control of controls) {
+    control.disabled=false
+    control.onchange=()=>{
+      const value=control.checked?'yes':'no'
+      try { localStorage.setItem(preference,value) } catch {}
+      update(value)
+    }
   }
   window.addEventListener('storage',e=>{
     if (e.key===preference || e.key===null) update(e.newValue)
   })
   update(choice)
+  if (!production) return silent
   return (event,params={})=>{
     if (choice!=='yes') return
     ready?.then(client=>{

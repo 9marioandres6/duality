@@ -1,11 +1,11 @@
-import {commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=19'
-import {moves, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, botLevels, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=19'
-import {setupAnalytics,observeRound,settings} from './analytics.js?v=19'
+import {commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=20'
+import {moves, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, botLevels, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=20'
+import {setupAnalytics,observeRound,settings} from './analytics.js?v=20'
 
 let track=()=>{}
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('brand') && location.search!=='?v=19') location.replace('/?v=19')
+if (!$('brand') && location.search!=='?v=20') location.replace('/?v=20')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#3478fa', Pink:'#ffaddf', Lime:'#aff16a'}
 
 const botNames = {Pink:'Pinky', Violet:'Vio', Gold:'Golden', Lime:'Lime', Blue:'Bluemoon', Coral:'Coral', Mint:'Minty'}
@@ -205,11 +205,21 @@ function finishQuickStart() {
 }
 $('rules').oncancel=event=>{ if (quickStart) event.preventDefault() }
 
+// Opening a policy keeps the rules dialog, scroll position and game intact.
+for (const link of document.querySelectorAll('.text-link[aria-controls]')) {
+  link.onclick=()=>{
+    const dialog=$(link.getAttribute('aria-controls'))
+    dialog.showModal()
+    dialog.querySelector('.legal-body').scrollTop=0
+  }
+}
+
 function showRules() {
   $('switch-room').hidden=!code
   $('switch-room').textContent=code?'Starting a new game leaves room '+code+'.':''
   if (!$('score-example').hasChildNodes()) renderExample()
   $('rules').showModal()
+  $('rules').scrollTop=0
   track('rules_opened')
   $('instructions').scrollTop=0
 }
@@ -408,7 +418,7 @@ function updateInvitation() {
     if (ids.includes(invitation?.id) && rooms.get(invitation.id)?.requester) return
     dialog.close()
   }
-  if ($('profile').open || $('rules').open || $('existing-account').open) return
+  if (document.querySelector('dialog[open]')) return
   for (const id of ids) {
     const entry=rooms.get(id)
     if (!entry?.requester || !entry.totals) continue
@@ -434,7 +444,7 @@ $('accept-rematch').onclick=()=>{
   if (code===id) send('again',{round:round-1})
   else if (!code) send('back',{code:id})
 }
-for (const id of ['rules','profile','existing-account']) $(id).addEventListener('close',updateInvitation)
+for (const dialog of document.querySelectorAll('dialog:not(#rematch)')) dialog.addEventListener('close',updateInvitation)
 
 function nextRoundLabel(button,requester) {
   const label='Round '+(room.round+2)

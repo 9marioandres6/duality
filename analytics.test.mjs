@@ -75,25 +75,34 @@ test('no start on reload, no duration invented, no cancelled result',()=>{
 test('analytics requires opt-in on production, strips room links, stops on withdrawal and tolerates blocked SDKs',async t=>{
   const app={options:{projectId:'dualidad-1cd03'}}
   let loads=0,config
-  const events=[],buttons=[{value:'no',focus(){}},{value:'yes'}]
-  const panel={querySelectorAll:()=>buttons,querySelector:()=>buttons[0]}
+  const events=[],rules={},privacy={}
+  const toggle=(control,checked)=>{control.checked=checked;control.onchange()}
+  let saved=null,onStorage
   const sdk={isSupported:async()=>true,setConsent(){},setAnalyticsCollectionEnabled(){},
     initializeAnalytics:(_,options)=>{config=options.config;return {}},
     logEvent:(_,event,params)=>events.push([event,params])}
   const load=async()=>{loads++;return sdk}
   const tick=()=>new Promise(r=>setImmediate(r))
   Object.assign(globalThis,{location:new URL('https://localhost/?analytics_debug=1#/play/123456'),
-    window:{addEventListener(){}},document:{getElementById:id=>id==='usage'?panel:{}},
-    localStorage:{getItem(){},setItem(){}}})
+    window:{addEventListener:(name,fn)=>{if (name==='storage') onStorage=fn}},
+    document:{getElementById:id=>id==='rules-analytics'?rules:privacy},
+    localStorage:{getItem:()=>saved,setItem:(key,value)=>{saved=value}}})
   t.after(()=>{for (const k of ['window','document','location','localStorage']) delete globalThis[k]})
-  setupAnalytics(app,load)('rules_opened')
-  assert.equal(buttons[1].onclick,undefined)
+  const local=setupAnalytics(app,load)
+  toggle(rules,true)
+  local('rules_opened')
+  await tick()
+  assert.equal(loads,0)
+  saved=null
   location.hostname='dualidad-1cd03.web.app'
   const track=setupAnalytics(app,load)
   track('rules_opened')
-  buttons[0].onclick()
+  assert.equal(rules.checked,false)
+  assert.equal(privacy.checked,false)
   assert.equal(loads,0)
-  buttons[1].onclick()
+  toggle(rules,true)
+  assert.equal(saved,'yes')
+  assert.equal(privacy.checked,true)
   track('rules_opened')
   await tick()
   assert.equal(config.debug_mode,true)
@@ -101,12 +110,17 @@ test('analytics requires opt-in on production, strips room links, stops on withd
   assert.equal(config.send_page_view,false)
   assert.equal(config.page_location,location.origin+'/')
   assert.ok(!JSON.stringify(events).includes('123456'))
-  buttons[0].onclick()
+  toggle(privacy,false)
+  assert.equal(saved,'no')
+  assert.equal(rules.checked,false)
   track('game_completed')
   await tick()
   assert.deepEqual(events.map(e=>e[0]),['page_view','rules_opened'])
   const blocked=setupAnalytics(app,async()=>{throw Error('blocked')})
-  buttons[1].onclick()
+  assert.equal(privacy.checked,false)
+  onStorage({key:'duality.analytics.v1',newValue:'yes'})
+  assert.equal(rules.checked,true)
+  assert.equal(privacy.checked,true)
   blocked('rules_opened')
   await tick()
 })

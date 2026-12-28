@@ -3,7 +3,7 @@
 ## Verify collection
 
 Open [the debug link](https://dualidad-1cd03.web.app/?analytics_debug=1) on the published site.
-Choose **Allow**. If you declined earlier, use **Analytics settings** below the game.
+Open **Privacy Policy** in the footer and enable the optional Google Analytics checkbox. Close the policy.
 Select **How to play**, then **Play now**. Turn on the robot to finish a round and
 select **Round 2**. In Firebase for `dualidad-1cd03`, check **Analytics → DebugView**
 for `page_view`, `rules_opened`, `room_created`, `game_started`, `autoplay_enabled`,
@@ -47,7 +47,7 @@ this game stream to avoid automatic tracking of room navigation and forms.
 ## Scope
 
 - Analytics is optional on both default production domains. The preference is
-  per browser origin. Declining leaves gameplay available. The SDK loads only
+  per browser origin. The checkbox above **Play now** and the one in **Privacy Policy** stay in sync. Leaving it unchecked keeps the game playable. The SDK loads only
   after opt-in. Google Analytics uses browser identifiers. No player IDs,
   handles, photos, room codes, move logs or personal fields are set as event
   parameters. The page URL is set to the site root and the referrer is cleared.

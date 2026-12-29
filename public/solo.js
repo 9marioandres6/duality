@@ -32,7 +32,7 @@ export async function soloTurn(uid,name,saved,data) {
       }
     })
   }
-  const id=await commands(local,null,uid)({...data,code})
+  const id=await commands(local,null,uid,()=>history)({...data,code})
   if (!creating && doc===saved.doc) return saved
   return {id:creating?'solo-'+id:saved.id,doc,history,revision:(saved?.revision??0)+1}
 }

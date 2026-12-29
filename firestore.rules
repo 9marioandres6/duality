@@ -83,10 +83,31 @@ service cloud.firestore {
       allow update: if signed() && me() == uid && change(resource.data,request.resource.data);
     }
 
+    // A private, single-field activity index per player. A participant may
+    // only bump another member's timestamp together with a real round start.
+    match /sparkProfiles/{uid}/cards/{code} {
+      function validCard(card) {
+        let r = getAfter(room(code)).data;
+        return uid in r.members && me() in r.members && started(r)
+          && card.keys().hasOnly(['playedAt','earned'])
+          && (card.playedAt == r.get('playedAt',null)
+            || (me() == uid && card.playedAt is timestamp && card.playedAt <= r.playedAt))
+          && (me() == uid
+            ? (card.get('earned',0) is int && card.get('earned',0) >= -100000000
+              && card.get('earned',0) <= 100000000)
+            : (card.playedAt == request.time && r.log.size() <= 1
+              && (resource == null ? card.get('earned',0) == 0
+                 : card.diff(resource.data).affectedKeys().hasOnly(['playedAt']))));
+      }
+      allow read: if signed() && me() == uid;
+      allow create, update: if signed() && validCode(code) && validCard(request.resource.data);
+    }
+
     match /sparkRooms/{code} {
       function joining(player) {
         return get(profile()).data.room == null && getAfter(profile()).data.room == code
-          && player.keys().hasOnly(['uid','name']) && player.uid == me()
+          && player.keys().hasOnly(['uid','name','level']) && player.uid == me()
+          && player.get('level',3) is int && player.get('level',3) in [1,2,3,4,5]
           && player.name == get(profile()).data.name;
       }
       function leaving() {

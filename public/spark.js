@@ -1,4 +1,4 @@
-import {chooseBot,observeMove} from './bots.js?v=25'
+import {chooseBot,observeMove,levelsFor,strengths} from './bots.js?v=25'
 import {start, colors, captureModes, botLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=25'
 
 export const roomDefaults={shape:'square',capacity:3,captureMode:'add',botLevel:'basic',diagonals:true}
@@ -103,10 +103,13 @@ export async function removeRetiredRoom(fs,db,uid,code) {
 }
 
 export function replay(doc) {
-  const {roles, hidden, seed, log, capacity, round=0, target=0, captureMode='move',botLevel='basic', diagonals=true,
+  const {roles, hidden, seed, log, capacity, round=0, target=0, captureMode='move',diagonals=true,
     shape='square',size=defaultSize(shape)} = doc
   const humans = roles ? colors.filter((c,i)=>roles[i]==='Human') : doc.players.map(p=>doc.picks[p.uid])
   const players = doc.players.map((p,i)=>({...p,name:doc.names?.[p.uid] ?? p.name,color:humans[i]}))
+  const botLevel=players.some(p=>p.level)
+    ? strengths[Math.min(...players.map(p=>p.level??3))-1]
+    : doc.botLevel??'basic'
   const room = {players, target, captureMode, botLevel, diagonals, shape, size, capacity:capacity ?? roles.filter(r=>r!=='Off').length, hidden, revision:log.length, round}
   if (roles ? players.length < humans.length : !doc.started) return {room,game:null}
 
@@ -272,13 +275,13 @@ export function validPhoto(photo) {
     /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(photo))
 }
 
-export function commands(fs,db,uid) {
+export function commands(fs,db,uid,historyFor=()=>[]) {
   const profile = fs.doc(db,'sparkProfiles',uid)
   const handle = name=>fs.doc(db,'sparkHandles','handle-'+name)
   return async data => {
     const quick=data.action==='quick'
     const intro=quick && !data.repeat
-    if (quick) data={action:'create',color:intro?'Violet':shuffled(colors)[0],botLevel:'basic',size:8}
+    if (quick) data={level:data.level,action:'create',color:intro?'Violet':shuffled(colors)[0],botLevel:'basic',size:8}
     const {action,name,capacity=roomDefaults.capacity,hidden=false,target=0,
       captureMode=roomDefaults.captureMode,botLevel=roomDefaults.botLevel,diagonals=roomDefaults.diagonals,
       shape=roomDefaults.shape,size=defaultSize(shape)}=data
@@ -332,6 +335,12 @@ export function commands(fs,db,uid) {
       requireThat(!retiredHexagon(doc),'This board is no longer available.')
       const round=doc?.round ?? 0
       const timestamp=()=>fs.serverTimestamp?.() ?? Date.now()
+      // Keep the newest rooms discoverable even when other members are offline.
+      // No per-move fanout. Only starts and new rounds notify every member.
+      const promote=(first=false)=>{
+        for (const member of doc.members) tx.set(fs.doc(db,'sparkProfiles',member,'cards',code),
+          {playedAt:timestamp(),...(first?{earned:0}:{})},{merge:true})
+      }
       const append=event=>tx.update(ref,{
         log:[...doc.log,{uid,rules:7,...event}],playedAt:timestamp()
       })
@@ -347,6 +356,7 @@ export function commands(fs,db,uid) {
           return {solo:doc}
         }
         tx.update(ref,{started:true,version:6,playedAt:timestamp()})
+        promote(true)
         return
       }
       if (['restart','agree','decline'].includes(action)) {
@@ -379,6 +389,12 @@ export function commands(fs,db,uid) {
           if (room.revision!==data.revision || !automatic(game)) return
           // Store the selected action once. Historical logs without coordinates
           // still use the original seeded bot implementation during replay.
+          if (doc.botVersion===1 && game.bots.has(game.seats[game.turn])) {
+            const history=historyFor(code)
+            requireThat(history.length===round,'Waiting for previous scores.')
+            const levels=levelsFor(game,history,round)
+            game.botLevel=strengths[levels[game.seats[game.turn]]-1]
+          }
           const selected=doc.botVersion===1
             ? chooseBot(game,stream(doc.seed^Math.imul(round+1,22695477)^Math.imul(room.revision,2654435761)))
             : {}
@@ -404,6 +420,10 @@ export function commands(fs,db,uid) {
       requireThat(user,'Missing profile.')
       const player={uid,name:user.name}
       if (action==='create' || action==='join') {
+        if (data.level!=null) {
+          requireThat(Number.isInteger(data.level) && data.level>=1 && data.level<=5,'Invalid starting level.')
+          player.level=data.level
+        }
         requireThat(!user.room,'Already in a room.')
         requireThat(colors.includes(data.color),'Choose your color.')
         if (action==='create') {
@@ -466,6 +486,7 @@ export function commands(fs,db,uid) {
       const names=returning.name===user.name ? {} : {names:{...doc.names,[uid]:user.name}}
       const back={uid,kind:'back',rules:7}
       if (current.game.over) {
+        if (fs.serverTimestamp) promote()
         tx.set(archived(fs,db,code,round),{round,log:doc.log,version:doc.version??0})
         tx.update(ref,{...names,playedAt:timestamp(),version:6,round:round+1,log:[back]})
         tx.update(profile,{room:code,round:round+1})

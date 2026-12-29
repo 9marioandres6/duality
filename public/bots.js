@@ -1,4 +1,30 @@
-import {geometry,moves,scores,simulate} from './game.js?v=25'
+import {geometry,moves,scores,simulate,randomMove,botMove} from './game.js?v=25'
+
+// Keep the original three tuned policies intact. The two introductory
+// levels use only random legal moves and the original one-ply capture policy.
+export const strengths=['random','novice','basic','medium','advanced']
+
+export function startingLevel(points) {
+  return points<=-10?1:points<0?2:points>=10?5:points>0?4:3
+}
+
+// Archive results are keyed by color. Seats rotate between rounds. Apply one
+// adjustment at each boundary, even if the last round alone had the other sign.
+export function levelsFor(game,history,round) {
+  const levels={},totals={}
+  for (const color of game.bots) {
+    levels[color]=strengths.indexOf(game.botLevel)+1
+    totals[color]=0
+  }
+  for (const past of history) {
+    if (!past.result || past.round>=round) continue
+    for (const color of game.bots) {
+      totals[color]+=past.result[color]??0
+      levels[color]=Math.max(1,Math.min(5,levels[color]-Math.sign(totals[color])))
+    }
+  }
+  return levels
+}
 
 // Preferences influence tradeoffs at all three strengths. No private player data.
 export const personalities={
@@ -237,6 +263,8 @@ function endgame(game,depth,budget) {
 }
 
 export function chooseBot(game,random=Math.random,tuning=weights) {
+  if (game.botLevel==='random') return randomMove(game,random)
+  if (game.botLevel==='novice') return botMove({...game,botLevel:'basic'},random)
   const legal=moves(game)
   if (!legal.length) return null
   const ranked=rank(game,legal,random,tuning)

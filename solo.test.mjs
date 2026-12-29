@@ -145,3 +145,16 @@ for (const shape of ['square','honeycomb']) test('solo Points uses a growing '+s
   await send('restart')
   assert.equal(state().game.board.length,100)
 })
+
+test('new solo games reject opening levels above three while level three can still advance to five',async()=>{
+  const {send,state}=client()
+  for (const level of [4,5]) await assert.rejects(send('quick',{level}),/Invalid starting level/)
+  await send('quick',{level:3})
+  const {levelsFor}=await import('./public/bots.js')
+  const {game}=state()
+  const [up,down]=game.bots
+  const history=[0,1].map(round=>({round,result:{[up]:-1,[down]:1}}))
+  for (let round=0;round<=2;round++) {
+    assert.deepEqual(levelsFor(game,history,round),{[up]:3+round,[down]:3-round})
+  }
+})

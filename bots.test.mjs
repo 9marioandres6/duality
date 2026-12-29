@@ -182,9 +182,17 @@ for (const level of trainedLevels) {
 
 test('career score bands and lowest human set the common starting level',async()=>{
   const {startingLevel,levelsFor}=await import('./public/bots.js')
-  assert.deepEqual([-16,-15,-6,-5,0,5,6,15,16].map(n=>startingLevel(n)),[1,2,2,3,3,3,4,4,5])
-  assert.equal(startingLevel(0,true),1)
-  assert.equal(startingLevel(0,false),3)
+  assert.deepEqual([-200,-1,0,1,99,100,101,199,200,201,10000].map(startingLevel),[1,1,1,1,1,2,2,2,3,3,3])
+  for (const points of [[300,99,200],[300,199,200],[200,300,400]]) {
+    const players=points.map((score,i)=>({uid:'abc'[i],level:startingLevel(score)}))
+    const {game}=replay({...doc,botVersion:1,players,capacity:7,picks:{a:'Gold',b:'Pink',c:'Blue'}})
+    const opening=startingLevel(Math.min(...points))
+    assert.deepEqual(Object.values(levelsFor(game,[],0)),Array(4).fill(opening))
+  }
+})
+
+test('saved rooms retain their original opening levels, including levels 4 and 5',async()=>{
+  const {levelsFor}=await import('./public/bots.js')
   for (const [i,expected] of botLevels.entries()) {
     const players=[{uid:'a',level:5},{uid:'b',level:i+1},{uid:'c',level:5}]
     const {game}=replay({...doc,botVersion:1,players,capacity:7,picks:{a:'Gold',b:'Pink',c:'Blue'}})

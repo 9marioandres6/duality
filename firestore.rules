@@ -147,7 +147,7 @@ service cloud.firestore {
       function joining(player) {
         return get(profile()).data.room == null && getAfter(profile()).data.room == code
           && player.keys().hasOnly(['uid','name','level']) && player.uid == me()
-          && player.get('level',3) is int && player.get('level',3) in [1,2,3,4,5]
+          && player.get('level',3) is int && player.get('level',3) in [1,2,3]
           && player.name == get(profile()).data.name;
       }
       function leaving() {

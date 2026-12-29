@@ -1,12 +1,11 @@
-import {geometry,addedNeighborCount,moves,scores,simulate,simpleMove,botMove,botLevels} from './game.js?v=29'
+import {geometry,addedNeighborCount,moves,scores,simulate,simpleMove,botMove,botLevels} from './game.js?v=30'
 
-// Only a first solo start gets an exception. Online lobbies always carry
-// each human's normal band, even before the second person joins.
-export function startingLevel(points,firstSolo=false) {
-  if (firstSolo || points < -15) return 1
-  if (points < -5) return 2
-  if (points <= 5) return 3
-  return points <= 15 ? 4 : 5
+// The opening cap applies only when entering a new room. Later rounds
+// use each bot's cumulative room score and the full five-level range.
+export function startingLevel(points) {
+  if (points>=200) return 3
+  if (points>=100) return 2
+  return 1
 }
 
 // Archive results are keyed by color. Seats rotate between rounds. Apply one

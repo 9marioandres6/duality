@@ -1,5 +1,5 @@
-import {chooseBot,observeMove,levelsFor} from './bots.js?v=29'
-import {start, colors, captureModes, botLevels, trainedLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=29'
+import {chooseBot,observeMove,levelsFor} from './bots.js?v=30'
+import {start, colors, captureModes, botLevels, trainedLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=30'
 
 export const roomDefaults={shape:'square',capacity:3,captureMode:'add',botLevel:'basic',diagonals:true}
 export const targets=[6,9,12,15]
@@ -422,7 +422,7 @@ export function commands(fs,db,uid,historyFor=()=>[]) {
       const player={uid,name:user.name}
       if (action==='create' || action==='join') {
         if (data.level!=null) {
-          requireThat(Number.isInteger(data.level) && data.level>=1 && data.level<=5,'Invalid starting level.')
+          requireThat(Number.isInteger(data.level) && data.level>=1 && data.level<=3,'Invalid starting level.')
           player.level=data.level
         }
         requireThat(!user.room,'Already in a room.')

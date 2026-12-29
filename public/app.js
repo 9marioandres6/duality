@@ -1,14 +1,14 @@
-import {initializePerformance,settleSolo,careerScore,roomDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=29'
-import {moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=29'
-import {setupAnalytics,observeRound,settings} from './analytics.js?v=29'
-import {personalities,levelsFor,startingLevel} from './bots.js?v=29'
-import {avatar} from './portraits.js?v=29'
-import {isSolo,openSoloStore} from './solo.js?v=29'
+import {initializePerformance,settleSolo,careerScore,roomDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=30'
+import {moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=30'
+import {setupAnalytics,observeRound,settings} from './analytics.js?v=30'
+import {personalities,levelsFor,startingLevel} from './bots.js?v=30'
+import {avatar} from './portraits.js?v=30'
+import {isSolo,openSoloStore} from './solo.js?v=30'
 
 let track=()=>{}, acceptNotice=()=>{}
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('brand') && location.search!=='?v=29') location.replace('/?v=29')
+if (!$('brand') && location.search!=='?v=30') location.replace('/?v=30')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#3478fa', Pink:'#ffaddf', Lime:'#aff16a'}
 
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''
@@ -444,12 +444,9 @@ async function sendCommand(data) {
   if (['quick','create','join','start'].includes(data.action)) {
     if (!offline()) await directory?.ready()
     if (current!==session) return
-    const first=!hasPlayed()
-    const solo=data.action==='quick' || data.solo || data.action==='start'
-    // For Start this level is used only if the transaction confirms a lone
-    // host. Shared starts use the regular bands recorded at Create and Join.
-    data={...data,level:startingLevel(careerPoints(),first && solo)}
-    if (data.action==='quick') data.repeat=!first
+    // Only share the opening level. A solo handoff reuses this value locally.
+    data={...data,level:startingLevel(careerPoints())}
+    if (data.action==='quick') data.repeat=hasPlayed()
   }
   const creating=data.action==='quick' || (data.action==='create' && data.solo)
   if (!creating && !isSolo(data.code)) {
@@ -1068,22 +1065,28 @@ function setupBoard(fields) {
     })
   }
   let squareDiagonals=fields.diagonals.checked
-  function chooseShape() {
+  const fixedSizes={}
+  function updateOptions() {
     const shape=fields.shape.value
     const hex=shape==='honeycomb'
-    fields.diagonals.closest('label').hidden=hex
+    const points=fields.condition.value==='points'
+    $('target-control').disabled=!points
+    $('size-control').disabled=points
     fields.diagonals.disabled=hex
     fields.diagonals.checked=!hex && squareDiagonals
+    const size=points?10:(fixedSizes[shape]??defaultSize(shape))
     $('sizes').innerHTML=boardSizes[shape].map(n=>`<label>
-      <input type="radio" name="size" value="${n}" ${n===defaultSize(shape)?'checked':''}><span>${n}</span>
+      <input type="radio" name="size" value="${n}" ${n===size?'checked':''}><span>${n}</span>
     </label>`).join('')
     previewBoard()
   }
-  chooseShape()
+  updateOptions()
   $('config').addEventListener('change',({target})=>{
     if (target.name==='diagonals') squareDiagonals=target.checked
-    if (target.name==='shape') chooseShape()
+    if (target.name==='size') fixedSizes[fields.shape.value]=Number(target.value)
+    if (target.name==='shape' || target.name==='condition') updateOptions()
     if (['size','color','diagonals'].includes(target.name)) previewBoard()
+    if (target.name==='captureMode') $('capture-hint').textContent=captureInfo[fields.captureMode.value].hint
   })
 }
 
@@ -1124,7 +1127,7 @@ function configure(invite,options,previous,settings) {
             <label><input type="radio" name="condition" value="points"><span>Points</span></label>
           </div>
         </fieldset>
-        <fieldset id="target-control" hidden>
+        <fieldset id="target-control" disabled>
           <legend>First to</legend>
           <div class="counts">
             ${targets.map(n=>`<label><input type="radio" name="target" value="${n}" ${n===9?'checked':''}><span>${n}</span></label>`).join('')}
@@ -1164,11 +1167,6 @@ function configure(invite,options,previous,settings) {
     setupBoard(fields)
     $('win-info').onclick=()=>$('win-help').showModal()
     $('capture-info').onclick=()=>$('capture-help').showModal()
-    $('config').onchange=event=>{
-      $('size-control').hidden=fields.condition.value==='points'
-      $('target-control').hidden=fields.condition.value!=='points'
-      if(event.target.name==='captureMode') $('capture-hint').textContent=captureInfo[fields.captureMode.value].hint
-    }
   }
   $('config').onsubmit=e=>{
     e.preventDefault()

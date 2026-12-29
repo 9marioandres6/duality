@@ -63,7 +63,7 @@ try {
   await assertFails(fs.setDoc(avatar('alice'),{photo:'https://example.com/photo'}))
   await assertFails(fs.setDoc(avatar('alice'),{photo:'data:image/jpeg;base64,'+'a'.repeat(32768)}))
   await send('alice','photo',{photo:null})
-  const code=await send('alice','create',{capacity:4,color:'Violet',hidden:true,captureMode:'choose',botLevel:'medium',level:5})
+  const code=await send('alice','create',{capacity:4,color:'Violet',hidden:true,captureMode:'choose',botLevel:'medium',level:3})
   const ref=uid=>fs.doc(db[uid],'sparkRooms',code)
   await assertFails(fs.getDocs(fs.collection(db.eve,'sparkRooms')))
   await assertFails(fs.getDoc(fs.doc(db.eve,'sparkProfiles','alice')))
@@ -76,7 +76,7 @@ try {
   await send('bob','rename',{name:'bobby'})
   await assertFails(fs.deleteDoc(fs.doc(db.eve,'sparkHandles','handle-bobby')))
   await send('bob','leave',{code})
-  for (const [i,uid] of ids.slice(1,4).entries()) await send(uid,'join',{code,level:[4,2,3][i],color:['Blue','Gold','Pink'][i]})
+  for (const [i,uid] of ids.slice(1,4).entries()) await send(uid,'join',{code,level:[3,2,3][i],color:['Blue','Gold','Pink'][i]})
   await assertFails(fs.updateDoc(ref('bob'),{started:true}))
   await assertFails(fs.updateDoc(ref('alice'),{capacity:5}))
   await assertFails(fs.updateDoc(ref('alice'),{'picks.bob':'Mint'}))
@@ -220,7 +220,8 @@ try {
   assert.equal(valid.diagonals,false)
   assert.equal(valid.zigzag,true)
   await send('eve','leave',{code:original})
-  for (const invalid of [{expanding:true},{expanding:true,size:6,target:6},{botVersion:2},{captureMode:'other'},{botLevel:'expert'},{diagonals:'no'},{shape:'disk'},
+  for (const invalid of [{players:[{...valid.players[0],level:4}]},{players:[{...valid.players[0],level:5}]},
+    {expanding:true},{expanding:true,size:6,target:6},{botVersion:2},{captureMode:'other'},{botLevel:'expert'},{diagonals:'no'},{shape:'disk'},
     {size:4},{size:12},{diagonals:true},{zigzag:false},{shape:'square',size:4}]) {
     const batch=fs.writeBatch(db.eve)
     batch.set(fixed,{...valid,...invalid})

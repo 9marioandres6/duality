@@ -149,8 +149,13 @@ as neighbors, up to six per cell. The preview shows legal placements around
 one sample token. Both boards fill a single centered column up to 420 pixels
 wide, with the ring above the board on phones and laptops.
 
-New Points rooms start with a 10 × 10 square or honeycomb and hide the
-size selector. Each player's first token must be off the border. Later
+Advanced keeps inactive settings visible and disabled. Full board disables
+First to. Points locks Cells per side at 10 and shows the 10 × 10 preview for
+either shape. Returning to Full board restores the size chosen for that shape.
+Honeycomb disables diagonal moves. Switching back to Square restores the
+previous diagonal setting.
+
+In expanding Points games, each player's first token must be off the border. Later
 placements on an edge add a row or column on that side. Corners add both.
 Drag with one finger or a mouse to pan at a fixed cell size. The view glides
 toward visible expansions and stays still for unseen opponent moves.
@@ -162,19 +167,18 @@ honeycomb column parity when the left edge grows.
 
 ### Bot personalities and levels
 
-The first game in a player’s history starts at level 1 if it is solo.
-Otherwise each human brings a starting level based on career points. Online rooms share the level band without sending
-the player's precise career total or solo game logs. The lowest human band
-sets the starting level for all bots in that room.
+All bots in a new room start at the level of the human with the fewest
+career points. Online rooms share only the starting level, keeping exact
+career totals and solo game logs private. Existing rooms retain their recorded
+starting levels.
 
-| Career points | Level | Policy |
+| Career points | Opening level | Policy |
 | --- | --- | --- |
-| Below −15 | 1 | Original capture preference with seeded tie breaks |
-| −15 through −6 | 2 | Original untrained one-move evaluation |
-| −5 through 5 | 3 | Basic |
-| 6 through 15 | 4 | Medium |
-| Above 15 | 5 | Advanced |
+| Below 100 | 1 | Original capture preference with seeded tie breaks |
+| 100 through 199 | 2 | Original untrained one-move evaluation |
+| 200 and above | 3 | Basic |
 
+Levels 4 (Medium) and 5 (Advanced) are available through later rounds.
 For each completed round, a bot's negative cumulative room total moves it
 up one level, positive moves it down one, and zero leaves it unchanged.
 Levels stay between 1 and 5. The adjustments follow color across seating

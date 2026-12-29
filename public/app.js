@@ -1,14 +1,14 @@
-import {initializePerformance,settleSolo,careerScore,roomDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=30'
-import {moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=30'
-import {setupAnalytics,observeRound,settings} from './analytics.js?v=30'
-import {personalities,levelsFor,startingLevel} from './bots.js?v=30'
-import {avatar} from './portraits.js?v=30'
-import {isSolo,openSoloStore} from './solo.js?v=30'
+import {initializePerformance,settleSolo,careerScore,roomDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=31'
+import {moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=31'
+import {setupAnalytics,observeRound,settings} from './analytics.js?v=31'
+import {personalities,levelsFor,startingLevel} from './bots.js?v=31'
+import {avatar} from './portraits.js?v=31'
+import {isSolo,openSoloStore} from './solo.js?v=31'
 
 let track=()=>{}, acceptNotice=()=>{}
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('brand') && location.search!=='?v=30') location.replace('/?v=30')
+if (!$('brand') && location.search!=='?v=31') location.replace('/?v=31')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#3478fa', Pink:'#ffaddf', Lime:'#aff16a'}
 
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''
@@ -1069,8 +1069,7 @@ function setupBoard(fields) {
   function updateOptions() {
     const shape=fields.shape.value
     const hex=shape==='honeycomb'
-    const points=fields.condition.value==='points'
-    $('target-control').disabled=!points
+    const points=Number(fields.target.value)>0
     $('size-control').disabled=points
     fields.diagonals.disabled=hex
     fields.diagonals.checked=!hex && squareDiagonals
@@ -1084,7 +1083,7 @@ function setupBoard(fields) {
   $('config').addEventListener('change',({target})=>{
     if (target.name==='diagonals') squareDiagonals=target.checked
     if (target.name==='size') fixedSizes[fields.shape.value]=Number(target.value)
-    if (target.name==='shape' || target.name==='condition') updateOptions()
+    if (target.name==='shape' || target.name==='target') updateOptions()
     if (['size','color','diagonals'].includes(target.name)) previewBoard()
     if (target.name==='captureMode') $('capture-hint').textContent=captureInfo[fields.captureMode.value].hint
   })
@@ -1119,18 +1118,12 @@ function configure(invite,options,previous,settings) {
           <summary>Advanced<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
             <path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
           </svg></summary>
-        <fieldset><legend class="capture-title">Win condition
+        <fieldset><legend class="capture-title">Win Condition
           <button type="button" id="win-info" aria-label="Explain win conditions" aria-haspopup="dialog" aria-controls="win-help">?</button>
         </legend>
           <div class="counts win">
-            <label><input type="radio" name="condition" value="board" checked><span>Full board</span></label>
-            <label><input type="radio" name="condition" value="points"><span>Points</span></label>
-          </div>
-        </fieldset>
-        <fieldset id="target-control" disabled>
-          <legend>First to</legend>
-          <div class="counts">
-            ${targets.map(n=>`<label><input type="radio" name="target" value="${n}" ${n===9?'checked':''}><span>${n}</span></label>`).join('')}
+            ${targets.map(n=>`<label><input type="radio" name="target" value="${n}"><span>${n} <small>points</small></span></label>`).join('')}
+            <label><input type="radio" name="target" value="0" checked><span>Full <small>Board</small></span></label>
           </div>
         </fieldset>
         <fieldset><legend>Board shape</legend>
@@ -1138,13 +1131,13 @@ function configure(invite,options,previous,settings) {
             <label><input type="radio" name="shape" value="square" checked><span>Square</span></label>
             <label><input type="radio" name="shape" value="honeycomb"><span>Honeycomb</span></label>
           </div>
+          <label class="toggle"><input type="checkbox" name="diagonals" ${roomDefaults.diagonals?'checked':''}> Allow diagonal moves</label>
         </fieldset>
         <fieldset id="size-control">
           <legend>Cells per side <span id="cell-count" aria-live="polite"></span></legend>
           <div class="counts" id="sizes"></div>
           <div id="board-preview" aria-hidden="true"></div>
         </fieldset>
-        <label class="toggle"><input type="checkbox" name="diagonals" ${roomDefaults.diagonals?'checked':''}> Allow diagonal moves</label>
         <fieldset aria-describedby="capture-hint"><legend class="capture-title">Capture rule
           <button type="button" id="capture-info" aria-label="Explain capture rules" aria-haspopup="dialog" aria-controls="capture-help">?</button>
         </legend>
@@ -1178,8 +1171,8 @@ function configure(invite,options,previous,settings) {
       send('join',{code:invite,color})
     }
     else send('create',{solo:offline(),capacity:Number(fields.count.value),hidden:fields.hide.checked,color,
-      shape:fields.shape.value,size:fields.condition.value==='points'?10:Number(fields.size.value),
-      diagonals:fields.diagonals.checked,captureMode:fields.captureMode.value,target:fields.condition.value==='points'?Number(fields.target.value):0})
+      shape:fields.shape.value,size:Number(fields.size.value),
+      diagonals:fields.diagonals.checked,captureMode:fields.captureMode.value,target:Number(fields.target.value)})
   }
   return fields.color
 }

@@ -124,8 +124,8 @@ can read that avatar. Only the owner can update it. Listing avatars is blocked
 and private profile documents remain owner-only. No Cloud Storage is required.
 
 Create Room shows the seat count (3–7) and your color. Advanced starts with
-Win condition, followed by board shape, applicable size and movement options,
-capture rule and score visibility. Both Win condition and Capture rule have
+Win Condition, followed by board shape, diagonal moves, cells per side,
+capture rule and score visibility. Both Win Condition and Capture rule have
 a question mark that explains the options.
 New rooms default to three seats, adaptive bots, Add captures, a full board,
 a square board, diagonals enabled and visible scores. Share the six-digit code from the lobby.
@@ -149,8 +149,8 @@ as neighbors, up to six per cell. The preview shows legal placements around
 one sample token. Both boards fill a single centered column up to 420 pixels
 wide, with the ring above the board on phones and laptops.
 
-Advanced keeps inactive settings visible and disabled. Full board disables
-First to. Points locks Cells per side at 10 and shows the 10 × 10 preview for
+Win Condition offers 6, 9, 12 or 15 points and Full Board in one row.
+Each point target locks Cells per side at 10 and shows the 10 × 10 preview for
 either shape. Returning to Full board restores the size chosen for that shape.
 Honeycomb disables diagonal moves. Switching back to Square restores the
 previous diagonal setting.

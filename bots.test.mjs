@@ -142,7 +142,9 @@ for (const level of trainedLevels) {
 
 test('career score bands and lowest human set the common starting level',async()=>{
   const {startingLevel,levelsFor}=await import('./public/bots.js')
-  assert.deepEqual([-99,-10,-9,-1,0,1,9,10,99].map(startingLevel),[1,1,2,2,3,4,4,5,5])
+  assert.deepEqual([-16,-15,-6,-5,0,5,6,15,16].map(n=>startingLevel(n)),[1,2,2,3,3,3,4,4,5])
+  assert.equal(startingLevel(0,true),1)
+  assert.equal(startingLevel(0,false),3)
   for (const [i,expected] of botLevels.entries()) {
     const players=[{uid:'a',level:5},{uid:'b',level:i+1},{uid:'c',level:5}]
     const {game}=replay({...doc,botVersion:1,players,capacity:7,picks:{a:'Gold',b:'Pink',c:'Blue'}})
@@ -161,13 +163,18 @@ test('levels follow cumulative room points by color, once per round, including t
   }
 })
 
-test('introductory bots use the random and original one-ply engines',async()=>{
+test('classic takes a favorable capture and never samples an inferior move',()=>{
+  const game=position(['......','......','..RM..','...L..','......','......'],'Gold','classic')
+  for (const roll of [0,0.3,0.85,0.9999]) assert.equal(chooseBot(game,()=>roll).to,14)
+})
+
+test('introductory bots use the original simple and one-ply policies',async()=>{
   const {botMove,randomMove}=await import('./public/game.js')
   const game=start(colors.slice(0,3),false,()=>0.3)
   for (let i=0;i<20 && !game.over;i++) {
     const draw=()=>0.65
     const move=randomMove(game,draw)
-    assert.deepEqual(chooseBot({...game,botLevel:'random'},draw),move)
+    assert.deepEqual(chooseBot({...game,botLevel:'classic'},draw),botMove({...game,botLevel:'basic'},draw))
     assert.deepEqual(chooseBot({...game,botLevel:'novice'},draw),botMove({...game,botLevel:'medium'},draw))
     act(game,move.from,move.to,move)
   }

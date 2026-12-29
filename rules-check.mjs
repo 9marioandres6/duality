@@ -4,7 +4,7 @@ import * as fs from 'firebase/firestore'
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {moves,paused} from './public/game.js'
-import {roomDirectory,commands,replay,automatic,removeRetiredRoom} from './public/spark.js'
+import {initializePerformance,settleRoom,settleSolo,roomDirectory,commands,replay,automatic,removeRetiredRoom} from './public/spark.js'
 
 assert.match(process.env.FIRESTORE_EMULATOR_HOST ?? '',/^(127\.0\.0\.1|localhost):\d+$/)
 const env = await initializeTestEnvironment({
@@ -96,7 +96,26 @@ try {
   await assertFails(fs.updateDoc(card('alice','bob'),{earned:100}))
   await assertFails(fs.setDoc(card('eve'),{earned:0,playedAt:fs.serverTimestamp()}))
   await assertFails(fs.updateDoc(card('alice'),{unrelated:true}))
-  await fs.updateDoc(card('alice'),{earned:7})
+  const aliceProfile=fs.doc(db.alice,'sparkProfiles','alice')
+  const stats=async()=> (await fs.getDoc(aliceProfile)).data().performance
+  assert.deepEqual(await stats(),{totalScore:0,solo:{}})
+  await assertFails(fs.updateDoc(card('alice'),{earned:7}))
+  await assertFails(fs.updateDoc(aliceProfile,{'performance.totalScore':7}))
+  await assertFails(fs.updateDoc(aliceProfile,{'performance.source':code,'performance.totalScore':7}))
+  const initialCard=(await fs.getDoc(card('alice'))).data()
+  const update={...initialCard,earned:7,settled:1}
+  await settleRoom(fs,db.alice,'alice',code,update)
+  await settleRoom(fs,db.alice,'alice',code,update)
+  assert.equal((await stats()).totalScore,7)
+  const device={id:crypto.randomUUID(),rounds:1,score:-2}
+  await settleSolo(fs,db.alice,'alice',device)
+  await settleSolo(fs,db.alice,'alice',device)
+  assert.equal((await stats()).totalScore,5)
+  await settleSolo(fs,db.alice,'alice',{...device,rounds:3,score:0})
+  await settleSolo(fs,db.alice,'alice',device)
+  assert.equal((await stats()).totalScore,7)
+  await assertFails(settleSolo(fs,db.alice,'alice',{...device,rounds:4,score:900}))
+  await assertFails(settleSolo(fs,db.bob,'alice',device))
   const sums=await fs.getAggregateFromServer(cards('alice'),{earned:fs.sum('earned'),total:fs.count()})
   assert.deepEqual(sums.data(),{earned:7,total:1})
   const actor=room.players.find(p=>p.color===game.seats[game.turn]).uid
@@ -257,6 +276,7 @@ try {
   const paged=env.authenticatedContext('reader').firestore()
   await env.withSecurityRulesDisabled(async context=>{
     const admin=context.firestore(),batch=fs.writeBatch(admin)
+    batch.set(fs.doc(admin,'sparkProfiles','reader'),{name:'reader',points:4,legacy:null,room:null})
     for (let i=0;i<103;i++) {
       const id=String(100000+i)
       const playedAt=fs.Timestamp.fromMillis(100000+Math.floor(i/2))
@@ -266,16 +286,19 @@ try {
     await batch.commit()
   })
   const seen=new Set(),errors=[]
-  let aggregate,more
+  const readerProfile=fs.doc(paged,'sparkProfiles','reader')
+  const performance=await initializePerformance(fs,paged,'reader',(await fs.getDoc(readerProfile)).data())
+  assert.equal(performance.totalScore,107)
+  assert.equal((await fs.getDoc(readerProfile)).data().performance.totalScore,107)
+  let more
   const directory=roomDirectory(fs,paged,'reader',{
     onRoom:snap=>seen.add(snap.id),onPage:hasMore=>{more=hasMore},
-    onPoints:points=>{aggregate=points},onError:err=>errors.push(err)
+    onError:err=>errors.push(err)
   })
   async function expectPage(count) {
     for(let i=0;i<100 && seen.size<count && !errors.length;i++) await new Promise(done=>setTimeout(done,30))
     if(errors.length) throw errors[0]
     assert.equal(seen.size,count)
-    assert.equal(aggregate,103)
     assert.equal(more,true)
   }
   try {
@@ -288,33 +311,21 @@ try {
     await expectPage(15)
   } finally {directory.stop()}
   const imported=env.authenticatedContext('returning').firestore()
+  const prior={name:'returning',points:11,room:null,legacy:null}
   await env.withSecurityRulesDisabled(async context=>{
     const admin=context.firestore(),batch=fs.writeBatch(admin)
+    batch.set(fs.doc(admin,'sparkProfiles','returning'),prior)
     for (let i=0;i<8;i++) {
-      batch.set(fs.doc(admin,'sparkRooms',String(200000+i)),{...quickData,members:['returning']})
+      const sample={...quickData,members:['returning'],picks:{returning:'Violet'},
+        players:[{uid:'returning',name:'returning'}]}
+      batch.set(fs.doc(admin,'sparkRooms',String(200000+i)),sample)
     }
     await batch.commit()
   })
-  const legacySeen=new Set()
-  const migration=roomDirectory(fs,imported,'returning',{
-    onRoom:async snap=>{
-      legacySeen.add(snap.id)
-      await migration.save(snap.id,snap.data(),-2)
-    },
-    onPage:hasMore=>{more=hasMore},onPoints:points=>{aggregate=points},onError:err=>errors.push(err)
-  })
-  try {
-    await migration.ready()
-    if (errors.length) throw errors[0]
-    assert.equal(legacySeen.size,5)
-    assert.equal(aggregate,-10)
-    assert.equal(more,true)
-    await migration.more()
-    if (errors.length) throw errors[0]
-    assert.equal(legacySeen.size,8)
-    assert.equal(aggregate,-16)
-    assert.equal(more,false)
-  } finally {migration.stop()}
+  const baseline=await initializePerformance(fs,imported,'returning',prior)
+  assert.equal(baseline.totalScore,11)
+  assert.equal((await fs.getDocs(fs.collection(imported,'sparkProfiles','returning','cards'))).size,8)
+  assert.equal((await initializePerformance(fs,imported,'returning',{performance:baseline})).totalScore,11)
   console.log('Spark rules checks passed')
 } finally {
   await env.cleanup()

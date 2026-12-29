@@ -321,7 +321,7 @@ export function commands(fs,db,uid,historyFor=()=>[]) {
         const ref=previous?.room && fs.doc(db,'sparkRooms',previous.room)
         const doc=ref && (await tx.get(ref)).data()
         tx.set(handle(next),{reserved:true})
-        if (!previous) tx.set(profile,{name:next,room:null,points:0,legacy:null})
+        if (!previous) tx.set(profile,{name:next,room:null,points:0,legacy:null,performance:{totalScore:0,solo:{}}})
         else {
           tx.delete(handle(previous.name))
           tx.update(profile,{name:next})
@@ -498,32 +498,106 @@ export function commands(fs,db,uid,historyFor=()=>[]) {
   }
 }
 
+// Only profiles from before the career counter need this baseline. If every
+// room already has a card, Firestore sums the index once without sending logs.
+export async function initializePerformance(fs,db,uid,user) {
+  if (user.performance) return user.performance
+  const ref=fs.doc(db,'sparkProfiles',uid)
+  const cards=fs.collection(ref,'cards')
+  const mine=fs.query(fs.collection(db,'sparkRooms'),fs.where('members','array-contains',uid))
+  const [all,indexed]=await Promise.all([fs.getCountFromServer(mine),fs.getCountFromServer(cards)])
+  let missing=all.data().count-indexed.data().count
+  let after=[]
+  while (missing>0) {
+    // Pre-index games only. Fill missing summaries in bounded pages, outside
+    // the room list, so career points never depend on tapping Load more.
+    const page=await fs.getDocs(fs.query(mine,...after,fs.limit(5)))
+    for (const item of page.docs) {
+      const id=item.id,doc=item.data()
+      if (retiredHexagon(doc)) {
+        await removeRetiredRoom(fs,db,uid,id)
+        missing--
+        continue
+      }
+      const card=fs.doc(cards,id)
+      if ((await fs.getDoc(card)).exists()) continue
+      missing--
+      const current=replay(doc)
+      if (!current.game) continue
+      const history=[]
+      for (let round=0;round<current.room.round;round++) {
+        const saved=(await fs.getDoc(archived(fs,db,id,round))).data()
+        history.push({round,version:saved.version,result:finalScores(readRound(doc,saved).game)})
+      }
+      const {earned}=standings(doc,current,history,user,id,uid)
+      await fs.runTransaction(db,async tx=>{
+        if (!(await tx.get(card)).exists()) tx.set(card,{playedAt:doc.playedAt??null,earned})
+      })
+    }
+    if (page.size<5) break
+    after=[fs.startAfter(page.docs.at(-1))]
+  }
+  const sum=(await fs.getAggregateFromServer(cards,{points:fs.sum('earned')})).data().points??0
+  return fs.runTransaction(db,async tx=>{
+    const latest=(await tx.get(ref)).data()
+    if (latest.performance) return latest.performance
+    const performance={totalScore:latest.points+sum,solo:{}}
+    tx.update(ref,{performance})
+    return performance
+  })
+}
+
+// A browser publishes a cumulative checkpoint, never its solo rooms or moves.
+// Comparing the round counter inside the transaction makes retries harmless.
+export async function settleSolo(fs,db,uid,{id,rounds,score}) {
+  const ref=fs.doc(db,'sparkProfiles',uid)
+  return fs.runTransaction(db,async tx=>{
+    const {performance}= (await tx.get(ref)).data()
+    const old=performance.solo[id]
+    if ((old?.rounds??0)>=rounds) return
+    tx.update(ref,{performance:{...performance,source:id,
+      totalScore:performance.totalScore+score-(old?.score??0),
+      solo:{...performance.solo,[id]:{rounds,score}}}})
+  })
+}
+
+export function careerScore(performance,local) {
+  const reported=local && performance.solo[local.id]
+  const pending=local && local.rounds>(reported?.rounds??0) ? local.score-(reported?.score??0) : 0
+  return performance.totalScore+pending
+}
+
+// The private card and profile settle together. Use the transaction's old
+// contribution, never an in-memory estimate from a different tab or device.
+export async function settleRoom(fs,db,uid,id,next) {
+  const ref=fs.doc(db,'sparkProfiles',uid)
+  const card=fs.doc(ref,'cards',id)
+  return fs.runTransaction(db,async tx=>{
+    const previous=(await tx.get(card)).data()
+    if (previous?.settled>next.settled || previous?.playedAt?.toMillis?.()>next.playedAt?.toMillis?.()) return
+    const delta=next.earned-(previous?.earned??0)
+    if (delta) {
+      const {performance}=(await tx.get(ref)).data()
+      tx.update(ref,{performance:{...performance,source:id,totalScore:performance.totalScore+delta}})
+    }
+    tx.set(card,next)
+  })
+}
+
 // Firestore can order each player's subcollection by activity with its default
 // index. Only the first five summaries stay live. Later pages use a snapshot
 // cursor (including the document ID, so tied timestamps are safe).
-export function roomDirectory(fs,db,uid,{onRoom,onPoints,onPage,onError}) {
+export function roomDirectory(fs,db,uid,{onRoom,onPage,onError}) {
   const cards=fs.collection(db,'sparkProfiles',uid,'cards')
-  const mine=fs.query(fs.collection(db,'sparkRooms'),fs.where('members','array-contains',uid))
-  const cursorKey='duality.importAfter/'+uid
-  let resume
-  try { resume=localStorage.getItem(cursorKey) } catch {}
   const ordered=fs.query(cards,fs.orderBy('playedAt','desc'))
   const summaries=new Map(),subscriptions=new Map()
-  let stopped=false,older=false,first=true,cursor,legacyCursor,missing=0,sequence=0
-  let finishInitial
+  let stopped=false,first=true,cursor,finishInitial
   const initialized=new Promise(resolve=>{finishInitial=resolve})
-  const saving=new Set(), imported=new Set()
+  const saving=new Set()
   let pending=Promise.resolve()
   const fail=err=>{if (!stopped) onError(err)}
-  const page=()=>onPage(older || missing>0,missing)
-  async function refresh() {
-    const request=++sequence
-    const result=await fs.getAggregateFromServer(cards,{points:fs.sum('earned')})
-    if (!stopped && request===sequence) onPoints(result.data().points??0)
-  }
   function watch(id) {
     if (stopped || subscriptions.has(id)) return
-    imported.delete(id)
     const ref=fs.doc(db,'sparkRooms',id)
     const stop=fs.onSnapshot(ref,snap=>{
       if (stopped || !subscriptions.has(id) || snap.metadata?.hasPendingWrites) return
@@ -542,46 +616,18 @@ export function roomDirectory(fs,db,uid,{onRoom,onPoints,onPage,onError}) {
   const sameTime=(a,b)=>a===b || a?.isEqual?.(b)
   function remember(snapshot) {
     for (const item of snapshot.docs) {
-      const old=summaries.get(item.id),next=item.data()
-      summaries.set(item.id,next)
-      // An imported room already arrived via the membership query. A direct
-      // open or a later change to its summary can subscribe it for live play.
-      if (!imported.has(item.id) || !sameTime(old?.playedAt,next.playedAt)) watch(item.id)
+      summaries.set(item.id,item.data())
+      watch(item.id)
     }
   }
-  // Pre-directory rooms have only a membership index. Read these in bounded
-  // batches too, recording the results as the player asks for older games.
-  async function legacy(limit) {
-    if (!missing || !limit || stopped) return
-    const last=legacyCursor?.id??resume
-    const after=last?[fs.startAfter(last)]:[]
-    const batch=await fs.getDocs(fs.query(mine,fs.orderBy(fs.documentId()),...after,fs.limit(limit)))
-    if (stopped) return
-    legacyCursor=batch.docs.at(-1)
-    const unseen=batch.docs.filter(item=>!summaries.has(item.id))
-    missing=batch.size<limit ? 0 : Math.max(0,missing-unseen.length)
-    for (const item of unseen) imported.add(item.id)
-    await Promise.all(unseen.map(item=>onRoom(item)))
-    if (stopped) return
-    try {
-      if (missing && legacyCursor && unseen.every(item=>summaries.has(item.id))) {
-        localStorage.setItem(cursorKey,legacyCursor.id)
-      } else localStorage.removeItem(cursorKey)
-    } catch {}
-  }
   async function loadMore() {
-    if (older) {
-      const batch=await fs.getDocs(fs.query(ordered,fs.startAfter(cursor),fs.limit(5)))
-      if (stopped) return
-      remember(batch)
-      if (batch.size) cursor=batch.docs.at(-1)
-      // New starts can change the number of rooms while an older page is open.
-      older=batch.size===5 && (await fs.getCountFromServer(cards)).data().count>summaries.size
-      await legacy(5-batch.size)
-    } else await legacy(5)
-    if (!stopped) page()
+    const batch=await fs.getDocs(fs.query(ordered,fs.startAfter(cursor),fs.limit(5)))
+    if (stopped) return
+    remember(batch)
+    if (batch.size) cursor=batch.docs.at(-1)
+    const more=batch.size===5 && (await fs.getCountFromServer(cards)).data().count>summaries.size
+    if (!stopped) onPage(more)
   }
-  const counts=Promise.all([fs.getCountFromServer(mine),fs.getCountFromServer(cards)])
   const stopHead=fs.onSnapshot(fs.query(ordered,fs.limit(5)),{includeMetadataChanges:true},snap=>{
     if (stopped || snap.metadata?.fromCache || snap.metadata?.hasPendingWrites) return
     if (!cursor) cursor=snap.docs.at(-1)
@@ -589,20 +635,13 @@ export function roomDirectory(fs,db,uid,{onRoom,onPoints,onPage,onError}) {
     if (!first) return
     first=false
     pending=pending.then(async()=>{
-      const [all,indexed]=await counts
-      if (stopped) return
-      const onlineCount=indexed.data().count
-      older=onlineCount>snap.size
-      missing=Math.max(0,all.data().count-onlineCount)
-      await legacy(5-snap.size)
-      if (stopped) return
-      page()
+      const more=snap.size===5 && (await fs.getCountFromServer(cards)).data().count>5
+      if (!stopped) onPage(more)
     }).catch(fail).finally(finishInitial)
   },err=>{finishInitial();fail(err)})
-  counts.catch(()=>finishInitial())
-  pending=refresh().catch(fail)
   return {
     watch,
+    hasHistory:()=>summaries.size>0,
     stop(){
       stopped=true
       finishInitial()
@@ -623,11 +662,10 @@ export function roomDirectory(fs,db,uid,{onRoom,onPoints,onPage,onError}) {
     const playedAt=doc.playedAt??null
     const same=sameTime(old?.playedAt,playedAt)
     if (old?.earned===earned && (same || (!finished && !['away','back'].includes(doc.log.at(-1)?.kind)))) return
-    const next={playedAt,earned}
+    const next={playedAt,earned,settled:(doc.round??0)+(finished?1:0)}
     summaries.set(id,next)
     try {
-      await fs.setDoc(fs.doc(cards,id),next)
-      if (!stopped && (old?.earned??0)!==earned) await refresh()
+      await settleRoom(fs,db,uid,id,next)
     } catch(err) {
       if (summaries.get(id)===next) summaries.delete(id)
       fail(err)

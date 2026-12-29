@@ -40,7 +40,8 @@ service cloud.firestore {
       function register(p) {
         let key = 'handle-' + p.name;
         let handle = /databases/$(database)/documents/sparkHandles/$(key);
-        return p.keys().hasOnly(['name','points','room','legacy'])
+        return p.keys().hasOnly(['name','points','room','legacy','performance'])
+          && (!('performance' in p) || p.performance == {'totalScore':0,'solo':{}})
           && p.name.matches('^[a-z0-9_]{3,18}$') && p.points == 0 && p.room == null && p.legacy == null
           && !exists(handle) && existsAfter(handle);
       }
@@ -68,13 +69,43 @@ service cloud.firestore {
           : (p.room == old.room && me() in get(path).data.members && started(get(path).data)
              && p.round > old.get('round',0) && p.round == getAfter(path).data.round));
       }
+      function soloResult(old,next,key) {
+        let prev=old.solo.get(key,{'rounds':0,'score':0});
+        let checkpoint=next.solo[key];
+        let added=checkpoint.rounds-prev.rounds;
+        let delta=checkpoint.score-prev.score;
+        return key.matches('^[0-9a-f-]{36}$')
+          && next.solo.diff(old.solo).affectedKeys().hasOnly([key])
+          && checkpoint.keys().hasOnly(['score','rounds'])
+          && checkpoint.rounds is int && checkpoint.score is int && added>0
+          && delta>=-144*added && delta<=144*added
+          && next.totalScore==old.totalScore+delta;
+      }
+      function roomResult(old,next,key) {
+        let card=/databases/$(database)/documents/sparkProfiles/$(uid)/cards/$(key);
+        let before=exists(card) ? get(card).data.get('earned',0) : 0;
+        let after=getAfter(card).data.earned;
+        return before!=after && old.solo==next.solo
+          && next.totalScore==old.totalScore+after-before;
+      }
+      function performanceChange(old,next) {
+        return next.keys().hasOnly(['totalScore','solo','source'])
+          && next.totalScore is int && next.solo is map
+          && next.totalScore>=-100000000 && next.totalScore<=100000000
+          && (!('performance' in old)
+            ? (next.solo=={} && !('source' in next))
+            : (validCode(next.source)
+              ? roomResult(old.performance,next,next.source)
+              : soloResult(old.performance,next,next.source)));
+      }
       function change(old,p) {
         let changed=p.diff(old).affectedKeys();
         return !('legacy' in old)
           ? (changed.hasOnly(['legacy','room','round'])
             && p.legacy == {'room':old.room,'round':old.get('round',0)}
             && (changed.hasOnly(['legacy']) || (p.room == null && p.round == 0)))
-          : (changed.hasOnly(['name']) ? rename(old,p)
+          : (changed.hasOnly(['performance']) ? performanceChange(old,p.performance)
+            : changed.hasOnly(['name']) ? rename(old,p)
             : (changed.hasOnly(['room','round']) && p.round is int
               && (old.room == null ? enter(old,p) : exitRoom(old,p))));
       }
@@ -86,14 +117,23 @@ service cloud.firestore {
     // A private, single-field activity index per player. A participant may
     // only bump another member's timestamp together with a real round start.
     match /sparkProfiles/{uid}/cards/{code} {
+      function matchesTotal(card) {
+        let before=resource == null ? 0 : resource.data.get('earned',0);
+        let delta=card.get('earned',0)-before;
+        return delta==0 || !('performance' in get(profile()).data)
+          || (getAfter(profile()).data.performance.source==code
+            && getAfter(profile()).data.performance.totalScore==get(profile()).data.performance.totalScore+delta);
+      }
       function validCard(card) {
         let r = getAfter(room(code)).data;
         return uid in r.members && me() in r.members && started(r)
-          && card.keys().hasOnly(['playedAt','earned'])
+          && card.keys().hasOnly(['playedAt','earned','settled'])
+          && card.get('settled',0) is int && card.get('settled',0)>=0
+          && card.get('settled',0)<=r.get('round',0)+1
           && (card.playedAt == r.get('playedAt',null)
             || (me() == uid && card.playedAt is timestamp && card.playedAt <= r.playedAt))
           && (me() == uid
-            ? (card.get('earned',0) is int && card.get('earned',0) >= -100000000
+            ? (matchesTotal(card) && card.get('earned',0) is int && card.get('earned',0) >= -100000000
               && card.get('earned',0) <= 100000000)
             : (card.playedAt == request.time && r.log.size() <= 1
               && (resource == null ? card.get('earned',0) == 0

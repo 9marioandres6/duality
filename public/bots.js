@@ -1,10 +1,12 @@
-import {geometry,moves,scores,simulate,randomMove,botMove,botLevels} from './game.js?v=26'
+import {geometry,moves,scores,simulate,simpleMove,botMove,botLevels} from './game.js?v=26'
 
-// Keep the original three tuned policies intact. The two introductory
-// levels use only random legal moves and the original one-ply capture policy.
-
-export function startingLevel(points) {
-  return points<=-10?1:points<0?2:points>=10?5:points>0?4:3
+// Only a first solo start gets an exception. Online lobbies always carry
+// each human's normal band, even before the second person joins.
+export function startingLevel(points,firstSolo=false) {
+  if (firstSolo || points < -15) return 1
+  if (points < -5) return 2
+  if (points <= 5) return 3
+  return points <= 15 ? 4 : 5
 }
 
 // Archive results are keyed by color. Seats rotate between rounds. Apply one
@@ -262,10 +264,10 @@ function endgame(game,depth,budget) {
 }
 
 export function chooseBot(game,random=Math.random,tuning=weights) {
-  if (game.botLevel==='random') return randomMove(game,random)
   if (game.botLevel==='novice') return botMove({...game,botLevel:'medium'},random)
   const legal=moves(game)
   if (!legal.length) return null
+  if (game.botLevel==='classic') return simpleMove(game,legal,random)
   const ranked=rank(game,legal,random,tuning)
   const first=ranked[0]
   if (first.value>=40000 || ranked.length===1) return first.move

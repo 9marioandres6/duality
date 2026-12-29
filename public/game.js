@@ -1,6 +1,6 @@
 export const captureModes = ['move','add','choose']
 export const trainedLevels = ['basic','medium','advanced']
-export const botLevels = ['random','novice',...trainedLevels]
+export const botLevels = ['classic','novice',...trainedLevels]
 
 export const boardSizes={square:[6,8,10],honeycomb:[6,8,10]}
 export const defaultSize=shape=>shape==='honeycomb'?6:8
@@ -254,12 +254,16 @@ export function botMove(game, random = Math.random) {
     const pool=legal.filter((_,i)=>values[i]===best)
     return pool[Math.floor(random()*pool.length)]
   }
-  // Preserve Basic's original preferences and seeded draws for existing logs.
+  // Preserve the old 15% exploratory draw only when replaying legacy games.
+  return simpleMove(game,legal,random,random()<0.85)
+}
+
+export function simpleMove(game,legal,random,preferGain=true) {
   const {seats,turn,board}=game
   const [left,right]=scoringNeighbors(seats,turn)
   const gain=move=>board[move.to][0]===right ? 1 : board[move.to][0]===left ? -1 : 0
   const best=Math.max(...legal.map(gain))
-  const pool=random()<0.85 ? legal.filter(move=>gain(move)===best) : legal
+  const pool=preferGain ? legal.filter(move=>gain(move)===best) : legal
   return pool[Math.floor(random()*pool.length)]
 }
 

@@ -85,3 +85,26 @@ test('all versioned shell assets are available to the offline worker',async()=>{
     await readFile('public/'+file)
   }
 })
+
+test('rematches record decisions from each adjusted level and restarts keep them',async()=>{
+  const {levelsFor,chooseBot,strengths}=await import('./public/bots.js')
+  const {send,state}=client()
+  let record=await send('create',{color:'Gold',level:2,capacity:5,size:6})
+  assert.equal(state().game.botLevel,'novice')
+  for (let round=0;round<3;round++) {
+    if (round) record=await send('again')
+    const before=levelsFor(state().game,record.history,round)
+    record=await send('restart')
+    assert.deepEqual(levelsFor(state().game,record.history,round),before)
+    record=await send('auto',{enabled:true})
+    while (!state().game.over) {
+      const {game,room}=state()
+      const level=before[game.seats[game.turn]]
+      if (level) game.botLevel=strengths[level-1]
+      let seed=record.doc.seed^Math.imul(round+1,22695477)^Math.imul(room.revision,2654435761)
+      const move=chooseBot(game,()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296))
+      record=await send('bot')
+      assert.deepEqual(record.doc.log.at(-1),{uid:player,kind:'bot',rules:7,...move})
+    }
+  }
+})

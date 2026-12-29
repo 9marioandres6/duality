@@ -486,7 +486,7 @@ export function commands(fs,db,uid,historyFor=()=>[]) {
       const names=returning.name===user.name ? {} : {names:{...doc.names,[uid]:user.name}}
       const back={uid,kind:'back',rules:7}
       if (current.game.over) {
-        if (fs.serverTimestamp) promote()
+        if (!fs.local) promote()
         tx.set(archived(fs,db,code,round),{round,log:doc.log,version:doc.version??0})
         tx.update(ref,{...names,playedAt:timestamp(),version:6,round:round+1,log:[back]})
         tx.update(profile,{room:code,round:round+1})
@@ -495,5 +495,128 @@ export function commands(fs,db,uid,historyFor=()=>[]) {
         tx.update(profile,{room:code,round})
       }
     })
+  }
+}
+// Firestore can order each player's subcollection by activity with its default
+// index. Only the first five summaries stay live. Later pages use a snapshot
+// cursor (including the document ID, so tied timestamps are safe).
+export function roomDirectory(fs,db,uid,{onRoom,onPoints,onPage,onError}) {
+  const cards=fs.collection(db,'sparkProfiles',uid,'cards')
+  const mine=fs.query(fs.collection(db,'sparkRooms'),fs.where('members','array-contains',uid))
+  const ordered=fs.query(cards,fs.orderBy('playedAt','desc'))
+  const summaries=new Map(),subscriptions=new Map()
+  let stopped=false,older=false,first=true,cursor,legacyCursor,missing=0,onlineCount=0,sequence=0
+  let finishInitial
+  const initialized=new Promise(resolve=>{finishInitial=resolve})
+  const saving=new Set(), imported=new Set()
+  let pending=Promise.resolve()
+  const fail=err=>{if (!stopped) onError(err)}
+  const page=()=>onPage(older || missing>0,missing)
+  async function refresh() {
+    const request=++sequence
+    const result=await fs.getAggregateFromServer(cards,{points:fs.sum('earned')})
+    if (!stopped && request===sequence) onPoints(result.data().points??0)
+  }
+  function watch(id) {
+    if (stopped || subscriptions.has(id)) return
+    imported.delete(id)
+    const ref=fs.doc(db,'sparkRooms',id)
+    const stop=fs.onSnapshot(ref,snap=>{
+      if (stopped || !subscriptions.has(id) || snap.metadata?.hasPendingWrites) return
+      if (!snap.exists() && snap.metadata?.fromCache) return
+      if (!snap.exists() || !snap.data().members.includes(uid)) {
+        subscriptions.get(id)?.()
+        subscriptions.delete(id)
+      }
+      Promise.resolve(onRoom(snap)).catch(fail)
+    },err=>{
+      subscriptions.delete(id)
+      fail(err)
+    })
+    subscriptions.set(id,stop)
+  }
+  function remember(snapshot) {
+    for (const item of snapshot.docs) {
+      summaries.set(item.id,item.data())
+      // An imported room already arrived via the membership query. A direct
+      // open or a later change to its summary can subscribe it for live play.
+      if (!imported.has(item.id)) watch(item.id)
+    }
+  }
+  // Pre-directory rooms have only a membership index. Read these in bounded
+  // batches too, recording the results as the player asks for older games.
+  async function legacy(limit) {
+    if (!missing || !limit || stopped) return
+    const after=legacyCursor?[fs.startAfter(legacyCursor)]:[]
+    const batch=await fs.getDocs(fs.query(mine,...after,fs.limit(limit)))
+    if (stopped) return
+    legacyCursor=batch.docs.at(-1)
+    const unseen=batch.docs.filter(item=>!summaries.has(item.id))
+    missing=batch.size<limit ? 0 : Math.max(0,missing-unseen.length)
+    for (const item of unseen) imported.add(item.id)
+    await Promise.all(unseen.map(item=>onRoom(item)))
+  }
+  async function loadMore() {
+    if (older) {
+      const batch=await fs.getDocs(fs.query(ordered,fs.startAfter(cursor),fs.limit(5)))
+      if (stopped) return
+      remember(batch)
+      if (batch.size) cursor=batch.docs.at(-1)
+      older=batch.size===5 && summaries.size<onlineCount
+      await legacy(5-batch.size)
+    } else await legacy(5)
+    if (!stopped) page()
+  }
+  const counts=Promise.all([fs.getCountFromServer(mine),fs.getCountFromServer(cards)])
+  const stopHead=fs.onSnapshot(fs.query(ordered,fs.limit(5)),{includeMetadataChanges:true},snap=>{
+    if (stopped || snap.metadata?.fromCache || snap.metadata?.hasPendingWrites) return
+    if (!cursor) cursor=snap.docs.at(-1)
+    remember(snap)
+    if (!first) return
+    first=false
+    pending=pending.then(async()=>{
+      const [all,indexed]=await counts
+      if (stopped) return
+      onlineCount=indexed.data().count
+      older=onlineCount>snap.size
+      missing=Math.max(0,all.data().count-onlineCount)
+      await legacy(5-snap.size)
+      if (stopped) return
+      page()
+    }).catch(fail).finally(finishInitial)
+  },err=>{finishInitial();fail(err)})
+  counts.catch(()=>finishInitial())
+  pending=refresh().catch(fail)
+  return {
+    watch,
+    stop(){
+      stopped=true
+      finishInitial()
+      stopHead()
+      for (const stop of subscriptions.values()) stop()
+    },
+    more(){return pending=pending.then(loadMore).catch(fail)},
+    async ready(){await initialized;await pending;await Promise.all(saving)},
+    save(id,doc,earned) {
+      const task=save(id,doc,earned)
+      saving.add(task)
+      return task.finally(()=>saving.delete(task))
+    }
+  }
+  async function save(id,doc,earned) {
+    if (stopped) return
+    const old=summaries.get(id)
+    const playedAt=doc.playedAt??null
+    const same=old?.playedAt===playedAt || old?.playedAt?.isEqual?.(playedAt)
+    if (old?.earned===earned && (same || !['away','back'].includes(doc.log.at(-1)?.kind))) return
+    const next={playedAt,earned}
+    summaries.set(id,next)
+    try {
+      await fs.setDoc(fs.doc(cards,id),next)
+      if (!stopped && (old?.earned??0)!==earned) await refresh()
+    } catch(err) {
+      if (summaries.get(id)===next) summaries.delete(id)
+      fail(err)
+    }
   }
 }

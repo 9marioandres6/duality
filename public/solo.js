@@ -15,6 +15,7 @@ export async function soloTurn(uid,name,saved,data) {
   const profile={name,room:data.action==='open'?null:code,round:data.round??0}
   let doc=saved?.doc,history=saved?.history??[]
   const local={
+    local:true,
     doc:(_,collection,id,...rest)=>rest.length?'archive':collection,
     runTransaction:(_,work)=>work({
       get:key=>({data:()=>key==='sparkProfiles'?profile:doc}),

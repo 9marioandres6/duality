@@ -264,7 +264,7 @@ function endgame(game,depth,budget) {
 
 export function chooseBot(game,random=Math.random,tuning=weights) {
   if (game.botLevel==='random') return randomMove(game,random)
-  if (game.botLevel==='novice') return botMove({...game,botLevel:'basic'},random)
+  if (game.botLevel==='novice') return botMove({...game,botLevel:'medium'},random)
   const legal=moves(game)
   if (!legal.length) return null
   const ranked=rank(game,legal,random,tuning)

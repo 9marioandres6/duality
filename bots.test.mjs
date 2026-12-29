@@ -139,3 +139,36 @@ for (const level of botLevels) {
     }
   })
 }
+
+test('career score bands and lowest human set the common starting level',async()=>{
+  const {startingLevel,strengths,levelsFor}=await import('./public/bots.js')
+  assert.deepEqual([-99,-10,-9,-1,0,1,9,10,99].map(startingLevel),[1,1,2,2,3,4,4,5,5])
+  for (const [i,expected] of strengths.entries()) {
+    const players=[{uid:'a',level:5},{uid:'b',level:i+1},{uid:'c',level:5}]
+    const {game}=replay({...doc,botVersion:1,players,capacity:7,picks:{a:'Gold',b:'Pink',c:'Blue'}})
+    assert.equal(game.botLevel,expected)
+    assert.deepEqual(Object.values(levelsFor(game,[],0)),Array(4).fill(i+1))
+  }
+})
+
+test('levels follow cumulative room points by color, once per round, including ties and limits',async()=>{
+  const {levelsFor}=await import('./public/bots.js')
+  const game={botLevel:'basic',bots:new Set(['Blue','Gold','Lime'])}
+  const history=[[-5,5,0],[1,-1,0],[1,-1,0],[3,-3,0],[1,-1,0]].map(([Blue,Gold,Lime],round)=>({round,result:{Blue,Gold,Lime}}))
+  const expected=[[3,3,3],[4,2,3],[5,1,3],[5,1,3],[5,1,3],[4,2,3]]
+  for (const [round,[Blue,Gold,Lime]] of expected.entries()) {
+    assert.deepEqual(levelsFor(game,history,round),{Blue,Gold,Lime})
+  }
+})
+
+test('introductory bots use the random and original one-ply engines',async()=>{
+  const {botMove,randomMove}=await import('./public/game.js')
+  const game=start(colors.slice(0,3),false,()=>0.3)
+  for (let i=0;i<20 && !game.over;i++) {
+    const draw=()=>0.65
+    const move=randomMove(game,draw)
+    assert.deepEqual(chooseBot({...game,botLevel:'random'},draw),move)
+    assert.deepEqual(chooseBot({...game,botLevel:'novice'},draw),botMove({...game,botLevel:'medium'},draw))
+    act(game,move.from,move.to,move)
+  }
+})

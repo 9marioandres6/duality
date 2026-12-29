@@ -1,6 +1,6 @@
 // Reproducible, browser-free self-play. No player data or Firebase connections.
 import {start,act,scores,colors} from '../public/game.js'
-import {chooseBot,observeMove,weights} from '../public/bots.js'
+import {chooseBot,observeMove,weights,strengths} from '../public/bots.js'
 
 function rng(seed) {
   let x=seed
@@ -62,18 +62,18 @@ if(process.argv[2]==='train') {
   }
   console.log('Held out, original vs selected',current,trial(5000,300,baseline,current))
 } else {
-  const levels=['basic','medium','advanced']
+  const levels=strengths
   const summary=Object.fromEntries([...levels,...colors].map(k=>[k,stats()]))
   const count=Number(process.argv[2]??300)
   for(let i=0;i<count;i++) {
     const seed=Math.floor(random()*4294967296)
-    for(let offset=0;offset<3;offset++){
-      const players=match(i,seed,j=>({level:levels[(offset+j)%3],tuning:weights}))
+    for(let offset=0;offset<levels.length;offset++){
+      const players=match(i,seed,j=>({level:levels[(offset+j)%levels.length],tuning:weights}))
       for(const entry of players) {
         tally(summary[entry.level],entry)
         tally(summary[entry.color],entry)
       }
     }
   }
-  console.log({matches:count*3,weights,summary})
+  console.log({matches:count*levels.length,weights,summary})
 }

@@ -4,7 +4,7 @@ import * as fs from 'firebase/firestore'
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {moves,paused} from './public/game.js'
-import {commands,replay,automatic,removeRetiredRoom} from './public/spark.js'
+import {roomDirectory,commands,replay,automatic,removeRetiredRoom} from './public/spark.js'
 
 assert.match(process.env.FIRESTORE_EMULATOR_HOST ?? '',/^(127\.0\.0\.1|localhost):\d+$/)
 const env = await initializeTestEnvironment({
@@ -252,6 +252,41 @@ try {
   const oldDb=env.authenticatedContext('legacy').firestore()
   await commands(fs,oldDb,'legacy')({action:'migrate'})
   assert.equal((await fs.getDoc(fs.doc(oldDb,'sparkProfiles','legacy'))).data().points,12)
+  // Exercise the real SDK's snapshot cursors with tied timestamps and a
+  // private aggregate. Only a user action may open the next five documents.
+  const paged=env.authenticatedContext('reader').firestore()
+  await env.withSecurityRulesDisabled(async context=>{
+    const admin=context.firestore(),batch=fs.writeBatch(admin)
+    for (let i=0;i<103;i++) {
+      const id=String(100000+i)
+      const playedAt=fs.Timestamp.fromMillis(100000+Math.floor(i/2))
+      batch.set(fs.doc(admin,'sparkRooms',id),{...quickData,members:['reader'],playedAt})
+      batch.set(fs.doc(admin,'sparkProfiles','reader','cards',id),{earned:1,playedAt})
+    }
+    await batch.commit()
+  })
+  const seen=new Set(),errors=[]
+  let aggregate,more
+  const directory=roomDirectory(fs,paged,'reader',{
+    onRoom:snap=>seen.add(snap.id),onPage:hasMore=>{more=hasMore},
+    onPoints:points=>{aggregate=points},onError:err=>errors.push(err)
+  })
+  async function expectPage(count) {
+    for(let i=0;i<100 && seen.size<count && !errors.length;i++) await new Promise(done=>setTimeout(done,30))
+    if(errors.length) throw errors[0]
+    assert.equal(seen.size,count)
+    assert.equal(aggregate,103)
+    assert.equal(more,true)
+  }
+  try {
+    await directory.ready()
+    await expectPage(5)
+    assert.ok(seen.has('100102'))
+    await directory.more()
+    await expectPage(10)
+    await directory.more()
+    await expectPage(15)
+  } finally {directory.stop()}
   console.log('Spark rules checks passed')
 } finally {
   await env.cleanup()

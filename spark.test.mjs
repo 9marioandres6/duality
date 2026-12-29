@@ -278,7 +278,12 @@ test('other rooms remain paused when playing elsewhere',async t=>{
   await assert.rejects(send(a,'create',{capacity:3,color:'Mint',hidden:false,botLevel:'expert'}),/bot intelligence/)
   for(const target of [4,5,7,10,13,16,5.5]) await assert.rejects(
     send(a,'create',{capacity:3,color:'Mint',hidden:false,target}),/target/)
+  // A fixed opening makes this Points game finish in 43 moves even when
+  // the test player always chooses the first available (outermost) cell.
+  const random=crypto.getRandomValues.bind(crypto)
+  const seed=t.mock.method(crypto,'getRandomValues',a=>a instanceof Uint32Array?a.fill(1):random(a))
   const other=await send(a,'create',{capacity:3,color:'Mint',hidden:false,target:6})
+  seed.mock.restore()
   await send(a,'start',{code:other})
   await assert.rejects(send(a,'back',{code}),/unavailable/)
   await send(a,'bot',{code,round:0,revision:1})
@@ -291,11 +296,13 @@ test('other rooms remain paused when playing elsewhere',async t=>{
   await send(a,'away',{code,round:0})
   await send(a,'back',{code:other})
   const finished=await finish(second,send,other,a)
-  assert.ok(finished.over && (Math.max(...scores(finished))>=6 ||
-    finished.board.every(c=>c.length) || finished.eliminated.size===3))
+  assert.ok(finished.over && Math.max(...scores(finished))>=6)
+  assert.ok(finished.board.length>100)
   await send(a,'leave',{code:other,round:0})
   await send(a,'rejoin',{code:other})
   assert.equal(replay(await second()).game.target,6)
+  assert.equal(replay(await second()).game.board.length,100)
+  assert.deepEqual(readRound(await second(),await read('sparkRooms',other+'/rounds/0')).game,finished)
   assert.equal((await second()).round,1)
 })
 
@@ -404,7 +411,7 @@ test('new defaults and locked side-only play survive restarts, archives and rema
   assert.equal(replay(defaults).room.diagonals,true)
   await send(a,'leave',{code:id})
   await assert.rejects(send(a,'create',{color:'Mint',diagonals:0}),/settings/)
-  const side=await send(a,'create',{color:'Mint',diagonals:false,target:6})
+  const side=await send(a,'create',{color:'Mint',diagonals:false,target:0})
   const room=()=>read('sparkRooms',side)
   await send(a,'start',{code:side,diagonals:true})
   await send(a,'restart',{code:side,round:0,revision:0})
@@ -479,7 +486,7 @@ test('honeycomb room and automation replay correctly across a restart and rematc
   await send(a,'leave',{code})
   for(const [shape,size] of [['square',4],['square',12],['honeycomb',4],['honeycomb',12],['other',8],['square','6']])
     await assert.rejects(send(a,'create',{color:'Mint',shape,size}),/board/)
-  const id=await send(a,'create',{shape:'honeycomb',color:'Mint',target:6})
+  const id=await send(a,'create',{shape:'honeycomb',color:'Mint',target:0})
   const room=()=>read('sparkRooms',id)
   await send(a,'start',{code:id})
   await send(a,'auto',{code:id,round:0,enabled:true})
@@ -564,4 +571,28 @@ test('opening a card resumes play or shows its result until the next round is re
   await assert.rejects(send(b,'away',{code,round:0}),/changed/)
   assert.equal((await read('sparkProfiles',b)).room,code)
   assert.equal(replay(await room()).game.away.size,0)
+})
+
+test('three human seats replay a growing board while old Points logs keep their size and edge openings',async t=>{
+  const {users:[a,b,c],send,read,code}=await setup(t,3)
+  await send(a,'leave',{code})
+  const id=await send(a,'create',{capacity:3,color:'Blue',target:9,size:6})
+  await send(b,'join',{code:id,color:'Pink'})
+  await send(c,'join',{code:id,color:'Gold'})
+  await send(a,'start',{code:id})
+  const get=()=>read('sparkRooms',id)
+  for (const to of [11,44,88,0,61,107]) {
+    const {room,game}=replay(await get())
+    const actor=room.players.find(p=>p.color===game.seats[game.turn]).uid
+    const turn={code:id,round:0,revision:room.revision,from:null}
+    if (room.revision<3) await assert.rejects(send(actor,'move',{...turn,to:9}),/Turn changed/)
+    await send(actor,'move',{...turn,to})
+  }
+  const doc=await get()
+  assert.deepEqual(replay(doc).game.bounds,{cols:11,rows:11,x0:-1,y0:-1})
+  assert.equal(replay(doc).game.board[107].length,1)
+  const old={...doc,size:6,log:[{...doc.log[0],to:0}]}
+  delete old.expanding
+  assert.equal(replay(old).game.board.length,36)
+  assert.equal(replay(old).game.board[0].length,1)
 })

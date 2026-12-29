@@ -1,4 +1,4 @@
-import {geometry,moves,scores,simulate,simpleMove,botMove,botLevels} from './game.js?v=27'
+import {geometry,moves,scores,simulate,simpleMove,botMove,botLevels} from './game.js?v=28'
 
 // Only a first solo start gets an exception. Online lobbies always carry
 // each human's normal band, even before the second person joins.
@@ -113,7 +113,7 @@ function territory(game,seat=game.turn) {
     if (!cell.length) continue
     cells[i]=cell.length===1 && !eliminated.has(cell[0]) ? 1<<seats.indexOf(cell[0]) : -1
   }
-  const owner=new Int16Array(length),distance=new Uint8Array(length),queue=new Uint8Array(length)
+  const owner=new Int16Array(length),distance=new Uint8Array(length),queue=new Uint32Array(length)
   const shares=territoryShares(n,me,left,right)
   // Only empty neighbors are expansion routes. Capturing a single instead
   // creates a permanent wall, and Move also vacates the source square.

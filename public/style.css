@@ -53,7 +53,7 @@ body:has(.landing) {
 #play:has(.landing) {position:relative;isolation:isolate;overflow:hidden;padding:78px 24px 90px}
 #play:has(.landing)::before {
   content:'';position:absolute;top:56%;left:50%;height:min(100%,198vw,1040px);aspect-ratio:941/1672;
-  transform:translate(-50%,-50%) rotate(-11deg) scale(1.2);background:url('landing.webp?v=27') center/contain no-repeat;
+  transform:translate(-50%,-50%) rotate(-11deg) scale(1.2);background:url('landing.webp?v=28') center/contain no-repeat;
   mask-image:linear-gradient(transparent,#000 6%,#000 94%,transparent),linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);
   mask-composite:intersect;z-index:-2;opacity:.84
 }
@@ -142,6 +142,11 @@ legend {text-align:left;font-size:15px;font-weight:600;color:#d2cce6;margin-bott
 .square {display:grid;grid-template:repeat(var(--width),1fr)/repeat(var(--width),1fr);gap:var(--gap);padding:5px;
   border-radius:14px;background:var(--line-color);box-shadow:0 16px 50px #0003}
 .cell {display:block;position:relative;padding:0;min-width:0;min-height:0;border:none;border-radius:12%;background:var(--surface)}
+#position.growing {position:relative;overflow:clip;touch-action:none;user-select:none;-webkit-user-select:none}
+.growing .board {margin:0}
+.growing .square {grid-template-rows:repeat(var(--height),1fr);gap:0;padding:0;border-radius:0}
+.growing .square .cell {margin:calc(var(--gap) / 2)}
+.growing .cell:disabled,.growing .cell i {pointer-events:none}
 .board button:enabled:hover {background:#343649}
 .square .full i {width:91%;border-radius:16%}
 .board i {position:absolute;width:75.6%;left:50%;top:50%;translate:-50% -50%;box-shadow:inset 0 2px 3px #ffffff87,inset 0 -3px 4px #0003,0 1px 2px #0009}
@@ -427,14 +432,14 @@ button.text-link:hover {background:none;color:white}
 .seat-name.bot-seat:has(.seat-total) .bot-face {width:21px;height:21px}
 .seat-name.bot-seat .seat-total {flex-basis:100%;font-size:14px;line-height:16px}
 #config .capture-title {width:100%;line-height:32px}
-#capture-info {float:right;padding:0;width:32px;height:32px;border-radius:50%;border-color:#bca6ff77;
+:is(#capture-info,#win-info) {float:right;padding:0;width:32px;height:32px;border-radius:50%;border-color:#bca6ff77;
   font-size:18px;line-height:1;color:#ddcfff;background:#bca6ff17}
-#capture-info:hover {background:#bca6ff35}
-#capture-help,#totals {max-width:410px;padding:20px}
-#capture-help h2,#totals h2 {font-size:22px;margin:4px 0 8px}
-#capture-help dt {color:#d2bdff;font-weight:700}
-#capture-help dd {margin:3px 0 16px}
-#capture-help dl,#capture-help dd:last-child {margin-bottom:0}
+:is(#capture-info,#win-info):hover {background:#bca6ff35}
+:is(#capture-help,#win-help),#totals {max-width:410px;padding:20px}
+:is(#capture-help,#win-help) h2,#totals h2 {font-size:22px;margin:4px 0 8px}
+:is(#capture-help,#win-help) dt {color:#d2bdff;font-weight:700}
+:is(#capture-help,#win-help) dd {margin:3px 0 16px}
+:is(#capture-help,#win-help) dl,:is(#capture-help,#win-help) dd:last-child {margin-bottom:0}
 #totals p {margin:4px 0 15px;font-size:14px}
 #totals table {width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 #totals th,#totals td {padding:8px 0;border-bottom:1px solid var(--line)}

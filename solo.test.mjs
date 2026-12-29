@@ -43,7 +43,7 @@ test('solo quick start, saved moves, stale tabs, pause, restart and identity iso
 for(const [shape,capacity,captureMode,botLevel] of [['square',3,'move','basic'],['honeycomb',7,'choose','advanced'],['square',5,'add','medium']]) {
   test('saved solo '+shape+' with '+capacity+' seats keeps settings and counts completed rounds once',async()=>{
     const {send,state}=client()
-    const settings={shape,capacity,captureMode,botLevel,size:6,diagonals:false,target:6,hidden:true}
+    const settings={shape,capacity,captureMode,botLevel,size:6,diagonals:false,target:0,hidden:true}
     const initial=await send('create',{...settings,color:'Pink'})
     assert.equal(state().game.bots.size,capacity-1)
     await send('auto',{enabled:true})
@@ -129,4 +129,19 @@ test('existing solo saves contribute once before and after archiving, including 
   assert.equal(careerScore(performance,expected),10+score)
   assert.equal(careerScore(performance,checkpoint),10)
   assert.equal(careerScore({totalScore:10,solo:{browser:checkpoint}},expected),10)
+})
+
+for (const shape of ['square','honeycomb']) test('solo Points uses a growing '+shape+' and saves the opening',async()=>{
+  const {send,state}=client()
+  await send('create',{shape,target:9,color:'Pink',size:6})
+  assert.equal(state().room.expanding,true)
+  assert.equal(state().room.size,10)
+  assert.equal(state().game.board.length,100)
+  while (automatic(state().game)) await send('bot')
+  await assert.rejects(send('move',{from:null,to:0}),/Turn changed/)
+  const saved=await send('away')
+  await send('open')
+  assert.deepEqual(state().game.board,replay(saved.doc).game.board)
+  await send('restart')
+  assert.equal(state().game.board.length,100)
 })

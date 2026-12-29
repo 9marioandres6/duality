@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {start, geometry, boardSizes, moves, boardActions, act, scoringNeighbors, scores, winnerColors, randomMove, botMove, leaveSeat, selectTurn} from './public/game.js'
+import {onlyMove, simulate, copyPosition, finishStep, finishAlone, start, geometry, boardSizes, moves, boardActions, act, scoringNeighbors, scores, winnerColors, randomMove, botMove, leaveSeat, selectTurn} from './public/game.js'
 
 function fixture() {
   return {...start(['A','B','C'],false),seats:['A','B','C'],turn:0}
@@ -472,4 +472,100 @@ test('winner needles include all tied leaders even if eliminated, only at the en
   assert.deepEqual(winnerColors(game),['A','B','C'])
   game.cancelled=true
   assert.deepEqual(winnerColors(game),[])
+})
+
+function infinite(shape='square',diagonals=true) {
+  return start(['A','B','C'],false,()=>0.2,15,'add','basic',diagonals,shape,6,true)
+}
+
+for (const shape of ['square','honeycomb']) {
+  test(shape+' limits each opening to the interior and preserves world coordinates on all four edges',()=>{
+    for (const [from,to,x0,y0,cols,rows] of [
+      [11,10,-1,0,11,10],[18,19,0,0,11,10],[11,1,0,-1,10,11],[88,98,0,0,10,11]
+    ]) {
+      const g=infinite(shape)
+      assert.equal(g.size,10)
+      assert.equal(moves(g).length,64)
+      const before=geometry(g)
+      for (const i of [from,44,66]) {
+        assert.ok(moves(g).every(m=>!before.cells[m.to].border))
+        assert.ok(act(g,null,i))
+      }
+      const original=structuredClone(g)
+      const child=simulate(g,{from:null,to})
+      assert.deepEqual(g,original)
+      assert.ok(act(g,null,to))
+      assert.deepEqual(g,child)
+      assert.deepEqual(g.bounds,{x0,y0,cols,rows})
+      const after=geometry(g)
+      const index=i=>after.cells.findIndex(c=>c.label===before.cells[i].label)
+      assert.equal(g.lastMove.to,index(to))
+      for (let i=0;i<100;i++) {
+        const j=index(i),cell=after.cells[j]
+        if (i!==to) assert.deepEqual(g.board[j],original.board[i])
+        assert.equal(cell.q,before.cells[i].q)
+        assert.equal(cell.r,before.cells[i].r)
+        assert.ok(Math.abs(cell.x+x0*after.stride-before.cells[i].x)<1e-8)
+        assert.equal(cell.y+y0,before.cells[i].y)
+        for (const neighbor of before.neighbors[i]) assert.ok(after.neighbors[j].includes(index(neighbor)))
+      }
+    }
+  })
+}
+
+test('corners grow both axes, obey movement rules and keep large boards playable',()=>{
+  const sides=infinite('square',false)
+  for (const i of [11,44,66]) assert.ok(act(sides,null,i))
+  assert.equal(act(sides,null,0),false)
+  const g=infinite()
+  for (const i of [11,44,66]) assert.ok(act(g,null,i))
+  for (let i=1;i<=9;i++) {
+    assert.ok(act(g,null,0))
+    assert.deepEqual(g.bounds,{x0:-i,y0:-i,cols:10+i,rows:10+i})
+    for (const col of [4,6]) {
+      const to=geometry(g).cells.findIndex(c=>c.q===col && c.r===col-i)
+      assert.ok(act(g,null,to))
+    }
+  }
+  assert.equal(g.board.length,361)
+  assert.equal(g.board.filter(c=>c.length).length,30)
+  assert.deepEqual(scores(g),[0,0,0])
+})
+
+test('only one distinct outcome is forced, including Add from two different neighbors',()=>{
+  const g=fixture()
+  g.board=g.board.map(()=>['C','C'])
+  g.board[1]=g.board[8]=['A']
+  g.board[0]=['B']
+  assert.equal(onlyMove(g),null)
+  g.captureMode='choose'
+  assert.equal(onlyMove(g),null)
+  g.captureMode='add'
+  assert.deepEqual(onlyMove(g),{from:1,to:0,capture:'add'})
+  g.board[0]=[]
+  assert.deepEqual(onlyMove(g),{from:null,to:0})
+  g.away=new Set(['B'])
+  assert.equal(onlyMove(g),null)
+})
+
+test('one step at a time reproduces the settled result, including a Points finish during growth',()=>{
+  for (const g of [fixture(),infinite('honeycomb')]) {
+    g.eliminated=new Set(g.seats.filter(c=>c!==g.seats[g.turn]))
+    g.board[11]=[g.seats[g.turn]]
+    const initial=structuredClone(g)
+    finishAlone(g,true)
+    assert.ok(g.over && g.filled>1)
+    assert.deepEqual(g.beforeFill,initial)
+    const visible=copyPosition(g.beforeFill)
+    for (let i=1;i<=g.filled;i++) {
+      assert.ok(finishStep(visible))
+      assert.equal(visible.filled,i)
+      assert.equal(visible.over,i===g.filled)
+    }
+    assert.equal(finishStep(visible),false)
+    assert.deepEqual(visible.board,g.board)
+    assert.deepEqual(visible.lastMove,g.lastMove)
+    assert.deepEqual(scores(visible),scores(g))
+    if (g.target) assert.equal(Math.max(...scores(g)),15)
+  }
 })

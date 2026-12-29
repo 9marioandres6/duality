@@ -1,5 +1,5 @@
-import {chooseBot,observeMove,levelsFor} from './bots.js?v=27'
-import {start, colors, captureModes, botLevels, trainedLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=27'
+import {chooseBot,observeMove,levelsFor} from './bots.js?v=28'
+import {start, colors, captureModes, botLevels, trainedLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=28'
 
 export const roomDefaults={shape:'square',capacity:3,captureMode:'add',botLevel:'basic',diagonals:true}
 export const targets=[6,9,12,15]
@@ -110,7 +110,8 @@ export function replay(doc) {
   const botLevel=players.some(p=>p.level)
     ? botLevels[Math.min(...players.map(p=>p.level??3))-1]
     : doc.botLevel??'basic'
-  const room = {players, target, captureMode, botLevel, diagonals, shape, size, capacity:capacity ?? roles.filter(r=>r!=='Off').length, hidden, revision:log.length, round}
+  const expanding=doc.expanding===true && target>0
+  const room = {players, expanding, target, captureMode, botLevel, diagonals, shape, size, capacity:capacity ?? roles.filter(r=>r!=='Off').length, hidden, revision:log.length, round}
   if (roles ? players.length < humans.length : !doc.started) return {room,game:null}
 
   const random = stream(seed+round)
@@ -118,7 +119,7 @@ export function replay(doc) {
   const bots = new Set(roles ? colors.filter((c,i)=>roles[i]==='Random') :
     spare.slice(0,capacity-humans.length))
   const newBoard=rng=>({
-    ...start([...humans,...bots],hidden,rng,target,captureMode,botLevel,diagonals,shape,size),
+    ...start([...humans,...bots],hidden,rng,target,captureMode,botLevel,diagonals,shape,size,expanding),
     bots,away:new Set()
   })
   let game=newBoard(random)
@@ -192,7 +193,7 @@ export function replay(doc) {
     else if (bot || (event.kind==='move' && color===turn && !automatic(game))) {
       const before=game.turn
       if (act(game,event.from,event.to,{capture:event.capture,autoFinish:false}) && doc.botVersion) {
-        observeMove(game,event,before)
+        observeMove(game,game.lastMove,before)
       }
     }
   }
@@ -200,7 +201,7 @@ export function replay(doc) {
   delete game.legacyEnd
   delete game.legacyMoves
   // Replay recorded moves first so pre-upgrade results never change.
-  finishAlone(game)
+  finishAlone(game,true)
   return {room,game}
 }
 
@@ -435,6 +436,7 @@ export function commands(fs,db,uid,historyFor=()=>[]) {
           requireThat(captureModes.includes(captureMode),'Choose Move, Add or Choose for captures.')
           requireThat(trainedLevels.includes(botLevel),'Choose a bot intelligence level.')
           const board=shape==='honeycomb'?{shape,size,zigzag:true,diagonals:false}:{shape,size,diagonals}
+          if (target>0) Object.assign(board,{size:10,expanding:true})
           // A quick match starts in the same write, so nobody can join its bot seats.
           const status=quick?{started:true,version:6,playedAt:timestamp()}:{started:false}
           tx.set(ref,{capacity,hidden,target,captureMode,botLevel,botVersion:1,...board,seed,players:[player],members:[uid],log:[],...status,picks:{[uid]:data.color}})

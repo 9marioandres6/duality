@@ -152,7 +152,14 @@ try {
   const other=await send('alice','create',{capacity:3,color:'Blue',hidden:false,target:6,captureMode:'add',botLevel:'advanced',diagonals:false})
   const second=fs.doc(db.alice,'sparkRooms',other)
   await assertFails(fs.updateDoc(second,{target:9}))
+  const created=(await fs.getDoc(second)).data()
+  assert.equal(created.expanding,true)
+  assert.equal(created.size,10)
+  await assertFails(fs.updateDoc(second,{expanding:false}))
+  // Fix only the seed to exercise a reproducible 25-turn expanding game.
+  await env.withSecurityRulesDisabled(ctx=>fs.updateDoc(fs.doc(ctx.firestore(),'sparkRooms',other),{seed:6}))
   await send('alice','start',{code:other})
+  for (const to of [0,5,10,59,95,100]) await assertFails(tryMove(second,'alice',{from:null,to}))
   await assertFails(tryMove(second,'alice',{from:1,to:0,capture:'move'}))
   await assertFails(tryMove(second,'alice',{from:1,to:0}))
   assert.equal((await fs.getDocs(mine('alice'))).size,2)
@@ -165,7 +172,7 @@ try {
   await send('bob','bot',{code,round:0,revision:waiting.log.length})
   assert.equal((await fs.getDoc(ref('bob'))).data().log.length,waiting.log.length)
   await assertFails(fs.updateDoc(ref('bob'),{log:[...waiting.log,{kind:'bot',uid:'bob'}]}))
-  async function finish(reference,id) {
+  async function finish(reference,id,placements=[]) {
     for(let i=0;i<=338;i++){
       const {room:r,game:g}=replay((await fs.getDoc(reference)).data())
       if(g.over) return
@@ -173,12 +180,16 @@ try {
       if(automatic(g)) await send('alice','bot',tick)
       else {
         const actor=r.players.find(p=>p.color===g.seats[g.turn]).uid
-        await send(actor,'move',{...tick,...moves(g)[0]})
+        const to=placements.shift()
+        const move=moves(g).find(m=>to===undefined || m.to===to)
+        assert.ok(move)
+        await send(actor,'move',{...tick,...move})
       }
     }
     assert.fail('game did not finish')
   }
-  await finish(second,other)
+  await finish(second,other,[44,45,54,34,35,36,46,47,57,67,58])
+  assert.ok(replay((await fs.getDoc(second)).data()).game.board.length>100)
   await send('alice','leave',{code:other,round:0})
   await send('alice','rejoin',{code:other})
   const restarted=(await fs.getDoc(second)).data()
@@ -212,7 +223,7 @@ try {
   assert.equal(valid.diagonals,false)
   assert.equal(valid.zigzag,true)
   await send('eve','leave',{code:original})
-  for (const invalid of [{botVersion:2},{captureMode:'other'},{botLevel:'expert'},{diagonals:'no'},{shape:'disk'},
+  for (const invalid of [{expanding:true},{expanding:true,size:6,target:6},{botVersion:2},{captureMode:'other'},{botLevel:'expert'},{diagonals:'no'},{shape:'disk'},
     {size:4},{size:12},{diagonals:true},{zigzag:false},{shape:'square',size:4}]) {
     const batch=fs.writeBatch(db.eve)
     batch.set(fixed,{...valid,...invalid})

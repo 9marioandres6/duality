@@ -1,14 +1,14 @@
-import {initializePerformance,settleSolo,careerScore,roomDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=27'
-import {moves, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=27'
-import {setupAnalytics,observeRound,settings} from './analytics.js?v=27'
-import {personalities,levelsFor,startingLevel} from './bots.js?v=27'
-import {avatar} from './portraits.js?v=27'
-import {isSolo,openSoloStore} from './solo.js?v=27'
+import {initializePerformance,settleSolo,careerScore,roomDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=28'
+import {moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=28'
+import {setupAnalytics,observeRound,settings} from './analytics.js?v=28'
+import {personalities,levelsFor,startingLevel} from './bots.js?v=28'
+import {avatar} from './portraits.js?v=28'
+import {isSolo,openSoloStore} from './solo.js?v=28'
 
 let track=()=>{}, acceptNotice=()=>{}
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('brand') && location.search!=='?v=27') location.replace('/?v=27')
+if (!$('brand') && location.search!=='?v=28') location.replace('/?v=28')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#3478fa', Pink:'#ffaddf', Lime:'#aff16a'}
 
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''
@@ -323,6 +323,7 @@ function failure(err) {
   notice(err.code==='permission-denied'?'Access denied. Check the room or sign in again.':'Could not connect. Please try again.')
 }
 function disconnect() {
+  cancelFill()
   finishQuickStart()
   soloStore?.close()
   localStart=soloStore=cloudCommand=null
@@ -416,11 +417,13 @@ async function loadSolo(current) {
 }
 
 function switchRoom(id,landing=false) {
+  cancelFill()
   stopPreview?.()
   stopPreview=null
   $('rematch').close()
   $('totals').close()
   $('capture-help').close()
+  $('win-help').close()
   notice('')
   room=game=selected=reviewed=null
   $('room-number').textContent=''
@@ -513,8 +516,9 @@ async function leaveRoom() {
   try {
     if (busy) await busy.catch(()=>{}) // send reports errors from the preceding action
     if (leaving!==exit || code!==exit.code || room?.round!==exit.round) return
-    const active=game && !game.over && room.ready ? settings(room) : null
-    await sendCommand({...exit,action:game && !game.over?'away':'leave'})
+    const ongoing=game && !game.over && !filling
+    const active=ongoing && room.ready ? settings(room) : null
+    await sendCommand({...exit,action:ongoing?'away':'leave'})
     if (active && leaving===exit) track('game_left',active)
     return true
   } catch(err) {
@@ -547,8 +551,19 @@ function recover(err) {
 function scheduleBot(id,entry) {
   const {room,game,doc}=entry
   clearTimeout(entry.timer)
-  if (leaving?.code===id || !game || !automatic(game)) return
+  if (leaving?.code===id || !game || game.over || paused(game)) return
   const me=room.players.find(p=>p.uid===uid)
+  const forced=onlyMove(game)
+  if (!automatic(game)) {
+    // Only the player whose turn it is can submit a manual seat's move.
+    if (!forced || code!==id || game.seats[game.turn]!==me?.color) return
+    entry.timer=setTimeout(()=>{
+      if (rooms.get(id)!==entry || code!==id || leaving || (!isSolo(id) && offline())) return
+      if (busy) return scheduleBot(id,entry)
+      send('move',{revision:room.revision,...forced})
+    },1000)
+    return
+  }
   if (!isSolo(id) && id!==profile.room && !game.auto.has(me?.color)) return
   const last=doc.log[doc.log.length-1]
   const priority=p=>(game.away.has(p.color)?2:0)+(last?.uid===p.uid?0:1)
@@ -562,7 +577,7 @@ function scheduleBot(id,entry) {
       if (isSolo(id) || id!==code || err instanceof RoomError) return
     }
     if (rooms.get(id)===entry) scheduleBot(id,entry)
-  },botDelay(room.round)+rank*400)
+  },(forced?1000:botDelay(room.round))+rank*400)
 }
 
 const bell=`<svg class="bell" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -618,12 +633,40 @@ function nextRoundLabel(button,requester) {
   }
 }
 
+let filling=null
+function cancelFill() {
+  clearTimeout(filling?.timer)
+  filling=null
+}
+
+// The saved result is already final. Only reveal each step for players
+// watching the end live. Reopening a finished room shows its result at once.
+function showFill(final) {
+  game=copyPosition(final.beforeFill)
+  filling={round:room.round}
+  function next() {
+    if (finishStep(game) && !game.over) {
+      draw(true)
+      filling.timer=setTimeout(next,200)
+      return
+    }
+    filling=null
+    game=final
+    draw(true,true)
+    displayPortraits()
+    updateInvitation()
+  }
+  filling.timer=setTimeout(next,200)
+}
+
 function showActive() {
   const entry=rooms.get(code)
   const viewed=isSolo(code)?entry?.room.round:(profile.round??0)
   if (!entry || entry.room.round<viewed || entry.history.length<viewed ||
       (entry.room.round>viewed && !entry.history[viewed])) return loading()
   const state=entry.history[viewed]?.state ?? entry
+  if (filling && filling.round===viewed && state.game?.over) return
+  cancelFill()
   if (game===state.game && game) return
   const animate=!!game && state.game?.lastMove && (game.lastMove?.to!==state.game.lastMove.to ||
     game.lastMove.color!==state.game.lastMove.color)
@@ -635,7 +678,8 @@ function showActive() {
   selected=null
   playRoute()
   if (!game) return lobby(entry.doc)
-  draw(animate,finishedNow)
+  if (finishedNow && game.beforeFill && game.filled) showFill(game)
+  draw(animate,finishedNow && !filling)
   if (quickStart && code!==quickStart.from) finishQuickStart()
   displayPortraits()
   if(entry.requester) $('result')?.remove()
@@ -843,7 +887,8 @@ const captureInfo={
 }
 const captureRule=(mode='move')=>captureInfo[mode].summary
 const directionRule=room=>room.shape!=='honeycomb' && room.diagonals===false?' · Sides only':''
-const boardLabel=({shape='square',size=defaultSize(shape)})=>shape==='square'?`${size} × ${size}`:`Honeycomb ${size} × ${size}`
+const boardLabel=({shape='square',size=defaultSize(shape),expanding})=>expanding?
+  (shape==='square'?'Infinite square':'Infinite honeycomb'):shape==='square'?`${size} × ${size}`:`Honeycomb ${size} × ${size}`
 const roomSettings=room=>`${boardLabel(room)} · ${goal(room.target)} · ${captureRule(room.captureMode)} · ${room.hidden?'Hidden scores':'Live scores'}${room.capacity>room.players.length?' · Adaptive bots':''}${directionRule(room)}`
 
 function cardContents(entry) {
@@ -869,7 +914,7 @@ function cardContents(entry) {
   <span class="room-settings">
     <span class="card-size">
       <svg viewBox="0 0 24 24" role="img" aria-label="${hex?'Honeycomb':'Square'}" fill="none" stroke="currentColor" stroke-width="1.9">${shapeIcon}</svg>
-      ${room.size}×${room.size}
+      ${room.expanding?'Infinite':`${room.size}×${room.size}`}
     </span>
     <span>${room.target?goal(room.target):'Full Board'}</span>
     <span>${room.captureMode==='choose'?'Move or Add':captureInfo[room.captureMode].label}</span>
@@ -1070,13 +1115,27 @@ function configure(invite,options,previous,settings) {
           <summary>Advanced<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
             <path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
           </svg></summary>
+        <fieldset><legend class="capture-title">Win condition
+          <button type="button" id="win-info" aria-label="Explain win conditions" aria-haspopup="dialog" aria-controls="win-help">?</button>
+        </legend>
+          <div class="counts win">
+            <label><input type="radio" name="condition" value="board" checked><span>Full board</span></label>
+            <label><input type="radio" name="condition" value="points"><span>Points</span></label>
+          </div>
+        </fieldset>
+        <fieldset id="target-control" hidden>
+          <legend>First to</legend>
+          <div class="counts">
+            ${targets.map(n=>`<label><input type="radio" name="target" value="${n}" ${n===9?'checked':''}><span>${n}</span></label>`).join('')}
+          </div>
+        </fieldset>
         <fieldset><legend>Board shape</legend>
           <div class="counts shapes">
             <label><input type="radio" name="shape" value="square" checked><span>Square</span></label>
             <label><input type="radio" name="shape" value="honeycomb"><span>Honeycomb</span></label>
           </div>
         </fieldset>
-        <fieldset>
+        <fieldset id="size-control">
           <legend>Cells per side <span id="cell-count" aria-live="polite"></span></legend>
           <div class="counts" id="sizes"></div>
           <div id="board-preview" aria-hidden="true"></div>
@@ -1090,18 +1149,6 @@ function configure(invite,options,previous,settings) {
           </div>
           <p id="capture-hint" aria-live="polite">${captureInfo[roomDefaults.captureMode].hint}</p>
         </fieldset>
-        <fieldset><legend>Win condition</legend>
-          <div class="counts win">
-            <label><input type="radio" name="condition" value="board" checked><span>Full board</span></label>
-            <label><input type="radio" name="condition" value="points"><span>Points</span></label>
-          </div>
-        </fieldset>
-        <fieldset id="target-control" hidden>
-          <legend>First to</legend>
-          <div class="counts">
-            ${targets.map(n=>`<label><input type="radio" name="target" value="${n}" ${n===9?'checked':''}><span>${n}</span></label>`).join('')}
-          </div>
-        </fieldset>
         <label class="toggle"><input type="checkbox" name="hide"> Hide scores until the end</label>
         </details>`}
       <button class="primary">${invite?'Join room':'Create Room'}</button>
@@ -1114,8 +1161,10 @@ function configure(invite,options,previous,settings) {
   if(!invite) {
     networkControls()
     setupBoard(fields)
+    $('win-info').onclick=()=>$('win-help').showModal()
     $('capture-info').onclick=()=>$('capture-help').showModal()
     $('config').onchange=event=>{
+      $('size-control').hidden=fields.condition.value==='points'
       $('target-control').hidden=fields.condition.value!=='points'
       if(event.target.name==='captureMode') $('capture-hint').textContent=captureInfo[fields.captureMode.value].hint
     }
@@ -1130,7 +1179,7 @@ function configure(invite,options,previous,settings) {
       send('join',{code:invite,color})
     }
     else send('create',{solo:offline(),capacity:Number(fields.count.value),hidden:fields.hide.checked,color,
-      shape:fields.shape.value,size:Number(fields.size.value),
+      shape:fields.shape.value,size:fields.condition.value==='points'?10:Number(fields.size.value),
       diagonals:fields.diagonals.checked,captureMode:fields.captureMode.value,target:fields.condition.value==='points'?Number(fields.target.value):0})
   }
   return fields.color
@@ -1340,12 +1389,90 @@ $('totals').onclose=()=>{
   if (profile) displayPortraits()
 }
 
+// Pan in world coordinates measured in cell heights. Adding a row above
+// or a column to the left changes the board origin, never the camera.
+function boardCamera(view,initial) {
+  let x=0,y=0,left=0,top=0,right=0,bottom=0
+  let board,layout,drag,frame,discardClick=false
+  const clamp=(value,min,max)=>Math.max(min,Math.min(max,value))
+  function paint() {
+    board.style.transform=`translate(${100*(left-x)/layout.width}%,${100*(top-y)/layout.height}%)`
+  }
+  function glide(toX,toY) {
+    cancelAnimationFrame(frame)
+    const start=performance.now(),fromX=x,fromY=y,duration=filling?170:320
+    function step(now) {
+      const t=1-(1-clamp((now-start)/duration,0,1))**3
+      x=fromX+(toX-fromX)*t
+      y=fromY+(toY-fromY)*t
+      paint()
+      if (t<1) frame=requestAnimationFrame(step)
+    }
+    frame=requestAnimationFrame(step)
+  }
+  view.onpointerdown=e=>{
+    if (!e.isPrimary || e.button!==0 || !e.target.closest('.board')) return
+    discardClick=false
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY}
+  }
+  view.onpointermove=e=>{
+    if (drag?.id!==e.pointerId) return
+    const dx=e.clientX-drag.x,dy=e.clientY-drag.y
+    if (!discardClick) {
+      if (Math.hypot(dx,dy)<5) return
+      discardClick=true
+      view.setPointerCapture(e.pointerId)
+      cancelAnimationFrame(frame)
+    }
+    const unit=view.clientWidth/initial.width
+    x=clamp(x-dx/unit,left,right)
+    y=clamp(y-dy/unit,top,bottom)
+    drag.x=e.clientX
+    drag.y=e.clientY
+    paint()
+  }
+  view.onpointerup=view.onpointercancel=view.onlostpointercapture=()=>{drag=null}
+  view.onpointerleave=()=>{if (!discardClick) drag=null}
+  view.addEventListener('click',e=>{
+    if (discardClick && e.detail && e.target.closest('.board')) e.stopPropagation()
+  },true)
+  view.classList.add('growing')
+  view.style.aspectRatio=initial.width+'/'+initial.height
+  return (state,me)=>{
+    const previous=layout
+    const oldLeft=left,oldTop=top,oldRight=right,oldBottom=bottom
+    layout=geometry(state)
+    board=view.querySelector('.board')
+    board.style.width=100*layout.width/initial.width+'%'
+    left=state.bounds.x0*layout.stride
+    top=state.bounds.y0
+    right=left+(layout.cols-initial.cols)*layout.stride
+    bottom=top+layout.rows-initial.rows
+    paint()
+    if (!previous || previous===layout || !state.lastMove || (drag && discardClick)) return
+    const cell=layout.cells[state.lastMove.to]
+    const cx=left+cell.x-x,cy=top+cell.y-y
+    if (state.lastMove.color!==me && (cx<0 || cy<0 || cx>initial.width || cy>initial.height)) return
+    glide(left<oldLeft?left:right>oldRight?right:x,top<oldTop?top:bottom>oldBottom?bottom:y)
+  }
+}
+
+function positionBoard(view,me) {
+  if (!game.bounds) return
+  const key=[code,room.round,room.restartAt].join('/')
+  if (view.dataset.round!==key) {
+    view.dataset.round=key
+    view.pan=boardCamera(view,geometry(room))
+  }
+  view.pan(game,me)
+}
+
 function draw(animate=false,finishedNow=false) {
   const {seats,turn,over,board,lastMove}=game
   const me=room.players.find(p=>p.uid===uid).color
   const points=scores(game)
   const auto=game.auto.has(me)
-  const {sources,destinations}=boardActions(seats[turn]===me && !auto?moves(game):[],selected)
+  const {sources,destinations}=boardActions(!filling && seats[turn]===me && !auto?moves(game):[],selected)
   const waiting=paused(game)
   $('room-number').textContent=isSolo(code)?'/ Solo':'/ '+code
   const winners=winnerColors(game,points)
@@ -1397,6 +1524,7 @@ function draw(animate=false,finishedNow=false) {
       ${source?`aria-pressed="${selected===i}"`:move?'':'disabled'}>${token(top)}</button>`
   })}
   ${game.vote?restartVote(game.vote):waiting?`<div class="waiting" role="status"><small>Paused</small>Waiting for ${waitingFor(game).map(playerName).join(', ')}</div>`:''}`
+  positionBoard($('position'),me)
   play.querySelectorAll('.board button').forEach((btn,i)=>btn.onclick=()=>{
     if (busy) return
     const move=destinations.get(i)
@@ -1438,7 +1566,8 @@ function draw(animate=false,finishedNow=false) {
       <button id="auto" aria-label="Automatic play">${botIcon}</button>`
       $('restart').onclick=()=>send('restart',{revision:room.revision})
     }
-    $('restart').disabled=waiting || game.away.size>0
+    $('restart').disabled=!!filling || waiting || game.away.size>0
+    $('auto').disabled=!!filling
     $('auto').setAttribute('aria-pressed',String(auto))
     $('auto').title=auto?'Take back control':'Let a bot play for you'
     $('auto').onclick=()=>send('auto',{enabled:!auto})

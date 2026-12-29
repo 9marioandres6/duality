@@ -6,12 +6,24 @@ export const boardSizes={square:[6,8,10],honeycomb:[6,8,10]}
 export const defaultSize=shape=>shape==='honeycomb'?6:8
 const layouts=new Map()
 
-// Flat-topped hexagons share six edges. Odd columns sit half a cell higher.
-// Keep the visible row-major numbering while using axial coordinates for moves.
-export function geometry({shape='square',size=defaultSize(shape),diagonals=true}) {
+// Coordinates stay anchored to the initial board. In particular adding a
+// column on the left must not flip the stagger of every honeycomb column.
+function columnName(x) {
+  if (x<0) return '-'+columnName(-x-1)
+  let name=''
+  do {
+    name=String.fromCharCode(65+x%26)+name
+    x=Math.floor(x/26)-1
+  } while (x>=0)
+  return name
+}
+
+let cachedCells=0
+export function geometry({shape='square',size=defaultSize(shape),diagonals=true,bounds}) {
   const hex=shape==='honeycomb'
   if (hex) diagonals=false
-  const key=[shape,size,diagonals].join('/')
+  const {cols=size,rows=size,x0=0,y0=0}=bounds??{}
+  const key=[shape,size,diagonals,cols,rows,x0,y0].join('/')
   if (layouts.has(key)) return layouts.get(key)
   // Existing 12 × 12 square rooms still replay, but cannot be created.
   if (!(shape==='square' && size===12) && (!Object.hasOwn(boardSizes,shape) || !boardSizes[shape].includes(size))) {
@@ -20,30 +32,40 @@ export function geometry({shape='square',size=defaultSize(shape),diagonals=true}
   const directions=hex ? [[1,0],[0,1],[-1,1],[-1,0],[0,-1],[1,-1]]
     : [[1,0],[0,1],[-1,0],[0,-1]]
   if (diagonals) directions.push([1,1],[-1,1],[-1,-1],[1,-1])
-  const height=hex?size+0.5:size
-  const width=hex?(size-1)*Math.sqrt(3)/2+2/Math.sqrt(3):size
-  const index=new Map(), cells=[]
-  for(let row=0;row<size;row++) {
-    for(let col=0;col<size;col++) {
-      const q=col, r=hex?row-Math.ceil(col/2):row
-      index.set(q+','+r,cells.length)
-      // Coordinates in units of one cell's height, with the first and last columns flush to the edges.
-      const x=hex?width/2+(col-(size-1)/2)*Math.sqrt(3)/2:col+0.5
-      const y=row+0.5+(hex && col%2===0?0.5:0)
-      cells.push({q,r,x,y,label:String.fromCharCode(65+col)+(row+1)})
+  const height=hex?rows+0.5:rows
+  const stride=hex?Math.sqrt(3)/2:1
+  const width=hex?(cols-1)*stride+2/Math.sqrt(3):cols
+  const cells=[],neighbors=[]
+  for(let row=0;row<rows;row++) {
+    for(let col=0;col<cols;col++) {
+      const q=x0+col,r=y0+row-(hex?Math.ceil(q/2):0)
+      const x=hex?1/Math.sqrt(3)+col*stride:col+0.5
+      const y=row+0.5+(hex && q%2===0?0.5:0)
+      const border=!row || !col || row===rows-1 || col===cols-1
+      cells.push({q,r,x,y,border,label:columnName(q)+(y0+row+1)})
+      const adjacent=[]
+      for (const [dx,dy] of directions) {
+        const u=col+dx,v=r+dy-y0+(hex?Math.ceil((q+dx)/2):0)
+        if (u>=0 && u<cols && v>=0 && v<rows) adjacent.push(v*cols+u)
+      }
+      neighbors.push(adjacent.sort((a,b)=>a-b))
     }
   }
-  // Preserve the old row-major move order for seeded bot replays.
-  const neighbors=cells.map(({q,r})=>directions
-    .map(([x,y])=>index.get((q+x)+','+(r+y)))
-    .filter(i=>i!==undefined).sort((a,b)=>a-b))
-  const layout={width,height,cells,neighbors}
+  const layout={width,height,cells,neighbors,cols,rows,stride}
+  // Bound memory across games and the many hypothetical bot positions.
+  while (layouts.size && cachedCells+cells.length>60000) {
+    const oldest=layouts.keys().next().value
+    cachedCells-=layouts.get(oldest).cells.length
+    layouts.delete(oldest)
+  }
   layouts.set(key,layout)
+  cachedCells+=cells.length
   return layout
 }
 
 // Each cell holds its colors from bottom to top.
-export function start(colors, hidden, random = Math.random, target = 0, captureMode = 'move', botLevel = 'basic', diagonals = true, shape = 'square', size = defaultSize(shape)) {
+export function start(colors, hidden, random = Math.random, target = 0, captureMode = 'move', botLevel = 'basic', diagonals = true, shape = 'square', size = defaultSize(shape), expanding = false) {
+  if (expanding && target>0) size=10
   if (shape==='honeycomb') diagonals=false
   const seats = [...colors]
   for (let i = seats.length - 1; i > 0; i--) {
@@ -51,6 +73,7 @@ export function start(colors, hidden, random = Math.random, target = 0, captureM
     ;[seats[i], seats[j]] = [seats[j], seats[i]]
   }
   return { seats, hidden, target, captureMode, botLevel, diagonals, shape, size,
+    ...(expanding && target>0?{bounds:{cols:size,rows:size,x0:0,y0:0}}:{}),
     board:geometry({shape,size,diagonals}).cells.map(()=>[]), auto:new Set(),
     turn: Math.floor(random() * seats.length), over:false, passed:[], eliminated:new Set(), lastMove:null }
 }
@@ -87,7 +110,7 @@ export function boardActions(legal,selected=null) {
 // A buried first token must never grant a second opening move.
 function options(game) {
   const {board,seats,turn,over,eliminated,captureMode,legacyMoves,legacyStacks,oldPlacement}=game
-  const {neighbors}=geometry(game)
+  const {neighbors,cells}=geometry(game)
   const color = seats[turn]
   if (over || eliminated.has(color)) return []
   const first = !legacyMoves && !board.some(cell=>cell.includes(color))
@@ -95,6 +118,7 @@ function options(game) {
   const result = []
   board.forEach((cell,to) => {
     if (!cell.length) {
+      if (first && game.bounds && cells[to].border) return
       const place = first ? neighbors[to].every(i=>!board[i].length) : reopen ||
         neighbors[to].some(i=>(legacyStacks || board[i].length===1) && board[i][board[i].length-1]===color)
       if (place) result.push({from:null,to})
@@ -132,20 +156,51 @@ export function act(game,from,to,{capture,autoFinish=true}={}) {
   return true
 }
 
-// Only legal placements can fill reachable spaces. Resolve the entire tail
-// locally in board order, checking for the score target after every move.
-export function finishAlone(game) {
-  if (paused(game) || game.eliminated.size!==game.seats.length-1) return
-  while (!game.over) {
-    const legal=options(game)
-    if (!legal.length) {
-      selectTurn(game)
-      return
-    }
-    const move=legal.find(m=>m.from===null) ?? legal[0]
-    applyMove(game,move)
-    game.filled=(game.filled??0)+1
+// Add can have multiple legal origins but just one possible outcome.
+export function onlyMove(game) {
+  const legal=moves(game)
+  const first=legal[0]
+  if (legal.length===1) return first
+  if (first?.capture==='add' && legal.every(m=>m.capture==='add' && m.to===first.to)) return first
+  return null
+}
+
+export function finishStep(game) {
+  if (game.over || paused(game) || game.eliminated.size!==game.seats.length-1) return false
+  const legal=options(game)
+  if (!legal.length) {
+    selectTurn(game)
+    return false
   }
+  applyMove(game,legal.find(m=>m.from===null) ?? legal[0])
+  game.filled=(game.filled??0)+1
+  return true
+}
+
+// Settle the result atomically. During live play the client can walk the
+// exact same sequence from this snapshot without writing per-token events.
+export function finishAlone(game,remember=false) {
+  if (game.over || paused(game) || game.eliminated.size!==game.seats.length-1) return
+  if (remember) game.beforeFill=copyPosition(game)
+  while (finishStep(game)) {}
+}
+
+// Indices in a logged action belong to the board just before that action.
+// Remap occupied cells and the last move together, leaving the log untouched.
+function extend(game) {
+  const {cols,rows,x0,y0}=game.bounds
+  const {to,from}=game.lastMove
+  const col=to%cols,row=Math.floor(to/cols)
+  const left=Number(col===0),top=Number(row===0)
+  const width=cols+left+Number(col===cols-1),height=rows+top+Number(row===rows-1)
+  if (width===cols && height===rows) return
+  const index=i=>(Math.floor(i/cols)+top)*width+(i%cols)+left
+  const board=Array.from({length:width*height},()=>[])
+  game.board.forEach((cell,i)=>{if (cell.length) board[index(i)]=cell})
+  game.bounds={cols:width,rows:height,x0:x0-left,y0:y0-top}
+  game.board=board
+  game.lastMove.to=index(to)
+  if (from!==null) game.lastMove.from=index(from)
 }
 
 function putToken(board,color,{from,to,capture}) {
@@ -158,6 +213,7 @@ function applyMove(game,move) {
   const {from,to}=move
   putToken(game.board,game.seats[game.turn],move)
   game.lastMove={from,to,color:game.seats[game.turn]}
+  if (game.bounds) extend(game)
   game.passed = []
   // New rounds end immediately, even with a capture still available.
   if (!game.legacyEnd) {
@@ -295,8 +351,12 @@ export function leaveSeat(game,color) {
 
 // Only for candidates returned by moves(). Copy the board array, since putToken
 // replaces entire cells. All simulations use the real elimination and end rules.
+export function copyPosition(game) {
+  return {...game,board:game.board.slice(),eliminated:new Set(game.eliminated)}
+}
+
 export function simulate(game,move) {
-  const next={...game,board:game.board.slice(),eliminated:new Set(game.eliminated)}
+  const next=copyPosition(game)
   applyMove(next,move)
   finishAlone(next)
   return next

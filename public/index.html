@@ -3,9 +3,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Duality</title>
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=27">
-<link rel="stylesheet" href="style.css?v=27">
-<link rel="preload" href="landing.webp?v=27" as="image">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=28">
+<link rel="stylesheet" href="style.css?v=28">
+<link rel="preload" href="landing.webp?v=28" as="image">
 <body>
 <section id="app">
   <header>
@@ -115,6 +115,14 @@
       <tbody id="ranking"></tbody>
     </table>
   </dialog>
+  <dialog id="win-help" aria-labelledby="win-title">
+    <form method="dialog"><button aria-label="Close">×</button></form>
+    <h2 id="win-title">Win conditions</h2>
+    <dl>
+      <dt>Full board</dt><dd>Choose a fixed board size. The highest score wins when the board fills up or nobody can move.</dd>
+      <dt>Points</dt><dd>The first player to reach the chosen score wins. The board starts at 10 × 10. Place your first token away from the edges. After that, playing on an edge adds a row or column. A corner adds both.</dd>
+    </dl>
+  </dialog>
   <dialog id="capture-help" aria-labelledby="capture-title">
     <form method="dialog"><button aria-label="Close">×</button></form>
     <h2 id="capture-title">Capture rules</h2>
@@ -164,6 +172,6 @@
   </dialog>
 </section>
 <div id="notice" role="alert"></div>
-<script type="module" src="app.js?v=27"></script>
+<script type="module" src="app.js?v=28"></script>
 </body>
 </html>

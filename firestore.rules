@@ -176,7 +176,8 @@ service cloud.firestore {
       }
       function createRoom(r) {
         return code.matches('^[0-9]{6}$')
-          && r.keys().hasOnly(['players','capacity','members','seed','hidden','log','started','picks','target','captureMode','botLevel','diagonals','shape','size','zigzag','version','playedAt','botVersion'])
+          && r.keys().hasOnly(['players','capacity','members','seed','hidden','log','started','picks','target','captureMode','botLevel','diagonals','shape','size','zigzag','version','playedAt','botVersion','expanding'])
+          && (!('expanding' in r) || (r.expanding == true && r.size == 10 && r.target > 0 && r.botVersion == 1))
           && (!('botVersion' in r) || r.botVersion == 1)
           && validBoard(r)
           && r.get('diagonals',true) is bool
@@ -211,9 +212,14 @@ service cloud.firestore {
       function validMove(event,r) {
         let mode = r.get('captureMode','move');
         let size = r.get('size',8);
-        let count = size*size;
+        // At most one row and column can be added per action. Replay checks
+        // the actual dimensions and adjacency against the current position.
+        let side = r.get('expanding',false) ? size+r.log.size() : size;
+        let count = side*side;
         let capture = event.get('capture','move');
         return event.keys().hasOnly(['uid','rules','kind','from','to','capture'])
+          && (!r.get('expanding',false) || r.log.size()>0 ||
+            (event.to>=10 && event.to<90 && event.to%10!=0 && event.to%10!=9))
           && cell(event.to,count) && (event.from == null
             ? !('capture' in event)
             : (cell(event.from,count) && capture in ['move','add']
@@ -225,7 +231,7 @@ service cloud.firestore {
       }
       function append(old,r) {
         let event = r.log[old.log.size()];
-        return event.uid == me() && event.rules==7 && old.log.size()<1024
+        return event.uid == me() && event.rules==7 && (old.get('expanding',false) || old.log.size()<1024)
           && r.playedAt == request.time
           && (event.kind=='away' ? leaving() : (linked(r)
             || (event.kind=='bot' && old.log.hasAny([{'uid':me(),'rules':7,'kind':'auto','enabled':true}]))))

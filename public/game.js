@@ -1,5 +1,6 @@
 export const captureModes = ['move','add','choose']
-export const botLevels = ['basic','medium','advanced']
+export const trainedLevels = ['basic','medium','advanced']
+export const botLevels = ['random','novice',...trainedLevels]
 
 export const boardSizes={square:[6,8,10],honeycomb:[6,8,10]}
 export const defaultSize=shape=>shape==='honeycomb'?6:8

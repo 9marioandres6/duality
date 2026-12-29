@@ -1,8 +1,7 @@
-import {geometry,moves,scores,simulate,randomMove,botMove} from './game.js?v=25'
+import {geometry,moves,scores,simulate,randomMove,botMove,botLevels} from './game.js?v=26'
 
 // Keep the original three tuned policies intact. The two introductory
 // levels use only random legal moves and the original one-ply capture policy.
-export const strengths=['random','novice','basic','medium','advanced']
 
 export function startingLevel(points) {
   return points<=-10?1:points<0?2:points>=10?5:points>0?4:3
@@ -13,7 +12,7 @@ export function startingLevel(points) {
 export function levelsFor(game,history,round) {
   const levels={},totals={}
   for (const color of game.bots) {
-    levels[color]=strengths.indexOf(game.botLevel)+1
+    levels[color]=botLevels.indexOf(game.botLevel)+1
     totals[color]=0
   }
   for (const past of history) {
@@ -26,7 +25,7 @@ export function levelsFor(game,history,round) {
   return levels
 }
 
-// Preferences influence tradeoffs at all three strengths. No private player data.
+// Preferences influence tradeoffs at the three trained levels. No private player data.
 export const personalities={
   Violet:{name:'Vio',role:'Strategist',plan:2},
   Coral:{name:'Coral',role:'Hunter',hunt:9},

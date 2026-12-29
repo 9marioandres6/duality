@@ -3,9 +3,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Duality</title>
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=25">
-<link rel="stylesheet" href="style.css?v=25">
-<link rel="preload" href="landing.webp?v=25" as="image">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=26">
+<link rel="stylesheet" href="style.css?v=26">
+<link rel="preload" href="landing.webp?v=26" as="image">
 <body>
 <section id="app">
   <header>
@@ -67,9 +67,9 @@
       <h3>Guest and Google accounts</h3>
       <p>When you visit, Firebase creates or restores a sign-in session. Guests get an account ID and a generated name. If you choose Google sign-in, Firebase receives your Google account details. Duality may use the part of your email before the @ sign as your player name and show your Google photo. You can change both in My profile.</p>
       <h3>What other players can see</h3>
-      <p>Players in your room see names, colors, pictures, moves and results. People with a room code can see lobby details, including player names and account IDs, before the game starts. Signed-in players, including guests, can look up avatars if they know the account ID.</p>
+      <p>Players in your room see names, colors, pictures, moves and results. People with a room code can see lobby details, including player names, account IDs and starting difficulty levels, before the game starts. Signed-in players, including guests, can look up avatars if they know the account ID.</p>
       <h3>Saved games and browser storage</h3>
-      <p>Firebase stores your profile and online rooms, including their members, settings, moves and scores. Online rooms and results can remain after you leave. New solo games, their moves and scores stay in this browser on this device. Duality caches game files and remembers your last player ID for offline play. Clearing site data deletes local games. Your browser stores sign-in information, session state, whether you accepted the current terms and your analytics choice. Clearing site data can disconnect a guest account and does not delete saved games from Firebase.</p>
+      <p>Firebase stores your profile and online rooms, including their members, settings, moves and scores. Online rooms and results can remain after you leave. New solo games, their moves and scores stay in this browser on this device. Your combined score determines a difficulty level from 1 to 5. Online lobbies share this level without sharing your exact career score. Duality caches game files and remembers your last player ID for offline play. Clearing site data deletes local games. Your browser stores sign-in information, session state, whether you accepted the current terms and your analytics choice. Clearing site data can disconnect a guest account and does not delete saved games from Firebase.</p>
       <h3>Google Analytics</h3>
       <p>With your permission, Google Analytics uses cookies and browser identifiers to report visits, device information, approximate location and game events such as starts, finishes and rematches. We use this to understand how people play and improve Duality. Our game events omit names, email addresses, player IDs and room codes.</p>
       <h3>Your choices</h3>
@@ -105,6 +105,25 @@
       <div id="name-status" role="status"></div>
     </form>
     <p id="points"></p>
+  </dialog>
+  <dialog id="totals" aria-labelledby="totals-title">
+    <form method="dialog"><button aria-label="Close">×</button></form>
+    <h2 id="totals-title">Total scores</h2>
+    <p id="totals-note"></p>
+    <table aria-labelledby="totals-title">
+      <thead><tr><th scope="col">Player</th><th scope="col">Total</th></tr></thead>
+      <tbody id="ranking"></tbody>
+    </table>
+  </dialog>
+  <dialog id="capture-help" aria-labelledby="capture-title">
+    <form method="dialog"><button aria-label="Close">×</button></form>
+    <h2 id="capture-title">Capture rules</h2>
+    <p>Capture a neighboring opponent’s single token by covering it. The stack stays locked.</p>
+    <dl>
+      <dt>Move</dt><dd>Select your token, then tap the opponent’s token. Your original cell becomes empty.</dd>
+      <dt>Add</dt><dd>Tap the opponent’s token to cover it with a new one. Your original token stays in place.</dd>
+      <dt>Choose</dt><dd>Decide on each capture. Tap the opponent directly to Add, or select your own token first to Move.</dd>
+    </dl>
   </dialog>
   <dialog id="rematch" aria-labelledby="rematch-message">
     <div id="rematch-icon"></div>
@@ -145,6 +164,6 @@
   </dialog>
 </section>
 <div id="notice" role="alert"></div>
-<script type="module" src="app.js?v=25"></script>
+<script type="module" src="app.js?v=26"></script>
 </body>
 </html>

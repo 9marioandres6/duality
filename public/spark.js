@@ -1,5 +1,5 @@
-import {chooseBot,observeMove,levelsFor,strengths} from './bots.js?v=25'
-import {start, colors, captureModes, botLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=25'
+import {chooseBot,observeMove,levelsFor} from './bots.js?v=26'
+import {start, colors, captureModes, botLevels, trainedLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=26'
 
 export const roomDefaults={shape:'square',capacity:3,captureMode:'add',botLevel:'basic',diagonals:true}
 export const targets=[6,9,12,15]
@@ -108,7 +108,7 @@ export function replay(doc) {
   const humans = roles ? colors.filter((c,i)=>roles[i]==='Human') : doc.players.map(p=>doc.picks[p.uid])
   const players = doc.players.map((p,i)=>({...p,name:doc.names?.[p.uid] ?? p.name,color:humans[i]}))
   const botLevel=players.some(p=>p.level)
-    ? strengths[Math.min(...players.map(p=>p.level??3))-1]
+    ? botLevels[Math.min(...players.map(p=>p.level??3))-1]
     : doc.botLevel??'basic'
   const room = {players, target, captureMode, botLevel, diagonals, shape, size, capacity:capacity ?? roles.filter(r=>r!=='Off').length, hidden, revision:log.length, round}
   if (roles ? players.length < humans.length : !doc.started) return {room,game:null}
@@ -393,7 +393,7 @@ export function commands(fs,db,uid,historyFor=()=>[]) {
             const history=historyFor(code)
             requireThat(history.length===round,'Waiting for previous scores.')
             const levels=levelsFor(game,history,round)
-            game.botLevel=strengths[levels[game.seats[game.turn]]-1]
+            game.botLevel=botLevels[levels[game.seats[game.turn]]-1]
           }
           const selected=doc.botVersion===1
             ? chooseBot(game,stream(doc.seed^Math.imul(round+1,22695477)^Math.imul(room.revision,2654435761)))
@@ -433,7 +433,7 @@ export function commands(fs,db,uid,historyFor=()=>[]) {
           requireThat(typeof shape==='string' && Object.hasOwn(boardSizes,shape) && boardSizes[shape].includes(size),'Invalid board shape or size.')
           requireThat(target===0 || targets.includes(target),'Choose a target of 6, 9, 12 or 15.')
           requireThat(captureModes.includes(captureMode),'Choose Move, Add or Choose for captures.')
-          requireThat(botLevels.includes(botLevel),'Choose a bot intelligence level.')
+          requireThat(trainedLevels.includes(botLevel),'Choose a bot intelligence level.')
           const board=shape==='honeycomb'?{shape,size,zigzag:true,diagonals:false}:{shape,size,diagonals}
           // A quick match starts in the same write, so nobody can join its bot seats.
           const status=quick?{started:true,version:6,playedAt:timestamp()}:{started:false}
@@ -497,15 +497,19 @@ export function commands(fs,db,uid,historyFor=()=>[]) {
     })
   }
 }
+
 // Firestore can order each player's subcollection by activity with its default
 // index. Only the first five summaries stay live. Later pages use a snapshot
 // cursor (including the document ID, so tied timestamps are safe).
 export function roomDirectory(fs,db,uid,{onRoom,onPoints,onPage,onError}) {
   const cards=fs.collection(db,'sparkProfiles',uid,'cards')
   const mine=fs.query(fs.collection(db,'sparkRooms'),fs.where('members','array-contains',uid))
+  const cursorKey='duality.importAfter/'+uid
+  let resume
+  try { resume=localStorage.getItem(cursorKey) } catch {}
   const ordered=fs.query(cards,fs.orderBy('playedAt','desc'))
   const summaries=new Map(),subscriptions=new Map()
-  let stopped=false,older=false,first=true,cursor,legacyCursor,missing=0,onlineCount=0,sequence=0
+  let stopped=false,older=false,first=true,cursor,legacyCursor,missing=0,sequence=0
   let finishInitial
   const initialized=new Promise(resolve=>{finishInitial=resolve})
   const saving=new Set(), imported=new Set()
@@ -535,26 +539,35 @@ export function roomDirectory(fs,db,uid,{onRoom,onPoints,onPage,onError}) {
     })
     subscriptions.set(id,stop)
   }
+  const sameTime=(a,b)=>a===b || a?.isEqual?.(b)
   function remember(snapshot) {
     for (const item of snapshot.docs) {
-      summaries.set(item.id,item.data())
+      const old=summaries.get(item.id),next=item.data()
+      summaries.set(item.id,next)
       // An imported room already arrived via the membership query. A direct
       // open or a later change to its summary can subscribe it for live play.
-      if (!imported.has(item.id)) watch(item.id)
+      if (!imported.has(item.id) || !sameTime(old?.playedAt,next.playedAt)) watch(item.id)
     }
   }
   // Pre-directory rooms have only a membership index. Read these in bounded
   // batches too, recording the results as the player asks for older games.
   async function legacy(limit) {
     if (!missing || !limit || stopped) return
-    const after=legacyCursor?[fs.startAfter(legacyCursor)]:[]
-    const batch=await fs.getDocs(fs.query(mine,...after,fs.limit(limit)))
+    const last=legacyCursor?.id??resume
+    const after=last?[fs.startAfter(last)]:[]
+    const batch=await fs.getDocs(fs.query(mine,fs.orderBy(fs.documentId()),...after,fs.limit(limit)))
     if (stopped) return
     legacyCursor=batch.docs.at(-1)
     const unseen=batch.docs.filter(item=>!summaries.has(item.id))
     missing=batch.size<limit ? 0 : Math.max(0,missing-unseen.length)
     for (const item of unseen) imported.add(item.id)
     await Promise.all(unseen.map(item=>onRoom(item)))
+    if (stopped) return
+    try {
+      if (missing && legacyCursor && unseen.every(item=>summaries.has(item.id))) {
+        localStorage.setItem(cursorKey,legacyCursor.id)
+      } else localStorage.removeItem(cursorKey)
+    } catch {}
   }
   async function loadMore() {
     if (older) {
@@ -562,7 +575,8 @@ export function roomDirectory(fs,db,uid,{onRoom,onPoints,onPage,onError}) {
       if (stopped) return
       remember(batch)
       if (batch.size) cursor=batch.docs.at(-1)
-      older=batch.size===5 && summaries.size<onlineCount
+      // New starts can change the number of rooms while an older page is open.
+      older=batch.size===5 && (await fs.getCountFromServer(fs.query(ordered,fs.startAfter(cursor)))).data().count>0
       await legacy(5-batch.size)
     } else await legacy(5)
     if (!stopped) page()
@@ -577,7 +591,7 @@ export function roomDirectory(fs,db,uid,{onRoom,onPoints,onPage,onError}) {
     pending=pending.then(async()=>{
       const [all,indexed]=await counts
       if (stopped) return
-      onlineCount=indexed.data().count
+      const onlineCount=indexed.data().count
       older=onlineCount>snap.size
       missing=Math.max(0,all.data().count-onlineCount)
       await legacy(5-snap.size)
@@ -597,18 +611,18 @@ export function roomDirectory(fs,db,uid,{onRoom,onPoints,onPage,onError}) {
     },
     more(){return pending=pending.then(loadMore).catch(fail)},
     async ready(){await initialized;await pending;await Promise.all(saving)},
-    save(id,doc,earned) {
-      const task=save(id,doc,earned)
+    save(id,doc,earned,finished=false) {
+      const task=save(id,doc,earned,finished)
       saving.add(task)
       return task.finally(()=>saving.delete(task))
     }
   }
-  async function save(id,doc,earned) {
+  async function save(id,doc,earned,finished) {
     if (stopped) return
     const old=summaries.get(id)
     const playedAt=doc.playedAt??null
-    const same=old?.playedAt===playedAt || old?.playedAt?.isEqual?.(playedAt)
-    if (old?.earned===earned && (same || !['away','back'].includes(doc.log.at(-1)?.kind))) return
+    const same=sameTime(old?.playedAt,playedAt)
+    if (old?.earned===earned && (same || (!finished && !['away','back'].includes(doc.log.at(-1)?.kind)))) return
     const next={playedAt,earned}
     summaries.set(id,next)
     try {

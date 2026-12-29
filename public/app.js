@@ -1,25 +1,25 @@
-import {shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=25'
-import {moves, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, botLevels, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=25'
-import {setupAnalytics,observeRound,settings} from './analytics.js?v=25'
-import {personalities} from './bots.js?v=25'
-import {avatar} from './portraits.js?v=25'
-import {isSolo,openSoloStore} from './solo.js?v=25'
+import {roomDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=26'
+import {moves, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=26'
+import {setupAnalytics,observeRound,settings} from './analytics.js?v=26'
+import {personalities,levelsFor,startingLevel} from './bots.js?v=26'
+import {avatar} from './portraits.js?v=26'
+import {isSolo,openSoloStore} from './solo.js?v=26'
 
 let track=()=>{}, acceptNotice=()=>{}
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('brand') && location.search!=='?v=25') location.replace('/?v=25')
+if (!$('brand') && location.search!=='?v=26') location.replace('/?v=26')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#3478fa', Pink:'#ffaddf', Lime:'#aff16a'}
 
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''
 const play = $('play')
 let uid, profile, db, fs, cloudCommand, anonymous
-let soloStore,offlineMode=false
+let soloStore,localStart,offlineMode=false
 const lastPlayer='duality.lastPlayer'
 const offline=()=>offlineMode || !navigator.onLine
-let stopProfile, stopRooms, stopPreview, noticeTimer, loadTimer, nameTimer
+let stopProfile, directory, stopPreview, noticeTimer, loadTimer, nameTimer
 const rooms=new Map(), archives=new Map()
-let savingName=false, receivedRooms=false
+let savingName=false, receivedRooms=false, moreRooms=false, missingRooms=0, onlinePoints=0
 let code, room, game, selected, reviewed, roomLimit
 let session=0, busy=null, leaving=null, quickStart=null
 
@@ -325,7 +325,7 @@ function failure(err) {
 function disconnect() {
   finishQuickStart()
   soloStore?.close()
-  soloStore=cloudCommand=null
+  localStart=soloStore=cloudCommand=null
   clearTimeout(loadTimer)
   clearTimeout(nameTimer)
   savingName=false
@@ -339,9 +339,11 @@ function disconnect() {
   receivedRooms=false
   rooms.clear()
   archives.clear()
-  stopRooms?.()
+  directory?.stop()
+  moreRooms=false
+  onlinePoints=missingRooms=0
   stopPreview?.()
-  stopRooms=stopPreview=game=room=code=selected=uid=null
+  directory=stopPreview=game=room=code=selected=uid=null
   stopProfile?.()
   stopProfile=profile=null
   busy=leaving=null
@@ -392,9 +394,17 @@ function switchRoom(id,landing=false) {
   stopPreview?.()
   stopPreview=null
   $('rematch').close()
+  $('totals').close()
+  $('capture-help').close()
+  notice('')
   room=game=selected=reviewed=null
   $('room-number').textContent=''
   code=id
+  if (id && !isSolo(id)) {
+    directory?.watch(id)
+    const entry=rooms.get(id)
+    if (entry?.totals) scheduleBot(id,entry)
+  }
   window.scrollTo(0,0)
   if (code) showActive()
   else if (quickStart) loading()
@@ -403,6 +413,11 @@ function switchRoom(id,landing=false) {
 
 async function sendCommand(data) {
   const current=session
+  if (['quick','create','join','start'].includes(data.action)) {
+    if (!offline()) await directory?.ready()
+    if (current!==session) return
+    data={...data,level:startingLevel(careerPoints())}
+  }
   const creating=data.action==='quick' || (data.action==='create' && data.solo)
   if (!creating && !isSolo(data.code)) {
     if (!cloudCommand || !navigator.onLine) throw new RoomError('Connect to the internet to use online rooms and profiles.')
@@ -414,7 +429,7 @@ async function sendCommand(data) {
     // The server closed a lobby with just its host. A late join would have
     // resulted in a shared start instead. Reuse the host's exact settings.
     const doc=result.solo
-    data={...doc,action:'create',color:doc.picks[uid],solo:true}
+    data={...doc,action:'create',color:doc.picks[uid],solo:true,level:data.level}
   }
   if (!soloStore) throw new RoomError('Enable browser storage to play solo games.')
   const saved=await soloStore.send(profile.name,data)
@@ -431,9 +446,11 @@ async function sendCommand(data) {
 async function send(action,params={}) {
   if (busy || leaving) return
   const current=session
+  const from=code
   const firstEntry=!agreed && ['quick','create','join'].includes(action)
   if (firstEntry) acceptNotice()
   try {
+    if (action==='start' && params.localIfAlone) localStart=code
     busy=sendCommand({action,code,round:room?.round??0,...params})
     await busy
     if (current===session) {
@@ -444,9 +461,12 @@ async function send(action,params={}) {
     }
     return true
   } catch(err) {
-    if (current===session) failure(err)
+    if (current===session && from===code) failure(err)
   } finally {
-    if (current===session) busy=null
+    if (current===session) {
+      if (localStart && localStart===code && !profile.room) switchRoom(null)
+      localStart=busy=null
+    }
   }
 }
 
@@ -498,6 +518,8 @@ function scheduleBot(id,entry) {
   const {room,game,doc}=entry
   clearTimeout(entry.timer)
   if (leaving?.code===id || !game || !automatic(game)) return
+  const me=room.players.find(p=>p.uid===uid)
+  if (!isSolo(id) && id!==profile.room && !game.auto.has(me?.color)) return
   const last=doc.log[doc.log.length-1]
   const priority=p=>(game.away.has(p.color)?2:0)+(last?.uid===p.uid?0:1)
   const rank=[...room.players].sort((a,b)=>priority(a)-priority(b)).findIndex(p=>p.uid===uid)
@@ -506,8 +528,8 @@ function scheduleBot(id,entry) {
     try {
       await sendCommand({action:'bot',code:id,round:room.round,revision:room.revision})
     } catch(err) {
-      if (rooms.get(id)===entry) failure(err)
-      if (isSolo(id)) return
+      if (rooms.get(id)===entry && code===id && !leaving && !(err instanceof RoomError && err.message==='Round changed.')) failure(err)
+      if (isSolo(id) || id!==code || err instanceof RoomError) return
     }
     if (rooms.get(id)===entry) scheduleBot(id,entry)
   },botDelay(room.round)+rank*400)
@@ -522,30 +544,27 @@ const shownInvites=new Set()
 let invitation=null
 function updateInvitation() {
   const dialog=$('rematch')
-  const active=code && game?.over
-  const ids=active?[code]:$('rooms')?[...rooms.keys()]:[]
+  const active=code && game?.over && !leaving
   // A rematch can arrive while another player is reviewing the last round.
   // Keep the original board on screen, even when the invitation is closed.
   if (dialog.open) {
-    if (ids.includes(invitation?.id) && rooms.get(invitation.id)?.requester) return
+    if (active && code===invitation?.id && rooms.get(code)?.requester) return
     dialog.close()
   }
-  if (document.querySelector('dialog[open]')) return
-  for (const id of ids) {
-    const entry=rooms.get(id)
-    if (!entry?.requester || !entry.totals) continue
-    const key=`rematch/${uid}/${id}/${entry.room.round}`
-    if (shownInvites.has(key)) continue
-    try { if (sessionStorage.getItem(key)) continue } catch {}
-    shownInvites.add(key)
-    try { sessionStorage.setItem(key,'seen') } catch {}
-    invitation={id,round:entry.room.round}
-    $('result')?.remove()
-    $('rematch-room').textContent='Room '+id
-    $('rematch-message').textContent='@'+entry.requester.name+' wants to play again.'
-    dialog.showModal()
-    break
-  }
+  if (!active || document.querySelector('dialog[open]')) return
+  const id=code
+  const entry=rooms.get(id)
+  if (!entry?.requester || !entry.totals) return
+  const key=`rematch/${uid}/${id}/${entry.room.round}`
+  if (shownInvites.has(key)) return
+  try { if (sessionStorage.getItem(key)) return } catch {}
+  shownInvites.add(key)
+  try { sessionStorage.setItem(key,'seen') } catch {}
+  invitation={id,round:entry.room.round}
+  $('result')?.remove()
+  $('rematch-room').textContent='Room '+id
+  $('rematch-message').textContent='@'+entry.requester.name+' wants to play again.'
+  dialog.showModal()
 }
 $('close-rematch').onclick=()=>$('rematch').close()
 $('accept-rematch').onclick=()=>{
@@ -554,7 +573,6 @@ $('accept-rematch').onclick=()=>{
   if (busy || leaving || !entry?.requester || entry.room.round!==round) return
   $('rematch').close()
   if (code===id) send('again',{round:round-1})
-  else if (!code) send('back',{code:id})
 }
 for (const dialog of document.querySelectorAll('dialog:not(#rematch)')) dialog.addEventListener('close',updateInvitation)
 
@@ -594,11 +612,15 @@ function showActive() {
   updateInvitation()
 }
 
+function careerPoints() {
+  let points=profile.points+onlinePoints
+  for (const [id,entry] of rooms) if (isSolo(id)) points+=entry.earned
+  return points
+}
 function updatePoints() {
-  const entries=[...rooms.values()]
-  const ready=receivedRooms && entries.every(entry=>entry.totals)
-  const total=ready?entries.reduce((sum,r)=>sum+r.earned,profile.points):'…'
-  const label=total+(offlineMode?' solo points on this device':' career points')
+  const total=receivedRooms?careerPoints():'…'
+  const label=total+(offlineMode?' solo points on this device':' career points')+
+    (missingRooms?' · Load older rooms to include their scores':'')
   $('points').textContent=label
   if ($('career')) $('career').textContent=label
 }
@@ -612,7 +634,6 @@ async function loadHistory(id,doc,round) {
 
 function watchRooms(current) {
   const cleaning=new Set()
-  let synced=false
   function cleanup(id) {
     if(cleaning.has(id)) return
     cleaning.add(id)
@@ -622,57 +643,55 @@ function watchRooms(current) {
       else failure(err)
     }).finally(()=>cleaning.delete(id))
   }
-  const mine=fs.query(fs.collection(db,'sparkRooms'),fs.where('members','array-contains',uid))
-  stopRooms=fs.onSnapshot(mine,snap=>{
-    if (current!==session) return
-    for (const change of snap.docChanges()) {
-      const id=change.doc.id
+  directory=roomDirectory(fs,db,uid,{
+    onPoints(points) {
+      onlinePoints=points
+      receivedRooms=true
+      updatePoints()
+    },
+    onPage(more,missing) {
+      moreRooms=more
+      missingRooms=missing
+      updateCards()
+      updatePoints()
+    },
+    onError(err) {
+      if (current!==session) return
+      console.warn('Room history unavailable',err)
+      if (!code && $('rooms')) notice('Could not refresh room history. Please try again.')
+    },
+    async onRoom(snap) {
+      if (current!==session) return
+      const id=snap.id,doc=snap.data()
       const previous=rooms.get(id)
       clearTimeout(previous?.timer)
-      if (change.type==='removed') {
+      if (!doc || !doc.members.includes(uid) || retiredHexagon(doc)) {
         rooms.delete(id)
+        if (retiredHexagon(doc) || (!doc && !previous && profile.room===id)) cleanup(id)
         updateCards()
-        updatePoints()
-        continue
-      }
-      const doc=change.doc.data()
-      if (retiredHexagon(doc)) {
-        cleanup(id)
-        continue
+        return
       }
       const entry={...replay(doc),doc,history:previous?.history??[],earned:previous?.earned??0}
       const requester=rematchRequester(doc,uid)
       entry.requester=entry.room.players.find(p=>p.uid===requester)
-      if (!snap.metadata?.fromCache) observeRound(previous,entry,synced,track)
+      if (!snap.metadata?.fromCache) observeRound(previous,entry,!!previous,track)
       rooms.set(id,entry)
-      scheduleBot(id,entry)
-      const render=history=>{
-        if (rooms.get(id)!==entry) return
-        entry.history=history
-        Object.assign(entry,standings(doc,entry,history,profile,id,uid))
-        updatePoints()
-        if (code===id) showActive()
-        else updateCards(id)
-      }
-      if(entry.history.length===entry.room.round) render(entry.history)
-      else {
+      if (entry.history.length!==entry.room.round) {
         const requests=Array.from({length:entry.room.round},(_,i)=>{
           const key=id+'/'+i
           if(!archives.has(key)) archives.set(key,loadHistory(id,doc,i))
           return archives.get(key)
         })
-        Promise.all(requests).then(render).catch(err=>{
-          if(rooms.get(id)===entry) recover(err)
-        })
+        entry.history=await Promise.all(requests)
+        if (rooms.get(id)!==entry) return
       }
+      Object.assign(entry,standings(doc,entry,entry.history,profile,id,uid))
+      if (code===id) showActive()
+      else updateCards(id)
+      scheduleBot(id,entry)
+      if (entry.game && !snap.metadata?.fromCache) await directory.save(id,doc,entry.earned,entry.game.over)
     }
-    // If another player already deleted our active room, clear the stale
-    // profile link. The transaction rechecks the room before writing.
-    if (!receivedRooms && code && !isSolo(code) && !rooms.has(code)) cleanup(code)
-    if (!snap.metadata?.fromCache) synced=true
-    receivedRooms=true
-    updatePoints()
-  },err=>{ if(current===session) recover(err) })
+  })
 }
 
 function accountState(user) {
@@ -743,7 +762,7 @@ function firstScreen(fromGuest) {
 
 function signIn(user,fromGuest) {
   selectPlayer(user)
-  cloudCommand=commands(fs,db,uid)
+  cloudCommand=commands(fs,db,uid,id=>rooms.get(id)?.history??[])
   accountState(user)
   watchPhoto(uid)
   const current=session
@@ -762,6 +781,9 @@ function signIn(user,fromGuest) {
         if (current!==session) return
         watchRooms(current)
         firstScreen(fromGuest)
+      } else if (localStart && code===localStart && !profile.room) {
+        // The start transaction just closed this one-person invite lobby.
+        return
       } else if (isSolo(code) || (previous.room===profile.room && previous.round===profile.round)) {
         showIdentity()
         updateCards()
@@ -777,10 +799,9 @@ const captureInfo={
   choose:{label:'Choose',summary:'Move or Add',hint:'Pick Move or Add for each capture.'}
 }
 const captureRule=(mode='move')=>captureInfo[mode].summary
-const botLabel=(level='basic')=>level[0].toUpperCase()+level.slice(1)
 const directionRule=room=>room.shape!=='honeycomb' && room.diagonals===false?' · Sides only':''
 const boardLabel=({shape='square',size=defaultSize(shape)})=>shape==='square'?`${size} × ${size}`:`Honeycomb ${size} × ${size}`
-const roomSettings=room=>`${boardLabel(room)} · ${goal(room.target)} · ${captureRule(room.captureMode)} · ${room.hidden?'Hidden scores':'Live scores'} · ${botLabel(room.botLevel)} bots${directionRule(room)}`
+const roomSettings=room=>`${boardLabel(room)} · ${goal(room.target)} · ${captureRule(room.captureMode)} · ${room.hidden?'Hidden scores':'Live scores'}${room.capacity>room.players.length?' · Adaptive bots':''}${directionRule(room)}`
 
 function cardContents(entry) {
   const {room,game,totals}=entry
@@ -809,7 +830,7 @@ function cardContents(entry) {
     </span>
     <span>${room.target?goal(room.target):'Full Board'}</span>
     <span>${room.captureMode==='choose'?'Move or Add':captureInfo[room.captureMode].label}</span>
-    <span>Bot level ${botLevels.indexOf(room.botLevel)+1}</span>
+    ${game.bots.size?'<span>Adaptive bots</span>':''}
   </span>`
 }
 
@@ -817,7 +838,7 @@ function updateCards(changed) {
   const list=$('rooms')
   if (!list) return
   const {visible,hasMore}=roomCards(rooms,roomLimit)
-  $('load-more').hidden=!hasMore
+  $('load-more').hidden=!hasMore && !moreRooms
   const ids=new Set(visible.map(([id])=>id))
   for(const el of [...list.children]) if(!ids.has(el.dataset.room)) el.remove()
   for(const [index,[id,entry]] of visible.entries()) {
@@ -851,11 +872,6 @@ function updateCards(changed) {
 function networkControls() {
   if ($('join')) $('join').hidden=offline()
   if ($('connection')) $('connection').hidden=!offline()
-  const solo=$('solo')
-  if (solo) {
-    if (offline()) solo.checked=true
-    solo.disabled=offline()
-  }
 }
 window.addEventListener('offline',networkControls)
 window.addEventListener('online',()=>{
@@ -889,8 +905,13 @@ function home(landing=false) {
   if (!landing) {
     showIdentity()
     roomLimit=5
-    $('load-more').onclick=()=>{
+    $('load-more').onclick=async event=>{
+      const button=event.currentTarget
+      button.disabled=true
+      if (moreRooms) await directory.more()
+      if (!button.isConnected) return
       roomLimit+=5
+      button.disabled=false
       updateCards()
     }
     updateCards()
@@ -910,17 +931,20 @@ function preview(invite) {
   stopPreview?.()
   let pick
   const order=shuffled(colors)
+  const current=session
+  const valid=()=>current===session && !code && profile && stopPreview===cancel
   const invalid=()=>{
-    if (code || !profile) return
+    if (!valid() || busy) return
     home()
     notice('Room unavailable. Check the code or ask the host.')
   }
-  stopPreview=fs.onSnapshot(fs.doc(db,'sparkRooms',invite),snap=>{
-    if (code || !profile) return
+  const cancel=stopPreview=fs.onSnapshot(fs.doc(db,'sparkRooms',invite),snap=>{
+    if (!valid() || busy || (!snap.exists() && snap.metadata?.fromCache)) return
     const doc=snap.data()
     if (doc?.members.includes(uid)) {
       if (doc.started) {
         stopPreview?.()
+        stopPreview=null
         send('rejoin',{code:invite})
       }
       return
@@ -976,6 +1000,8 @@ function setupBoard(fields) {
 let lastDefault
 function configure(invite,options,previous,settings) {
   if (!invite) {
+    stopPreview?.()
+    stopPreview=null
     options=shuffled(colors)
     if (lastDefault===options[0]) {
       const swap=1+Math.floor(Math.random()*(options.length-1))
@@ -1012,12 +1038,9 @@ function configure(invite,options,previous,settings) {
           <div id="board-preview" aria-hidden="true"></div>
         </fieldset>
         <label class="toggle"><input type="checkbox" name="diagonals" ${roomDefaults.diagonals?'checked':''}> Allow diagonal moves</label>
-        <fieldset><legend>Bot intelligence</legend>
-          <div class="counts bot-levels">
-            ${botLevels.map(level=>`<label><input type="radio" name="botLevel" value="${level}" ${level===roomDefaults.botLevel?'checked':''}><span>${botLabel(level)}</span></label>`).join('')}
-          </div>
-        </fieldset>
-        <fieldset aria-describedby="capture-hint"><legend>Capture rule</legend>
+        <fieldset aria-describedby="capture-hint"><legend class="capture-title">Capture rule
+          <button type="button" id="capture-info" aria-label="Explain capture rules" aria-haspopup="dialog" aria-controls="capture-help">?</button>
+        </legend>
           <div class="counts capture-modes">
             ${captureModes.map(mode=>`<label><input type="radio" name="captureMode" value="${mode}" ${mode===roomDefaults.captureMode?'checked':''}><span>${captureInfo[mode].label}</span></label>`).join('')}
           </div>
@@ -1036,9 +1059,7 @@ function configure(invite,options,previous,settings) {
           </div>
         </fieldset>
         <label class="toggle"><input type="checkbox" name="hide"> Hide scores until the end</label>
-        </details>
-        <label class="toggle solo-choice"><input type="checkbox" name="solo" id="solo">
-          <span>Bots only <small>Saved on this device</small></span></label>`}
+        </details>`}
       <button class="primary">${invite?'Join room':'Create Room'}</button>
       <p class="agreement" id="room-notice">${$('play-notice').innerHTML}</p>
     </form></section>`
@@ -1049,6 +1070,7 @@ function configure(invite,options,previous,settings) {
   if(!invite) {
     networkControls()
     setupBoard(fields)
+    $('capture-info').onclick=()=>$('capture-help').showModal()
     $('config').onchange=event=>{
       $('target-control').hidden=fields.condition.value!=='points'
       if(event.target.name==='captureMode') $('capture-hint').textContent=captureInfo[fields.captureMode.value].hint
@@ -1058,10 +1080,14 @@ function configure(invite,options,previous,settings) {
     e.preventDefault()
     if (busy || leaving) return
     const color=fields.color.value
-    if (invite) send('join',{code:invite,color})
-    else send('create',{solo:fields.solo.checked || offline(),capacity:Number(fields.count.value),hidden:fields.hide.checked,color,
+    if (invite) {
+      stopPreview?.()
+      stopPreview=null
+      send('join',{code:invite,color})
+    }
+    else send('create',{solo:offline(),capacity:Number(fields.count.value),hidden:fields.hide.checked,color,
       shape:fields.shape.value,size:Number(fields.size.value),
-      diagonals:fields.diagonals.checked,botLevel:fields.botLevel.value,captureMode:fields.captureMode.value,target:fields.condition.value==='points'?Number(fields.target.value):0})
+      diagonals:fields.diagonals.checked,captureMode:fields.captureMode.value,target:fields.condition.value==='points'?Number(fields.target.value):0})
   }
   return fields.color
 }
@@ -1244,6 +1270,32 @@ function restartVote(vote) {
   </div>`
 }
 
+function renderTotals() {
+  const history=rooms.get(code).history
+  const levels=levelsFor(game,history,room.round)
+  const totals=roomTotals(history,room.round)
+  const visible=game.over || !game.hidden
+  if (visible && !game.cancelled) {
+    const live=scores(game)
+    game.seats.forEach((color,i)=>totals[color]+=live[i])
+  }
+  $('totals-note').textContent=visible
+    ? 'Includes round '+(room.round+1)+(game.over?'.':' in progress.')
+    : 'Completed rounds only. Current scores are hidden.'
+  $('ranking').innerHTML=cardSeats(game.seats,totals).map(color=>{
+    const p=room.players.find(player=>player.color===color)
+    const name=p?.uid===uid?'You':playerName(color)
+    const level=levels[color]
+    return `<tr><th scope="row"><span>${portrait(p?.uid,color)}${name}
+      ${level && rooms.get(code).doc.botVersion===1?'<small>Lv. '+level+'</small>':''}</span></th><td>${totals[color]}</td></tr>`
+  }).join('')
+  displayPortraits()
+}
+$('totals').onclose=()=>{
+  $('ranking').replaceChildren()
+  if (profile) displayPortraits()
+}
+
 function draw(animate=false,finishedNow=false) {
   const {seats,turn,over,board,lastMove}=game
   const me=room.players.find(p=>p.uid===uid).color
@@ -1263,6 +1315,11 @@ function draw(animate=false,finishedNow=false) {
         <div class="board-area"><div id="position"></div></div>
         <div class="match-actions">
           <div id="turn-actions"></div>
+          <button id="show-totals" title="Total scores" aria-label="Total scores" aria-haspopup="dialog" aria-controls="totals">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 20h18M4 16V9h4v7m2 0V4h4v12m2 0v-5h4v5"/>
+            </svg>
+          </button>
           <button id="leave" aria-label="Leave" title="Leave">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M9 12h12m-5-5 5 5-5 5"/>
@@ -1272,7 +1329,12 @@ function draw(animate=false,finishedNow=false) {
       </div>
     </section>`
     $('leave').onclick=leaveRoom
+    $('show-totals').onclick=()=>{
+      renderTotals()
+      $('totals').showModal()
+    }
   }
+  if ($('totals').open) renderTotals()
   $('turn-order').innerHTML=wheel(me,points,winners)
   play.querySelector('.conditions').innerHTML=`<span>${goal(room.target)}</span><span>${captureRule(room.captureMode)}${directionRule(room)}</span>`
   $('position').innerHTML=`${boardView(game,(i,position,coordinate)=>{

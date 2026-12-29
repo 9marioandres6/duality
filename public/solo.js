@@ -1,5 +1,5 @@
 // One local record per game. The prefix keeps device-only IDs out of invite codes.
-import {commands, replay, finalScores, RoomError} from './spark.js?v=25'
+import {commands, replay, finalScores, RoomError} from './spark.js?v=26'
 
 export const isSolo=id=>typeof id==='string' && /^solo-[0-9]{6}$/.test(id)
 

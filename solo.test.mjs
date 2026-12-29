@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
+import {botLevels} from './public/game.js'
 import {soloTurn,isSolo} from './public/solo.js'
 import {automatic,replay,finalScores,standings,roomCards} from './public/spark.js'
 
@@ -87,7 +88,7 @@ test('all versioned shell assets are available to the offline worker',async()=>{
 })
 
 test('rematches record decisions from each adjusted level and restarts keep them',async()=>{
-  const {levelsFor,chooseBot,strengths}=await import('./public/bots.js')
+  const {levelsFor,chooseBot}=await import('./public/bots.js')
   const {send,state}=client()
   let record=await send('create',{color:'Gold',level:2,capacity:5,size:6})
   assert.equal(state().game.botLevel,'novice')
@@ -100,7 +101,7 @@ test('rematches record decisions from each adjusted level and restarts keep them
     while (!state().game.over) {
       const {game,room}=state()
       const level=before[game.seats[game.turn]]
-      if (level) game.botLevel=strengths[level-1]
+      if (level) game.botLevel=botLevels[level-1]
       let seed=record.doc.seed^Math.imul(round+1,22695477)^Math.imul(room.revision,2654435761)
       const move=chooseBot(game,()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296))
       record=await send('bot')

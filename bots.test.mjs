@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {start,moves,act,simulate,colors,botLevels,scores} from './public/game.js'
+import {start,moves,act,simulate,colors,botLevels,trainedLevels,scores} from './public/game.js'
 import {chooseBot,personalities,observeMove} from './public/bots.js'
 import {avatar} from './public/portraits.js'
 import {roomDefaults,shuffled,replay} from './public/spark.js'
@@ -54,7 +54,7 @@ test('new saves store and replay the actual bot choice, even if heuristics chang
   assert.equal(replay(reset.doc).game.habits,undefined)
 })
 
-for (const level of botLevels) test(level+' takes an immediate winning capture in every personality',()=>{
+for (const level of trainedLevels) test(level+' takes an immediate winning capture in every personality',()=>{
   for (const color of colors) {
     const seats=[color,...colors.filter(c=>c!==color).slice(0,2)]
     const game={...start(seats,false,()=>0,6,'move',level),seats,turn:0}
@@ -102,7 +102,7 @@ function position(rows,me,level,shape='square',diagonals=true,mode='add') {
 function exits(game,turn) {
   return moves({...game,turn}).filter(move=>move.from===null).map(move=>move.to)
 }
-for (const level of botLevels) {
+for (const level of trainedLevels) {
   test(level+' blocks the last right exit before capturing, but preserves the identical left exit',()=>{
     for (const me of colors) for (const [shape,diagonals] of [['square',true],['square',false],['honeycomb',false]]) {
       const trap=position(['RR....','MMM...','......','......','......','.....L'],me,level,shape,diagonals)
@@ -141,9 +141,9 @@ for (const level of botLevels) {
 }
 
 test('career score bands and lowest human set the common starting level',async()=>{
-  const {startingLevel,strengths,levelsFor}=await import('./public/bots.js')
+  const {startingLevel,levelsFor}=await import('./public/bots.js')
   assert.deepEqual([-99,-10,-9,-1,0,1,9,10,99].map(startingLevel),[1,1,2,2,3,4,4,5,5])
-  for (const [i,expected] of strengths.entries()) {
+  for (const [i,expected] of botLevels.entries()) {
     const players=[{uid:'a',level:5},{uid:'b',level:i+1},{uid:'c',level:5}]
     const {game}=replay({...doc,botVersion:1,players,capacity:7,picks:{a:'Gold',b:'Pink',c:'Blue'}})
     assert.equal(game.botLevel,expected)

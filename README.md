@@ -61,7 +61,7 @@ accounts and a bot in the same room.
 
 The landing page appears once per player per tab, unless a room is already
 open. Guests can create a room, enter a code or select How to play. Play now
-starts an 8 × 8 square game with two Basic bots. The first round follows
+starts an 8 × 8 square game with two adaptive bots. The first round follows
 the scoring example when there are no previous rooms, with Violet moving
 first, Coral on the left and Minty on the right. Later quick starts vary the
 player and bot colors. Create and Join shuffle available colors. Live lobby
@@ -81,8 +81,9 @@ unlinked guest account.
 
 ## Solo games and offline saves
 
-Play now and Create Room → Bots only start on this device without a Firestore
-room. Starting a normal lobby alone checks membership in a transaction. If
+Play now and offline room creation start on this device without a Firestore
+room. Online, Create Room opens an invite lobby. Start game checks the
+membership in a transaction. If
 another human joined, the room starts online. Otherwise the transaction closes
 the lobby, clears the host’s online room pointer and returns the settings for
 local play. An invite lobby needs a connection for this step. Previously
@@ -121,9 +122,9 @@ can read that avatar. Only the owner can update it. Listing avatars is blocked
 and private profile documents remain owner-only. No Cloud Storage is required.
 
 Create Room shows the seat count (3–7) and your color. Advanced reveals board
-shape and size, diagonal moves, bot intelligence, capture rule, win condition
-and score visibility.
-New rooms default to three seats, Basic bots, Add captures, a full board,
+shape and size, diagonal moves, capture rule, win condition and score
+visibility. The question mark beside Capture rule explains Move, Add and Choose.
+New rooms default to three seats, adaptive bots, Add captures, a full board,
 a square board, diagonals enabled and visible scores. Share the six-digit code from the lobby.
 Guests enter the code and choose a remaining color. The first member is host.
 If the host leaves the lobby, the next member becomes host. Only the host
@@ -147,10 +148,25 @@ wide, with the ring above the board on phones and laptops.
 
 ### Bot personalities and levels
 
-Create Room → Advanced contains the bot level. The default is Basic. Restarting
-and rematching preserve the choice and the roster. A new room samples opponents
-from all remaining colors. The host's selection applies to every automated seat.
-There is no adjustment based on scores between rounds.
+Each human brings a starting level based on career points, including solo
+results on this device. Online rooms share the level band without sending
+the player's precise career total or solo game logs. The lowest human band
+sets the starting level for all bots in that room.
+
+| Career points | Level | Policy |
+| --- | --- | --- |
+| −10 and below | 1 | Random legal move |
+| −9 through −1 | 2 | Original untrained one-move evaluation |
+| 0 | 3 | Basic |
+| 1 through 9 | 4 | Medium |
+| 10 and above | 5 | Advanced |
+
+For each completed round, a bot's negative cumulative room total moves it
+up one level, positive moves it down one, and zero leaves it unchanged.
+Levels stay between 1 and 5. The adjustments follow color across seating
+changes and replay from the archived results. Restarting a round never
+counts as completing it. Human automatic play retains the room's starting
+level. The trained policies at levels 3–5 use the seven personalities below.
 
 | Character | Style | Tendency |
 | --- | --- | --- |
@@ -175,9 +191,9 @@ lasts through multiple replies and searches a bounded tree near the end.
 Predictions use capture and contact frequencies from the current round only.
 Calculations run in the browser. No player data is used for self-play.
 
-Run `node tools/tournament.mjs 150 169487` to rotate the levels through each
-seat in 150 starting positions. In 450 games with 750 seats per level, Basic,
-Medium and Advanced earned 13.2%, 20.5% and 26.3% wins per seat respectively.
+Run `node tools/tournament.mjs 150 40526` to rotate the levels through each
+seat in 150 starting positions. In 750 games with 750 seats per level, levels
+1–5 earned 3.0%, 6.8%, 15.8%, 27.8% and 46.5% wins per seat respectively.
 Ties split the win equally. These are bot-only comparisons.
 
 For a paired comparison, run
@@ -226,11 +242,14 @@ against that target. Settings lock at creation.
 
 Each account may belong to multiple rooms. Only one is open at a time.
 The robot button switches automatic play on or off for your seat. It uses
-the room's bot level and keeps your name, scores and vote. The setting
+the room's opening bot level and keeps your name, scores and vote. The setting
 survives leaving, returning, refreshing and restarting. Each new round
 starts with manual control.
 
-Restart is on the left, automatic play in the middle and Leave on the right.
+The bottom row has Restart, automatic play, Total scores and Leave.
+Total scores ranks every player by the room total including the current
+round. In hidden games only completed rounds appear until the round ends.
+Each adaptive bot also shows its current level.
 Tap Leave once to return home. If a move is still saving, the exit
 waits for it. After the game ends, the next
 round button replaces Restart and Leave returns directly to the home page.
@@ -243,17 +262,27 @@ in round 2, 0.6 seconds in round 3 and 0.4 seconds from round 4 onward.
 Network latency and browser throttling can add time.
 
 Home shows five room cards at a time, including both ongoing and finished
-games. Load 5 more expands the list until all rooms are visible. Games
-are ordered by the most recent activity, including starting, leaving and
-returning. Older rooms without timestamps follow.
-Pagination limits the cards rendered. Computing career totals still reads
-all member rooms and their past rounds.
+games. A private per-player index at `sparkProfiles/{uid}/cards/{code}`
+stores the activity timestamp and career contribution of each online room.
+The first five entries are live and Load 5 more reads a cursor page of up
+to five additional entries. Active rooms have a separate direct listener
+even if outside the first page. Games on the device merge with the online
+list. Counts and the sum of indexed points are Firestore aggregates.
+Round starts promote each member's card. A client updates its own saved
+points after a result, with no summary write on ordinary turns.
+
+Older online rooms have no index or saved contribution. The first visit
+imports up to five in ID order, and Load 5 more continues this one-time
+migration. The career total and starting difficulty use imported results
+until the older rooms have been paged in. The notice by the total marks
+this transition. After indexing, returning players get career totals
+across all indexed rooms without replaying the whole collection.
 
 Select a room card to resume play or review the finished board. Players
 appear in descending order of total points for the room. Each card
 shows the room settings, totals and each seat's score for the displayed
 round unless the host chose to hide scores until the end.
-Room and career totals include only completed rounds. Each archived round
+Card totals and career points include only completed rounds. Each archived round
 is replayed once per session and combined with
 the latest round when it finishes. Existing profiles keep their pre-upgrade
 career balance. The one outstanding pre-upgrade round, if any, is recorded
@@ -267,8 +296,8 @@ during a vote cancels the proposal and pauses play as usual.
 
 The first player to select the next round (for example, Round 4 after Round 3)
 starts it under the same code and archives the previous log. Other humans
-see an invitation on the results board or at home. Accept joins the new
-round. Close leaves the results available and a bell marks the next round
+see an invitation on that room’s results board. Main only shows a bell on
+the room card. Accept joins the new round. Close leaves the results available and a bell marks the next round
 button until they join. The new round waits for all humans.
 
 Signed-in users with the code can read the lobby, including handles and Firebase

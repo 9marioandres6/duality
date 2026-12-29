@@ -287,6 +287,34 @@ try {
     await directory.more()
     await expectPage(15)
   } finally {directory.stop()}
+  const imported=env.authenticatedContext('returning').firestore()
+  await env.withSecurityRulesDisabled(async context=>{
+    const admin=context.firestore(),batch=fs.writeBatch(admin)
+    for (let i=0;i<8;i++) {
+      batch.set(fs.doc(admin,'sparkRooms',String(200000+i)),{...quickData,members:['returning']})
+    }
+    await batch.commit()
+  })
+  const legacySeen=new Set()
+  const migration=roomDirectory(fs,imported,'returning',{
+    onRoom:async snap=>{
+      legacySeen.add(snap.id)
+      await migration.save(snap.id,snap.data(),-2)
+    },
+    onPage:hasMore=>{more=hasMore},onPoints:points=>{aggregate=points},onError:err=>errors.push(err)
+  })
+  try {
+    await migration.ready()
+    if (errors.length) throw errors[0]
+    assert.equal(legacySeen.size,5)
+    assert.equal(aggregate,-10)
+    assert.equal(more,true)
+    await migration.more()
+    if (errors.length) throw errors[0]
+    assert.equal(legacySeen.size,8)
+    assert.equal(aggregate,-16)
+    assert.equal(more,false)
+  } finally {migration.stop()}
   console.log('Spark rules checks passed')
 } finally {
   await env.cleanup()

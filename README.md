@@ -192,12 +192,18 @@ level. The trained policies at levels 3–5 use the seven personalities below.
 | Pinky | Gambler | Takes more risks while behind |
 | Lime | Explorer | Spreads into open territory |
 
-All seven styles evaluate territory. During the opening, bots look for ways to
+On fixed boards, all seven trained styles evaluate territory. During the opening, bots look for ways to
 pin the right neighbor against an edge and keep the left neighbor's paths open.
 Each candidate gets a new map of empty spaces up to four steps from live tokens.
 Equally close seats share the space. Stacks and eliminated tokens block paths.
 A bot values closing the last route even if a capture is available. A winning
 move still takes priority, and the weight of territory fades as the board fills.
+
+On expanding boards, bots skip the territory map both when choosing a move
+and when predicting replies. A new edge exposes open neighbors immediately.
+The trained levels favor scoring captures, approach exposed tokens of the
+right neighbor and avoid offering easy captures to the left neighbor.
+Older fixed-size Points rooms keep their original territorial strategy.
 
 Basic varies its choices among nearby alternatives. Medium also evaluates a
 reply from the next seat's perspective. Advanced checks whether the advantage

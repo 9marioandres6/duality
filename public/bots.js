@@ -1,4 +1,4 @@
-import {geometry,moves,scores,simulate,simpleMove,botMove,botLevels} from './game.js?v=28'
+import {geometry,addedNeighborCount,moves,scores,simulate,simpleMove,botMove,botLevels} from './game.js?v=29'
 
 // Only a first solo start gets an exception. Online lobbies always carry
 // each human's normal band, even before the second person joins.
@@ -161,6 +161,27 @@ function territory(game,seat=game.turn) {
   }
 }
 
+// Expanding edges cannot serve as walls. Estimate how close a placement
+// gets to a scoring capture using grid distance to an unlocked right token.
+function captureDistance(game,cells,right) {
+  const targets=[]
+  game.board.forEach((stack,i)=>{
+    if (stack.length===1 && stack[0]===right) targets.push(cells[i])
+  })
+  if (!targets.length) return null
+  return to=>{
+    const {q,r}=cells[to]
+    let nearest=Infinity
+    for (const cell of targets) {
+      const x=q-cell.q,y=r-cell.r
+      const steps=game.shape==='honeycomb'?Math.max(Math.abs(x),Math.abs(y),Math.abs(x+y)):
+        game.diagonals?Math.max(Math.abs(x),Math.abs(y)):Math.abs(x)+Math.abs(y)
+      nearest=Math.min(nearest,steps)
+    }
+    return nearest
+  }
+}
+
 function rank(game,legal,random,tuning,forecast=false) {
   const {board,seats,turn,botLevel,target}=game
   const n=seats.length,me=seats[turn],left=(turn+1)%n,right=(turn+n-1)%n
@@ -168,7 +189,7 @@ function rank(game,legal,random,tuning,forecast=false) {
   const basic=botLevel==='basic'
   const [gain,deny,defense,area]=tuning
   const points=scores(game),lead=margin(points,turn)
-  const neighbors=geometry(game).neighbors
+  const {neighbors,cells}=geometry(game)
   const habits=game.habits?.[me]
   const appetite=forecast && habits?(habits.captures*2+habits.contested+1)/(habits.turns+2):0.5
   let singles=0,empty=0
@@ -178,7 +199,8 @@ function rank(game,legal,random,tuning,forecast=false) {
   }
   const late=empty<=Math.max(4,n) || (target>0 && Math.max(...points)>=target-2)
   // Forecasts use the acting seat’s scoring neighbors, just like real turns.
-  const influence=late?null:territory(game)
+  const influence=game.bounds || late?null:territory(game)
+  const distance=game.bounds?captureDistance(game,cells,seats[right]):null
   const early=Math.min(1,empty/board.length*1.6)
   const candidates=unique(legal).map(move=>{
     const victim=board[move.to][0]
@@ -191,7 +213,7 @@ function rank(game,legal,random,tuning,forecast=false) {
     if (victim) change(seats.indexOf(victim),-1)
     const diff=changes[turn]-points[turn],swing=margin(changes,turn)-lead
     const ends=(empty===1 && !victim) || (target && Math.max(...changes)>=target)
-    let space=0,enemy=0,friends=0,allies=0,threat=0,pressure=0,prey=0
+    let space=addedNeighborCount(game,neighbors[move.to]),enemy=0,friends=0,allies=0,threat=0,pressure=0,prey=0
     for (const i of neighbors[move.to]) {
       const cell=board[i]
       if (!cell.length) { space++;continue }
@@ -217,8 +239,16 @@ function rank(game,legal,random,tuning,forecast=false) {
     value+=(style.block??0)*(enemy+(victim?1:0))
     value+=(style.space??0)*(space-friends)
     value+=(style.plan??0)*(space+Math.min(2,enemy)-exposed)
+    if (game.bounds && victim===seats[right]) value+=10
+    if (distance && !victim) {
+      // Multiple adjacent targets give us a second chance if one is
+      // covered. Avoid offering the left neighbor a free scoring capture.
+      const steps=distance(move.to)
+      value+=steps===1?6*Math.min(3,prey):-Math.min(16,4*(steps-2))
+      value-=threat*6
+    }
     if (!basic) {
-      value+=space*area-defense*exposed*danger
+      value+=(game.bounds?0:space*area)-defense*exposed*danger
       if (botLevel==='advanced') {
         // Keep live anchors rather than spending them on neutral trades.
         // Preserve the positive neighbor and pressure the negative neighbor.
@@ -285,7 +315,7 @@ export function chooseBot(game,random=Math.random,tuning=weights) {
   const late=advanced && (empty<=4 ||
     (game.target && Math.max(...scores(game))>=game.target-1))
   const depth=advanced?(style.plan?4:2):1
-  const early=advanced && !late?Math.min(1,empty/game.board.length*1.6):0
+  const early=advanced && !game.bounds && !late?Math.min(1,empty/game.board.length*1.6):0
   const position=early?territory(game,seat).score:0
   let best=-Infinity,chosen=first.move
   for (const {move,value} of ranked.slice(0,advanced?6:3)) {

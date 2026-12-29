@@ -156,8 +156,8 @@ try {
   assert.equal(created.expanding,true)
   assert.equal(created.size,10)
   await assertFails(fs.updateDoc(second,{expanding:false}))
-  // Fix only the seed to exercise a reproducible 25-turn expanding game.
-  await env.withSecurityRulesDisabled(ctx=>fs.updateDoc(fs.doc(ctx.firestore(),'sparkRooms',other),{seed:6}))
+  // Keep the expanding game reproducible as the bots choose their moves.
+  await env.withSecurityRulesDisabled(ctx=>fs.updateDoc(fs.doc(ctx.firestore(),'sparkRooms',other),{seed:1}))
   await send('alice','start',{code:other})
   for (const to of [0,5,10,59,95,100]) await assertFails(tryMove(second,'alice',{from:null,to}))
   await assertFails(tryMove(second,'alice',{from:1,to:0,capture:'move'}))
@@ -172,7 +172,7 @@ try {
   await send('bob','bot',{code,round:0,revision:waiting.log.length})
   assert.equal((await fs.getDoc(ref('bob'))).data().log.length,waiting.log.length)
   await assertFails(fs.updateDoc(ref('bob'),{log:[...waiting.log,{kind:'bot',uid:'bob'}]}))
-  async function finish(reference,id,placements=[]) {
+  async function finish(reference,id) {
     for(let i=0;i<=338;i++){
       const {room:r,game:g}=replay((await fs.getDoc(reference)).data())
       if(g.over) return
@@ -180,15 +180,12 @@ try {
       if(automatic(g)) await send('alice','bot',tick)
       else {
         const actor=r.players.find(p=>p.color===g.seats[g.turn]).uid
-        const to=placements.shift()
-        const move=moves(g).find(m=>to===undefined || m.to===to)
-        assert.ok(move)
-        await send(actor,'move',{...tick,...move})
+        await send(actor,'move',{...tick,...moves(g)[0]})
       }
     }
     assert.fail('game did not finish')
   }
-  await finish(second,other,[44,45,54,34,35,36,46,47,57,67,58])
+  await finish(second,other)
   assert.ok(replay((await fs.getDoc(second)).data()).game.board.length>100)
   await send('alice','leave',{code:other,round:0})
   await send('alice','rejoin',{code:other})

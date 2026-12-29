@@ -1,14 +1,14 @@
-import {initializePerformance,settleSolo,careerScore,roomDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=28'
-import {moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=28'
-import {setupAnalytics,observeRound,settings} from './analytics.js?v=28'
-import {personalities,levelsFor,startingLevel} from './bots.js?v=28'
-import {avatar} from './portraits.js?v=28'
-import {isSolo,openSoloStore} from './solo.js?v=28'
+import {initializePerformance,settleSolo,careerScore,roomDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=29'
+import {moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=29'
+import {setupAnalytics,observeRound,settings} from './analytics.js?v=29'
+import {personalities,levelsFor,startingLevel} from './bots.js?v=29'
+import {avatar} from './portraits.js?v=29'
+import {isSolo,openSoloStore} from './solo.js?v=29'
 
 let track=()=>{}, acceptNotice=()=>{}
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('brand') && location.search!=='?v=28') location.replace('/?v=28')
+if (!$('brand') && location.search!=='?v=29') location.replace('/?v=29')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#3478fa', Pink:'#ffaddf', Lime:'#aff16a'}
 
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''

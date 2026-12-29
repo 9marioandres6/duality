@@ -278,7 +278,7 @@ test('other rooms remain paused when playing elsewhere',async t=>{
   await assert.rejects(send(a,'create',{capacity:3,color:'Mint',hidden:false,botLevel:'expert'}),/bot intelligence/)
   for(const target of [4,5,7,10,13,16,5.5]) await assert.rejects(
     send(a,'create',{capacity:3,color:'Mint',hidden:false,target}),/target/)
-  // A fixed opening makes this Points game finish in 43 moves even when
+  // Keep this Points game reproducible even when
   // the test player always chooses the first available (outermost) cell.
   const random=crypto.getRandomValues.bind(crypto)
   const seed=t.mock.method(crypto,'getRandomValues',a=>a instanceof Uint32Array?a.fill(1):random(a))

@@ -260,6 +260,14 @@ export function randomMove(game, random = Math.random) {
   return options[Math.floor(random() * options.length)]
 }
 
+// A border placement creates the missing neighbors immediately. Count
+// them as open even before simulating the move and remapping its index.
+export function addedNeighborCount(game,neighbors) {
+  if (!game.bounds) return 0
+  const degree=game.shape==='honeycomb'?6:game.diagonals?8:4
+  return degree-neighbors.length
+}
+
 // Every device replays every bot move. Calculate the current scores once,
 // then adjust only the neighbors of colors gained or lost by each candidate.
 function rateMoves(game,legal) {
@@ -287,6 +295,7 @@ function rateMoves(game,legal) {
     if (move.capture==='move' && singles===1) value-=24
     const nearby=neighbors[move.to]
     if (move.from===null) {
+      value+=addedNeighborCount(game,nearby)
       for (const i of nearby) if (!board[i].length) value++
     }
     if (botLevel==='advanced') {

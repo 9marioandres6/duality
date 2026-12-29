@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {start,moves,act,simulate,colors,botLevels,trainedLevels,scores} from './public/game.js'
+import {start,geometry,addedNeighborCount,moves,act,simulate,colors,botLevels,trainedLevels,scores} from './public/game.js'
 import {chooseBot,personalities,observeMove} from './public/bots.js'
 import {avatar} from './public/portraits.js'
 import {roomDefaults,shuffled,replay} from './public/spark.js'
@@ -137,6 +137,46 @@ for (const level of trainedLevels) {
       assert.equal(chooseBot(game,()=>0.5).to,8)
       assert.equal(chooseBot(reversed,()=>0.5).to,22)
     }
+  })
+}
+
+test('growing edges expose the same exits that the simulated placement creates',()=>{
+  for (const [shape,diagonals] of [['square',true],['square',false],['honeycomb',false]]) {
+    const game=start(colors.slice(0,3),false,()=>0,9,'add','novice',diagonals,shape)
+    game.board[11]=[game.seats[game.turn]]
+    const {neighbors,cells}=geometry(game)
+    for (const move of moves(game).filter(m=>cells[m.to].border)) {
+      const near=neighbors[move.to]
+      const after=simulate(game,move)
+      assert.equal(near.length+addedNeighborCount(game,near),geometry(after).neighbors[after.lastMove.to].length)
+    }
+    assert.equal(addedNeighborCount({...game,bounds:undefined},neighbors[0]),0)
+  }
+})
+
+for (const level of trainedLevels) {
+  test(level+' pursues scoring captures on expanding boards for every personality',()=>{
+    for (const me of colors) for (const [shape,diagonals] of [['square',true],['square',false],['honeycomb',false]]) {
+      const seats=[me,...colors.filter(c=>c!==me).slice(0,2)]
+      const g={...start(seats,false,()=>0,9,'add',level,diagonals,shape),turn:0,seats}
+      g.board[44]=[me]
+      g.board[88]=[seats[1]]
+      g.board[14]=[seats[2]]
+      // Only advancing one row brings the right neighbor within two steps.
+      assert.equal(Math.floor(chooseBot(g,()=>0.5).to/10),3)
+      g.board[44]=g.board[14]=[]
+      for (const i of [21,22,23]) g.board[i]=[me]
+      for (const i of [11,12]) g.board[i]=[seats[2]]
+      const move=chooseBot(g,()=>0.5)
+      assert.equal(move.capture,'add')
+      assert.equal(scores(simulate(g,move))[0],scores(g)[0]+1)
+    }
+  })
+
+  test(level+' still pins against real edges in older fixed Points rooms',()=>{
+    const game=position(['RR....','MMM...','......','......','......','.....L'],'Gold',level)
+    game.target=9
+    assert.deepEqual(chooseBot(game,()=>0.5),{from:null,to:2})
   })
 }
 

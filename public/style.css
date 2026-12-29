@@ -118,7 +118,7 @@ legend {text-align:left;font-size:15px;font-weight:600;color:#d2cce6;margin-bott
 .roster small {margin-left:auto;font-size:10px}
 .open {color:#a59fbc}
 .open i {background:none;border:1px dashed;box-shadow:none}
-#leave {margin-top:10px;color:#c5bfd9;font-size:14px}
+.lobby #leave {margin-top:10px;color:#c5bfd9;font-size:14px}
 #play:has(.match) {padding:0 8px;align-items:start}
 .match {width:100%;min-width:0}
 .wheel {display:block;width:min(100%,434px);height:auto;margin:0 auto 10px;overflow:visible}

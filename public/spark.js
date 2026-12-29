@@ -576,7 +576,7 @@ export function roomDirectory(fs,db,uid,{onRoom,onPoints,onPage,onError}) {
       remember(batch)
       if (batch.size) cursor=batch.docs.at(-1)
       // New starts can change the number of rooms while an older page is open.
-      older=batch.size===5 && (await fs.getCountFromServer(fs.query(ordered,fs.startAfter(cursor)))).data().count>0
+      older=batch.size===5 && (await fs.getCountFromServer(cards)).data().count>summaries.size
       await legacy(5-batch.size)
     } else await legacy(5)
     if (!stopped) page()

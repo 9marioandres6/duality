@@ -109,3 +109,24 @@ test('rematches record decisions from each adjusted level and restarts keep them
     }
   }
 })
+
+test('existing solo saves contribute once before and after archiving, including zero scores',async()=>{
+  const {initialCheckpoint}=await import('./public/solo.js')
+  const {careerScore}=await import('./public/spark.js')
+  const {state,send}=client()
+  await send('quick',{level:1})
+  assert.equal(state().game.botLevel,'classic')
+  let record=await send('auto',{enabled:true})
+  while (!state().game.over) record=await send('bot')
+  const score=finalScores(state().game).Violet
+  const expected={id:'browser',score,rounds:1}
+  assert.deepEqual(initialCheckpoint([record],player,'browser'),expected)
+  const again=await send('again')
+  assert.deepEqual(initialCheckpoint([again],player,'browser'),expected)
+  assert.equal(initialCheckpoint([again],'someone-else','browser').score,0)
+  const checkpoint={...expected,rounds:2,score:0}
+  const performance={totalScore:10+score,solo:{browser:{rounds:1,score}}}
+  assert.equal(careerScore(performance,expected),10+score)
+  assert.equal(careerScore(performance,checkpoint),10)
+  assert.equal(careerScore({totalScore:10,solo:{browser:checkpoint}},expected),10)
+})

@@ -53,7 +53,7 @@ body:has(.landing) {
 #play:has(.landing) {position:relative;isolation:isolate;overflow:hidden;padding:78px 24px 90px}
 #play:has(.landing)::before {
   content:'';position:absolute;top:56%;left:50%;height:min(100%,198vw,1040px);aspect-ratio:941/1672;
-  transform:translate(-50%,-50%) rotate(-11deg) scale(1.2);background:url('landing.webp?v=26') center/contain no-repeat;
+  transform:translate(-50%,-50%) rotate(-11deg) scale(1.2);background:url('landing.webp?v=27') center/contain no-repeat;
   mask-image:linear-gradient(transparent,#000 6%,#000 94%,transparent),linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);
   mask-composite:intersect;z-index:-2;opacity:.84
 }
@@ -241,9 +241,9 @@ button.room-card:enabled:hover {background:linear-gradient(135deg,#30294a,#211f3
 .win span,.shapes span,.capture-modes span {font-size:16px}
 .capture-modes span {padding-inline:4px}
 #capture-hint {text-align:left;margin:6px 0 0 2px;color:#c6bddb;font-size:14px}
-#config fieldset {margin-bottom:21px}
+#config fieldset {margin-bottom:34px}
 #config legend {margin-bottom:8px}
-#target-control {margin-top:-10px}
+#target-control {margin-top:-4px}
 #vote h3 {margin:8px 0;line-height:1.22}
 #vote h3 span {display:block;font-size:16px;color:#e0d6ff}
 #vote p {font-size:14px;color:#c6bddb;margin:8px 0 0;font-weight:450}
@@ -325,7 +325,7 @@ button.room-card:enabled:hover {background:linear-gradient(135deg,#30294a,#211f3
 /* Room setup */
 #config legend:has(#cell-count) {width:100%}
 #cell-count {float:right;font-size:14px;font-weight:450;color:var(--accent)}
-#board-preview {width:min(74%,230px);margin:16px auto 0}
+#board-preview {width:min(51.8%,161px);margin:16px auto 0}
 #board-preview .board {--gap:1.5px;--line-color:#464163;--surface:#18172b;box-shadow:none}
 #board-preview .square {padding:3px;border-radius:8px}
 #board-preview .dot:after {width:24%;left:38%}
@@ -334,10 +334,10 @@ button.room-card:enabled:hover {background:linear-gradient(135deg,#30294a,#211f3
   min-height:44px;padding:4px 12px;font-weight:600;color:var(--accent);border-radius:12px}
 #advanced summary::-webkit-details-marker {display:none}
 #advanced summary:hover {background:#ffffff0c}
-#advanced[open] summary {margin-bottom:14px}
+#advanced[open] summary {margin-bottom:26px}
 #advanced[open] summary svg {transform:rotate(180deg)}
-#advanced .toggle {margin-bottom:15px}
-#advanced .toggle:last-child {margin-bottom:26px}
+#advanced .toggle {margin-bottom:32px}
+#advanced .toggle:last-child {margin-bottom:34px}
 .conditions {text-wrap:balance}
 
 /* Player portraits */

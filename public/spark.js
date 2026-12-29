@@ -1,5 +1,5 @@
-import {chooseBot,observeMove,levelsFor} from './bots.js?v=26'
-import {start, colors, captureModes, botLevels, trainedLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=26'
+import {chooseBot,observeMove,levelsFor} from './bots.js?v=27'
+import {start, colors, captureModes, botLevels, trainedLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=27'
 
 export const roomDefaults={shape:'square',capacity:3,captureMode:'add',botLevel:'basic',diagonals:true}
 export const targets=[6,9,12,15]
@@ -512,18 +512,18 @@ export async function initializePerformance(fs,db,uid,user) {
     // Pre-index games only. Fill missing summaries in bounded pages, outside
     // the room list, so career points never depend on tapping Load more.
     const page=await fs.getDocs(fs.query(mine,...after,fs.limit(5)))
-    for (const item of page.docs) {
+    await Promise.all(page.docs.map(async item=>{
       const id=item.id,doc=item.data()
       if (retiredHexagon(doc)) {
         await removeRetiredRoom(fs,db,uid,id)
         missing--
-        continue
+        return
       }
       const card=fs.doc(cards,id)
-      if ((await fs.getDoc(card)).exists()) continue
+      if (indexed.data().count && (await fs.getDoc(card)).exists()) return
       missing--
       const current=replay(doc)
-      if (!current.game) continue
+      if (!current.game) return
       const history=[]
       for (let round=0;round<current.room.round;round++) {
         const saved=(await fs.getDoc(archived(fs,db,id,round))).data()
@@ -533,7 +533,7 @@ export async function initializePerformance(fs,db,uid,user) {
       await fs.runTransaction(db,async tx=>{
         if (!(await tx.get(card)).exists()) tx.set(card,{playedAt:doc.playedAt??null,earned})
       })
-    }
+    }))
     if (page.size<5) break
     after=[fs.startAfter(page.docs.at(-1))]
   }
@@ -552,7 +552,7 @@ export async function initializePerformance(fs,db,uid,user) {
 export async function settleSolo(fs,db,uid,{id,rounds,score}) {
   const ref=fs.doc(db,'sparkProfiles',uid)
   return fs.runTransaction(db,async tx=>{
-    const {performance}= (await tx.get(ref)).data()
+    const {performance}=(await tx.get(ref)).data()
     const old=performance.solo[id]
     if ((old?.rounds??0)>=rounds) return
     tx.update(ref,{performance:{...performance,source:id,

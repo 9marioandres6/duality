@@ -1,14 +1,14 @@
-import {roomDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=26'
-import {moves, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=26'
-import {setupAnalytics,observeRound,settings} from './analytics.js?v=26'
-import {personalities,levelsFor,startingLevel} from './bots.js?v=26'
-import {avatar} from './portraits.js?v=26'
-import {isSolo,openSoloStore} from './solo.js?v=26'
+import {initializePerformance,settleSolo,careerScore,roomDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=27'
+import {moves, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=27'
+import {setupAnalytics,observeRound,settings} from './analytics.js?v=27'
+import {personalities,levelsFor,startingLevel} from './bots.js?v=27'
+import {avatar} from './portraits.js?v=27'
+import {isSolo,openSoloStore} from './solo.js?v=27'
 
 let track=()=>{}, acceptNotice=()=>{}
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('brand') && location.search!=='?v=26') location.replace('/?v=26')
+if (!$('brand') && location.search!=='?v=27') location.replace('/?v=27')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#3478fa', Pink:'#ffaddf', Lime:'#aff16a'}
 
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''
@@ -19,7 +19,7 @@ const lastPlayer='duality.lastPlayer'
 const offline=()=>offlineMode || !navigator.onLine
 let stopProfile, directory, stopPreview, noticeTimer, loadTimer, nameTimer
 const rooms=new Map(), archives=new Map()
-let savingName=false, receivedRooms=false, moreRooms=false, missingRooms=0, onlinePoints=0
+let savingName=false, receivedRooms=false, moreRooms=false, syncingSolo=null
 let code, room, game, selected, reviewed, roomLimit
 let session=0, busy=null, leaving=null, quickStart=null
 
@@ -261,7 +261,7 @@ $('play-now').onclick=async()=>{
   $('play-now').textContent='Starting…'
   if (code && !await leaveRoom()) return finishQuickStart()
   if (request!==quickStart) return
-  if (!await send('quick',{repeat:rooms.size>0}) && request===quickStart) {
+  if (!await send('quick') && request===quickStart) {
     finishQuickStart()
     if (!code && !$('learn') && !$('rooms')) home()
   }
@@ -341,7 +341,7 @@ function disconnect() {
   archives.clear()
   directory?.stop()
   moreRooms=false
-  onlinePoints=missingRooms=0
+  syncingSolo=null
   stopPreview?.()
   directory=stopPreview=game=room=code=selected=uid=null
   stopProfile?.()
@@ -354,8 +354,31 @@ function disconnect() {
   document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close())
   notice('')
 }
-// Only the local record changes during solo play. The Firestore profile continues
-// to represent the player's online room and never receives local scores or IDs.
+// Only a changed cumulative contribution leaves the device. The local game
+// and checkpoint survive interrupted writes, offline sessions and reloads.
+function syncSolo() {
+  if (offline() || !profile || !soloStore || syncingSolo) return
+  const local=soloStore.checkpoint
+  if ((profile.performance.solo[local.id]?.rounds??0)>=local.rounds) return
+  const current=session
+  syncingSolo=settleSolo(fs,db,uid,local).catch(err=>{
+    if (current===session) console.warn('Career score sync pending',err.code)
+  }).finally(()=>{
+    if (current!==session) return
+    syncingSolo=null
+    if (soloStore?.checkpoint.rounds>local.rounds) syncSolo()
+  })
+}
+
+// Unfinished turns cannot change the amount earned from completed rounds.
+function setStandings(id,entry,previous) {
+  if (previous?.totals && previous.room.round===entry.room.round &&
+      previous.game?.over===entry.game?.over) {
+    entry.totals=previous.totals
+    entry.earned=previous.earned
+  } else Object.assign(entry,standings(entry.doc,entry,entry.history,profile,id,uid))
+}
+
 function receiveSolo(saved,observe=false) {
   const {id,doc,history,revision}=saved
   if (!isSolo(id) || doc.members.length!==1 || doc.members[0]!==uid) return
@@ -363,14 +386,15 @@ function receiveSolo(saved,observe=false) {
   if (previous?.revision>=revision) return
   const entry={...replay(doc),doc,history,revision}
   entry.room.players[0].name=profile.name
-  Object.assign(entry,standings(doc,entry,history,profile,id,uid))
+  setStandings(id,entry,previous)
   if (observe) observeRound(previous,entry,true,track)
   clearTimeout(previous?.timer)
   rooms.set(id,entry)
   scheduleBot(id,entry)
   if (id===code) showActive()
   else updateCards(id)
-  updatePoints()
+  if (entry.game.over) syncSolo()
+  if (receivedRooms && (!previous || entry.game.over)) updatePoints()
 }
 async function loadSolo(current) {
   try {
@@ -379,6 +403,7 @@ async function loadSolo(current) {
     })
     if (current!==session) return store.close()
     soloStore=store
+    syncSolo()
     const records=await store.list()
     if (current!==session) return
     for (const saved of records) {
@@ -416,7 +441,12 @@ async function sendCommand(data) {
   if (['quick','create','join','start'].includes(data.action)) {
     if (!offline()) await directory?.ready()
     if (current!==session) return
-    data={...data,level:startingLevel(careerPoints())}
+    const first=!hasPlayed()
+    const solo=data.action==='quick' || data.solo || data.action==='start'
+    // For Start this level is used only if the transaction confirms a lone
+    // host. Shared starts use the regular bands recorded at Create and Join.
+    data={...data,level:startingLevel(careerPoints(),first && solo)}
+    if (data.action==='quick') data.repeat=!first
   }
   const creating=data.action==='quick' || (data.action==='create' && data.solo)
   if (!creating && !isSolo(data.code)) {
@@ -612,15 +642,24 @@ function showActive() {
   updateInvitation()
 }
 
-function careerPoints() {
-  let points=profile.points+onlinePoints
-  for (const [id,entry] of rooms) if (isSolo(id)) points+=entry.earned
-  return points
+function hasPlayed() {
+  return !!(profile.previousPlay || profile.performance.totalScore || soloStore?.checkpoint.rounds || Object.keys(profile.performance.solo).length ||
+    directory?.hasHistory() || [...rooms.values()].some(entry=>entry.game))
 }
+
+function careerPoints() {
+  return careerScore(profile.performance,soloStore?.checkpoint)
+}
+
 function updatePoints() {
   const total=receivedRooms?careerPoints():'…'
-  const label=total+(offlineMode?' solo points on this device':' career points')+
-    (missingRooms?' · Load older rooms to include their scores':'')
+  const label=total+' career points'
+  if (receivedRooms && !offlineMode) {
+    // Store the portion from elsewhere so new offline results can be
+    // added to the last known career score without counting this device twice.
+    const base=total-(soloStore?.checkpoint.score??0)
+    try { localStorage.setItem('duality.career/'+uid,JSON.stringify({base,played:hasPlayed()})) } catch {}
+  }
   $('points').textContent=label
   if ($('career')) $('career').textContent=label
 }
@@ -644,14 +683,9 @@ function watchRooms(current) {
     }).finally(()=>cleaning.delete(id))
   }
   directory=roomDirectory(fs,db,uid,{
-    onPoints(points) {
-      onlinePoints=points
+    onPage(more) {
       receivedRooms=true
-      updatePoints()
-    },
-    onPage(more,missing) {
       moreRooms=more
-      missingRooms=missing
       updateCards()
       updatePoints()
     },
@@ -685,7 +719,7 @@ function watchRooms(current) {
         entry.history=await Promise.all(requests)
         if (rooms.get(id)!==entry) return
       }
-      Object.assign(entry,standings(doc,entry,entry.history,profile,id,uid))
+      setStandings(id,entry,previous)
       if (code===id) showActive()
       else updateCards(id)
       scheduleBot(id,entry)
@@ -766,6 +800,7 @@ function signIn(user,fromGuest) {
   accountState(user)
   watchPhoto(uid)
   const current=session
+  let migrating
   loading()
   stopProfile=fs.onSnapshot(fs.doc(db,'sparkProfiles',uid),async snap=>{
     if(current!==session) return
@@ -773,6 +808,12 @@ function signIn(user,fromGuest) {
       const next=snap.data()
       if (!next) return await sendCommand({action:'register',name:anonymous?guestName():defaultName(user.email),auto:true})
       if (next.legacy===undefined) return await sendCommand({action:'migrate'})
+      if (!next.performance) {
+        clearTimeout(loadTimer)
+        play.innerHTML='<p role="status">Updating your career score…</p>'
+        migrating??=initializePerformance(fs,db,uid,next)
+        return await migrating
+      }
       const previous=profile
       profile=next
       if (!previous) {
@@ -781,6 +822,8 @@ function signIn(user,fromGuest) {
         if (current!==session) return
         watchRooms(current)
         firstScreen(fromGuest)
+      } else if (previous.room===profile.room && previous.round===profile.round && previous.name===profile.name) {
+        updatePoints()
       } else if (localStart && code===localStart && !profile.room) {
         // The start transaction just closed this one-person invite lobby.
         return
@@ -876,6 +919,7 @@ function networkControls() {
 window.addEventListener('offline',networkControls)
 window.addEventListener('online',()=>{
   networkControls()
+  syncSolo()
   for (const [id,entry] of rooms) if (!isSolo(id)) scheduleBot(id,entry)
 })
 
@@ -1512,7 +1556,10 @@ async function startOffline() {
   let player
   try { player=localStorage.getItem(lastPlayer) } catch {}
   selectPlayer({uid:player || 'offline'})
-  profile={name:'you',points:0,room:null,legacy:null}
+  let cached
+  try { cached=JSON.parse(localStorage.getItem('duality.career/'+uid)) } catch {}
+  profile={name:'you',points:0,room:null,legacy:null,previousPlay:cached?.played,
+    performance:{totalScore:Number.isSafeInteger(cached?.base)?cached.base:0,solo:{}}}
   portraits.set(uid,{photo:null,stop(){}})
   $('register').hidden=$('logout').hidden=$('account').hidden=true
   const analytics=setupAnalytics({options:{}})

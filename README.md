@@ -92,9 +92,11 @@ started online games stay online to preserve their synchronized history.
 Solo cards use a separate ID (for example, `#/play/solo-123456`). Each turn,
 restart, automatic move, pause and rematch runs against a local IndexedDB record
 using the same game commands and seeded replay. Only scores from earlier rounds
-are needed locally. No solo moves are queued for upload. Career points here
-include solo results on this browser. Switching browsers or devices does not
-carry them over. Clearing site storage removes local games. Online sign-in,
+are needed locally. No solo moves are queued for upload. A browser stores a cumulative solo
+score and round count alongside the game in the same transaction. On completion
+or reconnect, its private profile syncs that contribution under a random ID.
+Retries compare the round count, so an old or duplicate report cannot count
+a result twice. Clearing site storage removes local games and unsynced results. Online sign-in,
 profile sync, online room listeners and permitted Analytics still use the network.
 
 After the first successful online load and service worker installation, reopen
@@ -148,18 +150,18 @@ wide, with the ring above the board on phones and laptops.
 
 ### Bot personalities and levels
 
-Each human brings a starting level based on career points, including solo
-results on this device. Online rooms share the level band without sending
+The first game in a player’s history starts at level 1 if it is solo.
+Otherwise each human brings a starting level based on career points. Online rooms share the level band without sending
 the player's precise career total or solo game logs. The lowest human band
 sets the starting level for all bots in that room.
 
 | Career points | Level | Policy |
 | --- | --- | --- |
-| −10 and below | 1 | Random legal move |
-| −9 through −1 | 2 | Original untrained one-move evaluation |
-| 0 | 3 | Basic |
-| 1 through 9 | 4 | Medium |
-| 10 and above | 5 | Advanced |
+| Below −15 | 1 | Original capture preference with seeded tie breaks |
+| −15 through −6 | 2 | Original untrained one-move evaluation |
+| −5 through 5 | 3 | Basic |
+| 6 through 15 | 4 | Medium |
+| Above 15 | 5 | Advanced |
 
 For each completed round, a bot's negative cumulative room total moves it
 up one level, positive moves it down one, and zero leaves it unchanged.
@@ -193,7 +195,7 @@ Calculations run in the browser. No player data is used for self-play.
 
 Run `node tools/tournament.mjs 150 40526` to rotate the levels through each
 seat in 150 starting positions. In 750 games with 750 seats per level, levels
-1–5 earned 3.0%, 6.8%, 15.8%, 27.8% and 46.5% wins per seat respectively.
+1–5 earned 5.6%, 7.9%, 15.1%, 26.6% and 44.8% wins per seat respectively.
 Ties split the win equally. These are bot-only comparisons.
 
 For a paired comparison, run
@@ -267,16 +269,20 @@ stores the activity timestamp and career contribution of each online room.
 The first five entries are live and Load 5 more reads a cursor page of up
 to five additional entries. Active rooms have a separate direct listener
 even if outside the first page. Games on the device merge with the online
-list. Counts and the sum of indexed points are Firestore aggregates.
-Round starts promote each member's card. A client updates its own saved
-points after a result, with no summary write on ordinary turns.
+list. Round starts promote each member's card.
 
-Older online rooms have no index or saved contribution. The first visit
-imports up to five in ID order, and Load 5 more continues this one-time
-migration. The career total and starting difficulty use imported results
-until the older rooms have been paged in. The notice by the total marks
-this transition. After indexing, returning players get career totals
-across all indexed rooms without replaying the whole collection.
+Career points live in `sparkProfiles/{uid}.performance.totalScore`. When a
+client sees a completed online round, it updates its private room contribution
+and the profile total in one transaction. The stored difference prevents
+double counting across refreshes, tab races and rematches. The profile's
+`performance.solo` map holds cumulative browser contributions. There is no
+score write on ordinary moves. These are client-reported game statistics.
+
+On the first sign-in after upgrading, older profiles receive their prior
+balance plus one Firestore sum over the room index. If summaries are missing,
+the app first scans membership in pages of five and fills the gaps. New
+accounts start at zero and skip the scan. The career score is independent of
+how many cards are visible.
 
 Select a room card to resume play or review the finished board. Players
 appear in descending order of total points for the room. Each card

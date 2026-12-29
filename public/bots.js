@@ -1,4 +1,4 @@
-import {geometry,moves,scores,simulate,simpleMove,botMove,botLevels} from './game.js?v=26'
+import {geometry,moves,scores,simulate,simpleMove,botMove,botLevels} from './game.js?v=27'
 
 // Only a first solo start gets an exception. Online lobbies always carry
 // each human's normal band, even before the second person joins.

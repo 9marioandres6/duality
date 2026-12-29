@@ -475,7 +475,7 @@ test('winner needles include all tied leaders even if eliminated, only at the en
 })
 
 function infinite(shape='square',diagonals=true) {
-  return start(['A','B','C'],false,()=>0.2,15,'add','basic',diagonals,shape,6,true)
+  return start(['A','B','C'],false,()=>0.2,15,'add','basic',diagonals,shape,6)
 }
 
 for (const shape of ['square','honeycomb']) {

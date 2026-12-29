@@ -123,9 +123,10 @@ an explicit removal is saved in `sparkAvatars`. Signed-in users with a user ID
 can read that avatar. Only the owner can update it. Listing avatars is blocked
 and private profile documents remain owner-only. No Cloud Storage is required.
 
-Create Room shows the seat count (3–7) and your color. Advanced reveals board
-shape and size, diagonal moves, capture rule, win condition and score
-visibility. The question mark beside Capture rule explains Move, Add and Choose.
+Create Room shows the seat count (3–7) and your color. Advanced starts with
+Win condition, followed by board shape, applicable size and movement options,
+capture rule and score visibility. Both Win condition and Capture rule have
+a question mark that explains the options.
 New rooms default to three seats, adaptive bots, Add captures, a full board,
 a square board, diagonals enabled and visible scores. Share the six-digit code from the lobby.
 Guests enter the code and choose a remaining color. The first member is host.
@@ -141,12 +142,23 @@ only when the round finishes. Select a name or slice on the finished ring to
 see just the two colors that contributed to that score. Select it again to
 restore the whole board. Each player can review scores independently.
 
-Both boards offer 6 × 6, 8 × 8 and 10 × 10. Square defaults to 8 × 8,
+Full board offers 6 × 6, 8 × 8 and 10 × 10. Square defaults to 8 × 8,
 with an option to turn off diagonals. Honeycomb defaults to 6 × 6 and
 uses staggered columns of hexagons. Only cells that share an edge count
 as neighbors, up to six per cell. The preview shows legal placements around
 one sample token. Both boards fill a single centered column up to 420 pixels
 wide, with the ring above the board on phones and laptops.
+
+New Points rooms start with a 10 × 10 square or honeycomb and hide the
+size selector. Each player's first token must be off the border. Later
+placements on an edge add a row or column on that side. Corners add both.
+Drag with one finger or a mouse to pan at a fixed cell size. The view glides
+toward visible expansions and stays still for unseen opponent moves.
+
+The room flag `expanding: true` opts into these rules. Old Points logs keep
+their original fixed boards. Each recorded index uses the dimensions just
+before that action. Replay reconstructs the bounds and keeps the original
+honeycomb column parity when the left edge grows.
 
 ### Bot personalities and levels
 
@@ -234,9 +246,12 @@ Restarts and rematches keep the capture rule.
 
 A player without a legal move on their turn stops playing for the round.
 Their tokens become slightly transparent while play continues. The seating
-circle, tokens and scores stay in play. Even an eliminated player can win. When only one
-player remains, the game automatically plays their remaining legal moves,
-preferring placements and checking the win condition after each move.
+circle, tokens and scores stay in play. Even an eliminated player can win. A single legal move plays
+automatically after one second. Multiple origins for the same Add count
+as one choice. When only one player remains, the game settles their legal
+moves in one transaction, preferring placements and checking the win
+condition after each move. Viewers see one token every 200 ms. Reopening
+a completed round shows the final position immediately.
 
 Filling the last empty cell or running out of moves ends the round. A host
 can also set a target of 6, 9, 12 or 15 points. Each move checks every player's score
@@ -332,8 +347,11 @@ including on rematches. Keep replay semantics stable.
 Rules protect settings, player identity and past actions. Clients ignore
 illegal or out-of-turn moves during replay. Rules cannot independently verify
 the board, end of play or final score. A modified client can submit spurious
-actions up to the 1,024-entry limit or restart a game early. Bots are predictable and hidden scores are derivable. Use with trusted
-friends.
+actions or restart a game early. Fixed boards have a 1,024-entry log limit.
+Growing boards have no preset side length. The Firestore document size
+limit still applies to online rounds and very large games need more device
+memory. Bots are predictable and hidden scores are derivable. Use with
+trusted friends.
 
 Watch Firestore reads, writes and storage in the Firebase console. Listener
 updates and rules lookups also consume quota. Exhausting Spark quotas can

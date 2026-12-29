@@ -64,7 +64,7 @@ export function geometry({shape='square',size=defaultSize(shape),diagonals=true,
 }
 
 // Each cell holds its colors from bottom to top.
-export function start(colors, hidden, random = Math.random, target = 0, captureMode = 'move', botLevel = 'basic', diagonals = true, shape = 'square', size = defaultSize(shape), expanding = false) {
+export function start(colors, hidden, random = Math.random, target = 0, captureMode = 'move', botLevel = 'basic', diagonals = true, shape = 'square', size = defaultSize(shape), expanding = target>0) {
   if (expanding && target>0) size=10
   if (shape==='honeycomb') diagonals=false
   const seats = [...colors]
@@ -349,8 +349,8 @@ export function leaveSeat(game,color) {
   }
 }
 
-// Only for candidates returned by moves(). Copy the board array, since putToken
-// replaces entire cells. All simulations use the real elimination and end rules.
+// putToken replaces whole stacks and extend replaces the bounds, so both
+// can be shared until the next move. Elimination mutates its set in place.
 export function copyPosition(game) {
   return {...game,board:game.board.slice(),eliminated:new Set(game.eliminated)}
 }

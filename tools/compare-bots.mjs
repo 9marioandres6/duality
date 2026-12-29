@@ -26,7 +26,8 @@ for (let i=0;i<+count;i++) {
       const k=Math.floor(roll()*(j+1))
       ;[picks[j],picks[k]]=[picks[k],picks[j]]
     }
-    const g=start(picks.slice(0,n),false,roll,target,capture,level,i%4!==1,shape,size)
+    // Keep the original fixed boards and turn bounds for reproducible comparisons.
+    const g=start(picks.slice(0,n),false,roll,target,capture,level,i%4!==1,shape,size,false)
     const streams=g.seats.map(()=>rng(Math.floor(roll()*4294967296)))
     const engines=g.seats.map((_,j)=>Number((j+i)%n<Math.ceil(n/2))^flip)
     while(!g.over){

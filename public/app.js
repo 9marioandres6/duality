@@ -391,7 +391,7 @@ function receiveSolo(saved,observe=false) {
   if (observe) observeRound(previous,entry,true,track)
   clearTimeout(previous?.timer)
   rooms.set(id,entry)
-  scheduleBot(id,entry)
+  scheduleTurn(id,entry)
   if (id===code) showActive()
   else updateCards(id)
   if (entry.game.over) syncSolo()
@@ -428,10 +428,10 @@ function switchRoom(id,landing=false) {
   room=game=selected=reviewed=null
   $('room-number').textContent=''
   code=id
-  if (id && !isSolo(id)) {
-    directory?.watch(id)
+  if (id) {
+    if (!isSolo(id)) directory?.watch(id)
     const entry=rooms.get(id)
-    if (entry?.totals) scheduleBot(id,entry)
+    if (entry?.totals) scheduleTurn(id,entry)
   }
   window.scrollTo(0,0)
   if (code) showActive()
@@ -530,7 +530,7 @@ async function leaveRoom() {
       button.removeAttribute('aria-busy')
       button.setAttribute('aria-label','Leave')
       const entry=rooms.get(exit.code)
-      if (entry) scheduleBot(exit.code,entry)
+      if (entry) scheduleTurn(exit.code,entry)
     }
   }
 }
@@ -548,7 +548,7 @@ function recover(err) {
   $('fallback').onclick=()=>location.replace('/?offline=1')
   play.querySelector('button').onclick=()=>location.reload()
 }
-function scheduleBot(id,entry) {
+function scheduleTurn(id,entry) {
   const {room,game,doc}=entry
   clearTimeout(entry.timer)
   if (leaving?.code===id || !game || game.over || paused(game)) return
@@ -556,10 +556,11 @@ function scheduleBot(id,entry) {
   const forced=onlyMove(game)
   if (!automatic(game)) {
     // Only the player whose turn it is can submit a manual seat's move.
-    if (!forced || code!==id || game.seats[game.turn]!==me?.color) return
+    if (!forced || code!==id || game.seats[game.turn]!==me?.color ||
+        (!isSolo(id) && room.round!==(profile.round??0))) return
     entry.timer=setTimeout(()=>{
       if (rooms.get(id)!==entry || code!==id || leaving || (!isSolo(id) && offline())) return
-      if (busy) return scheduleBot(id,entry)
+      if (busy) return scheduleTurn(id,entry)
       send('move',{revision:room.revision,...forced})
     },1000)
     return
@@ -576,7 +577,7 @@ function scheduleBot(id,entry) {
       if (rooms.get(id)===entry && code===id && !leaving && !(err instanceof RoomError && err.message==='Round changed.')) failure(err)
       if (isSolo(id) || id!==code || err instanceof RoomError) return
     }
-    if (rooms.get(id)===entry) scheduleBot(id,entry)
+    if (rooms.get(id)===entry) scheduleTurn(id,entry)
   },(forced?1000:botDelay(room.round))+rank*400)
 }
 
@@ -766,7 +767,7 @@ function watchRooms(current) {
       setStandings(id,entry,previous)
       if (code===id) showActive()
       else updateCards(id)
-      scheduleBot(id,entry)
+      scheduleTurn(id,entry)
       if (entry.game && !snap.metadata?.fromCache) await directory.save(id,doc,entry.earned,entry.game.over)
     }
   })
@@ -965,7 +966,7 @@ window.addEventListener('offline',networkControls)
 window.addEventListener('online',()=>{
   networkControls()
   syncSolo()
-  for (const [id,entry] of rooms) if (!isSolo(id)) scheduleBot(id,entry)
+  for (const [id,entry] of rooms) if (!isSolo(id)) scheduleTurn(id,entry)
 })
 
 function home(landing=false) {
@@ -1413,7 +1414,7 @@ function boardCamera(view,initial) {
   view.onpointerdown=e=>{
     if (!e.isPrimary || e.button!==0 || !e.target.closest('.board')) return
     discardClick=false
-    drag={id:e.pointerId,x:e.clientX,y:e.clientY}
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,cell:e.target.closest('button.cell:enabled')}
   }
   view.onpointermove=e=>{
     if (drag?.id!==e.pointerId) return
@@ -1431,11 +1432,26 @@ function boardCamera(view,initial) {
     drag.y=e.clientY
     paint()
   }
-  view.onpointerup=view.onpointercancel=view.onlostpointercapture=()=>{drag=null}
+  view.onpointercancel=e=>{if (drag?.id===e.pointerId) drag=null}
+  view.onpointerup=e=>{
+    if (drag?.id!==e.pointerId) return
+    const {cell,x,y}=drag
+    drag=null
+    // A browser can suppress the next native click after a quick swipe.
+    // Complete a still tap on its original cell and consume any later click.
+    if (e.pointerType==='touch' && !discardClick) {
+      discardClick=true
+      if (cell?.isConnected && Math.hypot(e.clientX-x,e.clientY-y)<5) cell.click()
+    }
+  }
+  // Touch starts with implicit capture on the cell. Its lost-capture
+  // event bubbles here when we take over the drag.
+  view.onlostpointercapture=e=>{if (e.target===view) drag=null}
   view.onpointerleave=()=>{if (!discardClick) drag=null}
-  view.addEventListener('click',e=>{
+  view.blockDragClick=e=>{
     if (discardClick && e.detail && e.target.closest('.board')) e.stopPropagation()
-  },true)
+  }
+  view.addEventListener('click',view.blockDragClick,true)
   view.classList.add('growing')
   view.style.aspectRatio=initial.width+'/'+initial.height
   return (state,me)=>{
@@ -1449,7 +1465,8 @@ function boardCamera(view,initial) {
     right=left+(layout.cols-initial.cols)*layout.stride
     bottom=top+layout.rows-initial.rows
     paint()
-    if (!previous || previous===layout || !state.lastMove || (drag && discardClick)) return
+    if (!previous || (previous.cols===layout.cols && previous.rows===layout.rows) ||
+        !state.lastMove || (drag && discardClick)) return
     const cell=layout.cells[state.lastMove.to]
     const cx=left+cell.x-x,cy=top+cell.y-y
     if (state.lastMove.color!==me && (cx<0 || cy<0 || cx>initial.width || cy>initial.height)) return
@@ -1461,6 +1478,7 @@ function positionBoard(view,me) {
   if (!game.bounds) return
   const key=[code,room.round,room.restartAt].join('/')
   if (view.dataset.round!==key) {
+    if (view.blockDragClick) view.removeEventListener('click',view.blockDragClick,true)
     view.dataset.round=key
     view.pan=boardCamera(view,geometry(room))
   }

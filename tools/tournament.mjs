@@ -15,8 +15,9 @@ function match(index,seed,variants) {
     ;[picks[i],picks[j]]=[picks[j],picks[i]]
   }
   const n=3+index%5, size=[6,6,6,8,10][Math.floor(index/5)%5]
+  // Keep the original fixed boards and turn bounds for reproducible comparisons.
   const game=start(picks.slice(0,n),false,roll,[0,6,9,12,15][Math.floor(index/7)%5],
-    ['move','add','choose'][index%3],'basic',index%4!==0,index%2?'square':'honeycomb',size)
+    ['move','add','choose'][index%3],'basic',index%4!==0,index%2?'square':'honeycomb',size,false)
   const lineup=game.seats.map((color,i)=>variants(i,color))
   const streams=game.seats.map(()=>rng(Math.floor(roll()*4294967296)))
   while (!game.over) {

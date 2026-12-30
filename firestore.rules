@@ -15,6 +15,34 @@ service cloud.firestore {
       return signed() && me() in r.members && retiredHexagon(r);
     }
 
+    // Comments are private correspondence. The owner is determined by
+    // Firebase Auth, never by a display name or a client-provided role.
+    function commentOwner() {
+      return signed() && request.auth.token.get('email_verified',false)==true
+        && request.auth.token.get('email','').lower()=='mario.chalita@mi.unc.edu.ar';
+    }
+    match /sparkCommentLimits/{uid} {
+      allow create,update: if signed() && uid==me()
+        && request.resource.data.keys().hasOnly(['id','at'])
+        && request.resource.data.id is string && request.resource.data.at==request.time
+        && (resource==null || request.time>=resource.data.at+duration.value(10,'s'));
+    }
+    match /sparkComments/{id} {
+      function validComment(c) {
+        let last=getAfter(/databases/$(database)/documents/sparkCommentLimits/$(me())).data;
+        return c.keys().hasOnly(['uid','name','text','at','unread'])
+          && c.uid==me() && c.name==get(profile()).data.name
+          && c.at==request.time && c.unread==true
+          && c.text is string && c.text.size()<=1000 && c.text.matches('(?s).*\\S.*')
+          && last.at==request.time && last.id==id;
+      }
+      allow create: if signed() && !commentOwner() && validComment(request.resource.data);
+      allow get: if commentOwner();
+      allow list: if commentOwner() && request.query.limit<=20;
+      allow update: if commentOwner() && request.resource.data.unread==false
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['unread']);
+    }
+
     match /sparkHandles/{key} {
       allow get: if signed();
       allow create: if signed() && (!exists(profile()) || key != 'handle-' + get(profile()).data.name)

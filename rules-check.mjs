@@ -3,7 +3,7 @@ import {initializeTestEnvironment, assertFails} from '@firebase/rules-unit-testi
 import * as fs from 'firebase/firestore'
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
-import {postChat} from './public/community.js'
+import {postChat,submitComment} from './public/community.js'
 import {moves,paused} from './public/game.js'
 import {initializePerformance,settleRoom,settleSolo,roomDirectory,publicDirectory,commands,replay,automatic,removeRetiredRoom} from './public/spark.js'
 
@@ -488,6 +488,32 @@ try {
   await arrive(third,publicSolo)
   const withBots=(await fs.getDoc(fs.doc(db[third],'sparkRooms',publicSolo))).data()
   assert.equal(replay(withBots).game.bots.size,2)
+  const ownerEmail='mario.chalita@mi.unc.edu.ar'
+  const inbox=(email,verified)=>env.authenticatedContext('moderator',{email,email_verified:verified}).firestore()
+  const owner=inbox(ownerEmail,true)
+  const commentsPage=client=>fs.query(fs.collection(client,'sparkComments'),fs.orderBy('at','desc'),fs.limit(10))
+  const unread=()=>fs.getDocs(fs.query(fs.collection(owner,'sparkComments'),fs.where('unread','==',true),fs.limit(1)))
+  await submitComment(fs,guest,'guest','guest_registered','  Hello!  ')
+  await assertFails(submitComment(fs,guest,'guest','guest_registered','Duplicate'))
+  const first=(await fs.getDocs(commentsPage(owner))).docs[0]
+  assert.equal(first.data().text,'Hello!')
+  const commentRef=client=>fs.doc(client,'sparkComments',first.id)
+  for (const client of [guest,db.bob,inbox(ownerEmail,false),inbox('other@example.org',true),env.unauthenticatedContext().firestore()]) {
+    await assertFails(fs.getDoc(commentRef(client)))
+    await assertFails(fs.getDocs(commentsPage(client)))
+    await assertFails(fs.updateDoc(commentRef(client),{unread:false}))
+  }
+  await assertFails(fs.getDocs(fs.collection(owner,'sparkComments')))
+  await assertFails(fs.updateDoc(first.ref,{text:'Rewritten'}))
+  await assertFails(fs.deleteDoc(first.ref))
+  assert.equal((await unread()).size,1)
+  await fs.updateDoc(first.ref,{unread:false})
+  assert.equal((await unread()).size,0)
+  await assertFails(submitComment(fs,db.alice,'alice','alice','   '))
+  await assertFails(submitComment(fs,db.alice,'alice','alice','x'.repeat(1001)))
+  await assertFails(submitComment(fs,db.alice,'alice','fake','Hello'))
+  await submitComment(fs,db.alice,'alice','alice','Another\ncomment')
+  assert.equal((await unread()).size,1)
   console.log('Spark rules checks passed')
 } finally {
   await env.cleanup()

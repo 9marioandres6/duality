@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {roomDirectory,commands,replay,automatic,botDelay,defaultName,guestName,cardSeats,roomCards,roomTotals,standings,finalScores,readRound,rematchRequester,retiredHexagon,removeRetiredRoom} from './public/spark.js'
-import {audienceIds,postChat} from './public/community.js'
+import {audienceIds,postChat,isCommentOwner,chatBadge} from './public/community.js'
 import {scores,moves,paused} from './public/game.js'
 
 test('bot delay drops by 200 ms each round until it reaches 400 ms',()=>{
@@ -706,4 +706,22 @@ test('chat trims each channel independently and preserves the latest 30 in order
   assert.equal(players.peer,null)
   assert.deepEqual(await read('channels','viewers'),{
     messages:[{uid:'guest',name:'guest',text:'Hi'}],peer:'friend',at:123})
+})
+
+test('inbox requires the verified owner email, not a matching profile name',()=>{
+  const email='mario.chalita@mi.unc.edu.ar'
+  assert.equal(isCommentOwner({email,emailVerified:true}),true)
+  assert.equal(isCommentOwner({email,emailVerified:false}),false)
+  assert.equal(isCommentOwner({displayName:email,emailVerified:true}),false)
+  assert.equal(isCommentOwner({email:'someone@example.com',emailVerified:true}),false)
+  assert.equal(isCommentOwner(null),false)
+})
+
+test('chat badge ignores own posts and distinguishes repeated messages in a full chat',()=>{
+  const data={at:{toMillis:()=>100},messages:Array(30).fill({uid:'other',text:'Hello'})}
+  assert.deepEqual(chatBadge(null,'me',0),{time:0,unread:false})
+  assert.deepEqual(chatBadge(data,'me',90),{time:100,unread:true})
+  assert.equal(chatBadge(data,'me',100).unread,false)
+  assert.equal(chatBadge(data,'other',90).unread,false)
+  assert.equal(chatBadge({...data,at:101},'me',100).unread,true)
 })

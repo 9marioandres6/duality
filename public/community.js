@@ -73,3 +73,24 @@ export function followAudience(fs,db,code,uid,watching,onCount,onBoard,onError) 
     suspend()
   }
 }
+
+export function isCommentOwner(user) {
+  return user?.emailVerified===true && user.email?.toLowerCase()==='mario.chalita@mi.unc.edu.ar'
+}
+
+export function submitComment(fs,db,uid,name,text) {
+  const ref=fs.doc(fs.collection(db,'sparkComments'))
+  const batch=fs.writeBatch(db)
+  const at=fs.serverTimestamp()
+  batch.set(fs.doc(db,'sparkCommentLimits',uid),{id:ref.id,at})
+  batch.set(ref,{uid,name,text:text.trim(),at,unread:true})
+  return batch.commit()
+}
+
+// Use the server timestamp of the last append. This still distinguishes
+// identical messages after the rolling transcript has filled up.
+export function chatBadge(data,uid,seen) {
+  const time=data?.at?.toMillis?.()??data?.at??0
+  const last=data?.messages.at(-1)
+  return {time,unread:!!last && last.uid!==uid && time>seen}
+}

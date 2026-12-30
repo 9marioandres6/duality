@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {commands,replay,automatic,botDelay,defaultName,guestName,cardSeats,roomCards,roomTotals,standings,finalScores,readRound,rematchRequester,retiredHexagon,removeRetiredRoom} from './public/spark.js'
+import {roomDirectory,commands,replay,automatic,botDelay,defaultName,guestName,cardSeats,roomCards,roomTotals,standings,finalScores,readRound,rematchRequester,retiredHexagon,removeRetiredRoom} from './public/spark.js'
 import {scores,moves,paused} from './public/game.js'
 
 test('bot delay drops by 200 ms each round until it reaches 400 ms',()=>{
@@ -623,8 +623,11 @@ test('public discovery is opt-in, covers lobby edits and closes at the first sta
   await assert.rejects(send(d,'join',{code:id,color:'Coral'}),/started/)
   const next=await send(a,'create',{color:'Pink',isPublic:true})
   await send(a,'start',{code:next,localIfAlone:true})
-  assert.equal(await card(next),undefined)
-  assert.equal(await read('sparkRooms',next),undefined)
+  assert.equal((await card(next)).live,true)
+  const hosted=await read('sparkRooms',next)
+  assert.equal(hosted.started,true)
+  assert.equal(replay(hosted).game.bots.size,2)
+  assert.equal((await read('sparkProfiles',a)).room,next)
 })
 
 test('mixed cards keep member scores, filter by visibility and never expose a closed seat as open',()=>{
@@ -653,4 +656,31 @@ test('player cards keep photo and score on a rename and share no private history
   assert.deepEqual(await card(),{name:'player_'+a,totalScore:0,photo})
   await send(a,'photo',{photo:null})
   assert.deepEqual(await card(),{name:'player_'+a,totalScore:0,photo:null})
+})
+
+test('a pre-join cache snapshot cannot unsubscribe the waiting room',()=>{
+  let receive,stops=0
+  const delivered=[]
+  const fs={collection:()=>null,query:()=>null,orderBy:()=>null,limit:()=>null,doc:()=>1,
+    onSnapshot(ref,options,callback){
+      if (ref) {
+        assert.ok(options.includeMetadataChanges)
+        receive=callback
+        return ()=>stops++
+      }
+      return ()=>{}
+    }}
+  const directory=roomDirectory(fs,null,'guest',{onRoom:snap=>delivered.push(snap.data()),onError:assert.fail})
+  directory.watch('123456')
+  const emit=(members,fromCache,hasPendingWrites=false)=>receive({exists:()=>true,
+    data:()=>({members}),metadata:{fromCache,hasPendingWrites}})
+  emit(['host'],true)
+  emit(['host','guest'],true,true)
+  assert.equal(stops,0)
+  assert.equal(delivered.length,0)
+  emit(['host','guest'],false)
+  assert.deepEqual(delivered,[{members:['host','guest']}])
+  emit(['host'],false)
+  assert.equal(stops,1)
+  directory.stop()
 })

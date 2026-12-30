@@ -165,7 +165,8 @@ service cloud.firestore {
       function matchesRoom(r,p) {
         return r.get('isPublic',false) && p.playedAt == request.time
           && p.keys().hasOnly(['capacity','shape','size','target','captureMode',
-            'diagonals','hidden','started','seats','playedAt','openAt','picks','round','bots'])
+            'diagonals','hidden','started','seats','playedAt','openAt','picks','round','bots','live'])
+          && p.get('live',false)==r.get('live',false)
           && roster(r,p)
           && (!r.started && r.members.size()<r.capacity ? p.openAt == request.time : !('openAt' in p))
           && p.capacity == r.capacity && p.shape == r.shape && p.size == r.size
@@ -240,7 +241,8 @@ service cloud.firestore {
       function lobby(old,r) {
         let i = old.players.size();
         let changed = r.diff(old).affectedKeys();
-        return (me() == old.members[0] && changed.hasOnly(['started','version','playedAt']) && r.playedAt == request.time && r.started == true && r.version == 6)
+        return (me() == old.members[0] && changed.hasOnly(['started','version','playedAt','live'])
+              && (!('live' in r) || (old.get('isPublic',false) && r.live==true)) && r.playedAt == request.time && r.started == true && r.version == 6)
           || (changed.hasOnly(['players','members','picks'])
             && validPicks(r) && r.picks.diff(old.picks).affectedKeys().hasOnly([me()])
             && !(me() in old.members) && i < old.capacity
@@ -315,6 +317,56 @@ service cloud.firestore {
           && r.names.diff(old.get('names',{})).affectedKeys().hasOnly([me()])
           && r.names[me()] == getAfter(profile()).data.name;
       }
+      // A viewer never joins members or changes a profile's active room.
+      // Expiry covers a browser crash or a lost connection without a clean exit.
+      function live(r) {
+        return r.get('live',false) && r.isPublic && r.started;
+      }
+      function present(id) {
+        let path=/databases/$(database)/documents/sparkRooms/$(code)/viewers/$(id);
+        return exists(path) && get(path).data.seen > request.time-duration.value(90,'s');
+      }
+      function watching(r) {
+        return live(r) && !(me() in r.members) && present(me());
+      }
+      match /viewers/{id} {
+        function eligible(r) {
+          return live(r) && !(id in r.members);
+        }
+        function audience(r) {
+          return live(r) && (me() in r.members || present(me()));
+        }
+        allow create,update: if signed() && id==me() && eligible(get(room(code)).data)
+          && request.resource.data.keys().hasOnly(['seen']) && request.resource.data.seen==request.time;
+        allow delete: if signed() && id==me();
+        allow get,list: if signed() && audience(get(room(code)).data);
+      }
+      // Two disjoint rolling transcripts. A write must append exactly one
+      // signed message, dropping only the oldest when the channel is full.
+      match /channels/{group} {
+        function permitted(r) {
+          return r.get('started',false) && (group=='players'
+            ? (r.members.size()>=2 && me() in r.members && get(profile()).data.room==code)
+            : (group=='viewers' && watching(r)));
+        }
+        function appended(d,old) {
+          let n=old.size();
+          let msg=d.messages[d.messages.size()-1];
+          return d.keys().hasOnly(['at','messages','peer']) && d.at==request.time
+            && (group=='players' ? d.peer==null :
+              (d.peer is string && d.peer.matches('^[A-Za-z0-9_-]{1,128}$')
+                && d.peer!=me() && present(d.peer)))
+            && msg.keys().hasOnly(['uid','name','text']) && msg.uid==me()
+            && msg.name==get(profile()).data.name
+            && msg.text is string && msg.text.size()>0 && msg.text.size()<=240
+            && (n==0 || old[n-1].uid!=me() || request.time>=resource.data.at+duration.value(1,'s'))
+            && d.messages==(n==30 ? old[1:30] : old).concat([msg]);
+        }
+        allow get: if signed() && permitted(get(room(code)).data);
+        allow create,update: if signed() && permitted(get(room(code)).data)
+          && request.resource.data.messages is list
+          && appended(request.resource.data,resource==null ? [] : resource.data.messages);
+      }
       match /rounds/{id} {
         function archive(data) {
           let before=get(room(code)).data;
@@ -336,7 +388,7 @@ service cloud.firestore {
       }
       allow list: if signed() && me() in resource.data.members;
       allow get: if signed() && validCode(code) && (resource == null
-        || me() in resource.data.members || !started(resource.data));
+        || me() in resource.data.members || !started(resource.data) || watching(resource.data));
       allow create: if signed() && createRoom(request.resource.data);
       allow update: if signed() && !retiredHexagon(resource.data) && updateRoom(resource.data, request.resource.data);
       allow delete: if canRemoveHexagon(resource.data) ||

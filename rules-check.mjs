@@ -3,6 +3,7 @@ import {initializeTestEnvironment, assertFails} from '@firebase/rules-unit-testi
 import * as fs from 'firebase/firestore'
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
+import {postChat} from './public/community.js'
 import {moves,paused} from './public/game.js'
 import {initializePerformance,settleRoom,settleSolo,roomDirectory,publicDirectory,commands,replay,automatic,removeRetiredRoom} from './public/spark.js'
 
@@ -351,8 +352,7 @@ try {
   const [host,secondPlayer,third,visitor]=lobbyUsers
   const summary=id=>fs.doc(db[visitor],'sparkPublic',id)
   const published=async id=>(await fs.getDoc(summary(id))).data()
-  const local=await send(host,'create',{color:'Blue',isPublic:true})
-  assert.equal((await published(local)).seats,1)
+  const local=await send(host,'create',{color:'Blue'})
   await send(host,'start',{code:local,localIfAlone:true})
   assert.equal(await published(local),undefined)
   const publicCode=await send(host,'create',{color:'Mint',capacity:3,isPublic:true,target:9})
@@ -398,6 +398,41 @@ try {
   else await send(host,'bot',{code:publicCode,round:0,revision:0})
   assert.equal((await published(publicCode)).seats,2)
   assert.ok((await published(publicCode)).playedAt.toMillis()>=firstCard.playedAt.toMillis())
+  const viewers=(user,id=publicCode)=>fs.collection(db[user],'sparkRooms',id,'viewers')
+  const presence=(user,id=publicCode)=>fs.doc(viewers(user,id),user)
+  const arrive=(user,id)=>fs.setDoc(presence(user,id),{seen:fs.serverTimestamp()})
+  const channel=(user,group,id=publicCode)=>fs.doc(db[user],'sparkRooms',id,'channels',group)
+  const chat=(user,group,text,peer=null)=>postChat(fs,channel(user,group),user,user,text,peer)
+  assert.equal((await published(publicCode)).live,true)
+  await assertFails(arrive(host))
+  await assertFails(arrive(visitor,quick))
+  await assertFails(fs.setDoc(presence(visitor),{seen:fs.Timestamp.now(),name:'extra'}))
+  await arrive(visitor)
+  assert.equal((await fs.getDoc(publicRoom)).data().log.length,1)
+  assert.equal((await fs.getDocs(fs.query(viewers(host),fs.where('seen','>',new Date(0))))).size,1)
+  await assertFails(fs.updateDoc(publicRoom,{log:[],playedAt:fs.serverTimestamp()}))
+  await assertFails(fs.getDoc(fs.doc(publicRoom,'rounds','0')))
+  await assertFails(fs.getDoc(channel(visitor,'players')))
+  await assertFails(fs.getDoc(channel(host,'viewers')))
+  await assertFails(fs.getDoc(channel(visitor,'other')))
+  await assertFails(fs.setDoc(channel(visitor,'players'),{messages:[]}))
+  await assertFails(fs.setDoc(channel(host,'viewers'),{messages:[]}))
+  await assert.rejects(chat(visitor,'viewers','Alone',third))
+  await arrive(third)
+  await chat(visitor,'viewers','Nice move',third)
+  assert.equal((await fs.getDoc(channel(third,'viewers'))).data().messages[0].text,'Nice move')
+  await chat(host,'players','Your turn')
+  await chat(secondPlayer,'players','Thanks')
+  const messages=(await fs.getDoc(channel(host,'players'))).data().messages
+  assert.deepEqual(messages.map(m=>m.text),['Your turn','Thanks'])
+  const forged={messages:[...messages,{uid:secondPlayer,name:secondPlayer,text:'spoof'}],at:fs.serverTimestamp(),peer:null}
+  await assertFails(fs.setDoc(channel(host,'players'),forged))
+  await assertFails(fs.deleteDoc(channel(host,'players')))
+  await assert.rejects(chat(host,'players','x'.repeat(241)))
+  await fs.deleteDoc(presence(visitor))
+  await assertFails(fs.getDoc(publicRoom))
+  await assertFails(fs.getDoc(channel(visitor,'viewers')))
+  await fs.deleteDoc(presence(third))
   const ephemeral=await send(visitor,'create',{color:'Pink',isPublic:true})
   await send(visitor,'leave',{code:ephemeral})
   assert.equal(await published(ephemeral),undefined)
@@ -437,6 +472,13 @@ try {
     feed.more()
     await expectListings(seats,false)
   } finally {feed.stop()}
+  const publicSolo=await send(visitor,'create',{color:'Pink',isPublic:true})
+  await send(visitor,'start',{code:publicSolo,localIfAlone:true})
+  assert.equal((await published(publicSolo)).live,true)
+  await assertFails(fs.getDoc(channel(visitor,'players',publicSolo)))
+  await arrive(third,publicSolo)
+  const withBots=(await fs.getDoc(fs.doc(db[third],'sparkRooms',publicSolo))).data()
+  assert.equal(replay(withBots).game.bots.size,2)
   console.log('Spark rules checks passed')
 } finally {
   await env.cleanup()

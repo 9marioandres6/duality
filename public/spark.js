@@ -232,7 +232,7 @@ export function roomCards(rooms,limit,publicRooms=new Map(),filter='all') {
 function publicSummary(room,playedAt) {
   const {capacity,shape,size,target,captureMode,diagonals,hidden,started}=room
   return {capacity,shape,size,target,captureMode,diagonals,hidden,started,
-    seats:room.members.length,playedAt,
+    seats:room.members.length,playedAt,...(room.live?{live:true}:{}),
     ...(room.publicRoster?{picks:room.picks,round:room.round??0,
       bots:started?opponents(room.seed,Object.values(room.picks)).slice(0,capacity-room.members.length):[]}:{}),
     ...(!started && room.members.length<capacity?{openAt:playedAt}:{})}
@@ -444,14 +444,14 @@ export function commands(fs,db,uid,historyFor=()=>[]) {
         requireThat(doc && !doc.started && doc.members[0]===uid,'Only the host can start.')
         // Recheck membership inside this transaction. A concurrent join causes
         // a retry and starts an ordinary shared game instead of dropping a guest.
-        if (data.localIfAlone && doc.members.length===1 && doc.players.length===1) {
+        if (!doc.isPublic && data.localIfAlone && doc.members.length===1 && doc.players.length===1) {
           const user=(await tx.get(profile)).data()
           requireThat(user?.room===code,'Room changed.')
           removeLobby()
           tx.update(profile,{room:null,round:0})
           return {solo:doc}
         }
-        edit({started:true,version:6,playedAt:timestamp()})
+        edit({started:true,version:6,playedAt:timestamp(),...(doc.isPublic?{live:true}:{})})
         promote(true)
         return
       }
@@ -704,10 +704,12 @@ export function roomDirectory(fs,db,uid,{onRoom,onPage,onError}) {
   function watch(id) {
     if (stopped || subscriptions.has(id)) return
     const ref=fs.doc(db,'sparkRooms',id)
-    const stop=fs.onSnapshot(ref,snap=>{
+    const stop=fs.onSnapshot(ref,{includeMetadataChanges:true},snap=>{
       if (stopped || !subscriptions.has(id) || snap.metadata?.hasPendingWrites) return
-      if (!snap.exists() && snap.metadata?.fromCache) return
+      // The color picker cached a pre-join lobby. It is not evidence of
+      // departure. Wait for the server before dropping a subscription.
       if (!snap.exists() || !snap.data().members.includes(uid)) {
+        if (snap.metadata?.fromCache) return
         subscriptions.get(id)?.()
         subscriptions.delete(id)
       }

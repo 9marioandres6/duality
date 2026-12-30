@@ -143,7 +143,37 @@ service cloud.firestore {
       allow create, update: if signed() && validCode(code) && validCard(request.resource.data);
     }
 
+    // Directory reads are bounded and never grant access to a game log.
+    function listing(code) {
+      return /databases/$(database)/documents/sparkPublic/$(code);
+    }
+    match /sparkPublic/{code} {
+      function matchesRoom(r,p) {
+        return r.get('isPublic',false) && p.playedAt == request.time
+          && p.keys().hasOnly(['capacity','shape','size','target','captureMode',
+            'diagonals','hidden','started','seats','playedAt'])
+          && p.capacity == r.capacity && p.shape == r.shape && p.size == r.size
+          && p.target == r.target && p.captureMode == r.captureMode
+          && p.diagonals == r.diagonals && p.hidden == r.hidden
+          && p.started == r.started && p.seats == r.members.size();
+      }
+      function publishing() {
+        let after = getAfter(room(code)).data;
+        return matchesRoom(after,request.resource.data)
+          && (resource == null ? me() in after.members
+            : (me() in after.members || me() in get(room(code)).data.members)
+              && after != get(room(code)).data);
+      }
+      allow get: if signed();
+      allow list: if signed() && request.query.limit <= 5;
+      allow create, update: if signed() && publishing();
+      allow delete: if signed() && me() in get(room(code)).data.members && !existsAfter(room(code));
+    }
+
     match /sparkRooms/{code} {
+      function listed(r) {
+        return !r.get('isPublic',false) || getAfter(listing(code)).data.playedAt == request.time;
+      }
       function joining(player) {
         return get(profile()).data.room == null && getAfter(profile()).data.room == code
           && player.keys().hasOnly(['uid','name','level']) && player.uid == me()
@@ -176,7 +206,8 @@ service cloud.firestore {
       }
       function createRoom(r) {
         return code.matches('^[0-9]{6}$')
-          && r.keys().hasOnly(['players','capacity','members','seed','hidden','log','started','picks','target','captureMode','botLevel','diagonals','shape','size','zigzag','version','playedAt','botVersion','expanding'])
+          && r.keys().hasOnly(['players','capacity','members','seed','hidden','log','started','picks','target','captureMode','botLevel','diagonals','shape','size','zigzag','version','playedAt','botVersion','expanding','isPublic'])
+          && (!('isPublic' in r) || (r.isPublic == true && !r.started && r.botVersion == 1 && listed(r)))
           && (!('expanding' in r) || (r.expanding == true && r.size == 10 && r.target > 0 && r.botVersion == 1))
           && (!('botVersion' in r) || r.botVersion == 1)
           && validBoard(r)
@@ -282,9 +313,9 @@ service cloud.firestore {
       function updateRoom(old,r) {
         return r.members.size()>0 && (r.diff(old).affectedKeys().hasOnly(['names'])
           ? updateName(old,r)
-          : (started(old) ? play(old,r)
+          : (listed(r) && (started(old) ? play(old,r)
             : (me() in old.members && !(me() in r.members)
-              ? leaveLobby(old,r) : ('started' in old && lobby(old,r)))));
+              ? leaveLobby(old,r) : ('started' in old && lobby(old,r))))));
       }
       allow list: if signed() && me() in resource.data.members;
       allow get: if signed() && validCode(code) && (resource == null
@@ -292,7 +323,8 @@ service cloud.firestore {
       allow create: if signed() && createRoom(request.resource.data);
       allow update: if signed() && !retiredHexagon(resource.data) && updateRoom(resource.data, request.resource.data);
       allow delete: if canRemoveHexagon(resource.data) ||
-        (signed() && resource.data.members == [me()] && !started(resource.data) && leaving());
+        (signed() && resource.data.members == [me()] && !started(resource.data) && leaving()
+          && (!resource.data.get('isPublic',false) || !existsAfter(listing(code))));
     }
   }
 }

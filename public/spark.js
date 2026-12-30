@@ -205,12 +205,30 @@ export function replay(doc) {
   return {room,game}
 }
 
-// Active and finished games share a single, newest-first list.
-export function roomCards(rooms,limit) {
-  const entries=[...rooms].filter(([,entry])=>entry.game && entry.totals)
+// Public summaries never enter the member map, replay, bot scheduling or
+// career totals. A member's full card takes precedence over the listing.
+export function roomCards(rooms,limit,publicRooms=new Map(),filter='all') {
+  const cards=new Map()
+  if (filter!=='private') {
+    for (const [id,doc] of publicRooms) cards.set(id,{listing:true,doc})
+  }
+  for (const [id,entry] of rooms) {
+    if (!entry.game || !entry.totals) continue
+    if (filter==='private' && entry.doc.isPublic) continue
+    if (filter==='public' && !entry.doc.isPublic) continue
+    cards.set(id,entry)
+  }
+  const entries=[...cards]
   const recent=entry=>entry.doc.playedAt?.toMillis?.()??(Number.isFinite(entry.doc.playedAt)?entry.doc.playedAt:0)
-  entries.sort((a,b)=>recent(b[1])-recent(a[1]))
+  entries.sort((a,b)=>recent(b[1])-recent(a[1]) || b[0].localeCompare(a[0]))
   return {visible:entries.slice(0,limit),hasMore:entries.length>limit}
+}
+
+// Deliberately omit identities, seat colors, seed, scores and game history.
+function publicSummary(room,playedAt) {
+  const {capacity,shape,size,target,captureMode,diagonals,hidden,started}=room
+  return {capacity,shape,size,target,captureMode,diagonals,hidden,started,
+    seats:room.members.length,playedAt}
 }
 
 // The ring stops before the displayed round, even when a rematch has
@@ -336,13 +354,27 @@ export function commands(fs,db,uid,historyFor=()=>[]) {
       requireThat(!retiredHexagon(doc),'This board is no longer available.')
       const round=doc?.round ?? 0
       const timestamp=()=>fs.serverTimestamp?.() ?? Date.now()
+      // The listing and the room change together, including when a late
+      // guest joins just as the host tries to start alone.
+      const listing=()=>fs.doc(db,'sparkPublic',code)
+      function publish(next) {
+        if (next.isPublic) tx.set(listing(),publicSummary(next,timestamp()))
+      }
+      function edit(update) {
+        tx.update(ref,update)
+        if (doc.isPublic) publish({...doc,...update})
+      }
+      function removeLobby() {
+        tx.delete(ref)
+        if (doc.isPublic) tx.delete(listing())
+      }
       // Keep the newest rooms discoverable even when other members are offline.
       // No per-move fanout. Only starts and new rounds notify every member.
       const promote=(first=false)=>{
         for (const member of doc.members) tx.set(fs.doc(db,'sparkProfiles',member,'cards',code),
           {playedAt:timestamp(),...(first?{earned:0}:{})},{merge:true})
       }
-      const append=event=>tx.update(ref,{
+      const append=event=>edit({
         log:[...doc.log,{uid,rules:7,...event}],playedAt:timestamp()
       })
       if (action==='start') {
@@ -352,11 +384,11 @@ export function commands(fs,db,uid,historyFor=()=>[]) {
         if (data.localIfAlone && doc.members.length===1 && doc.players.length===1) {
           const user=(await tx.get(profile)).data()
           requireThat(user?.room===code,'Room changed.')
-          tx.delete(ref)
+          removeLobby()
           tx.update(profile,{room:null,round:0})
           return {solo:doc}
         }
-        tx.update(ref,{started:true,version:6,playedAt:timestamp()})
+        edit({started:true,version:6,playedAt:timestamp()})
         promote(true)
         return
       }
@@ -439,10 +471,13 @@ export function commands(fs,db,uid,historyFor=()=>[]) {
           if (target>0) Object.assign(board,{size:10,expanding:true})
           // A quick match starts in the same write, so nobody can join its bot seats.
           const status=quick?{started:true,version:6,playedAt:timestamp()}:{started:false}
-          tx.set(ref,{capacity,hidden,target,captureMode,botLevel,botVersion:1,...board,seed,players:[player],members:[uid],log:[],...status,picks:{[uid]:data.color}})
+          const next={capacity,hidden,target,captureMode,botLevel,botVersion:1,...board,seed,players:[player],members:[uid],log:[],...status,picks:{[uid]:data.color}}
+          if (data.isPublic===true && !quick && !fs.local) next.isPublic=true
+          tx.set(ref,next)
+          publish(next)
         } else {
           requireThat(available(doc).includes(data.color),'That color was just taken. Choose another.')
-          tx.update(ref,{players:[...doc.players,player],members:[...doc.members,uid],picks:{...doc.picks,[uid]:data.color}})
+          edit({players:[...doc.players,player],members:[...doc.members,uid],picks:{...doc.picks,[uid]:data.color}})
         }
         tx.update(profile,{room:code,round:0})
         return code
@@ -453,14 +488,14 @@ export function commands(fs,db,uid,historyFor=()=>[]) {
         requireThat(user.room===code,'Room changed.')
         tx.update(profile,{room:null,round:0})
         const members=doc.members.filter(id=>id!==uid)
-        if (!members.length) tx.delete(ref)
+        if (!members.length) removeLobby()
         else {
           const update={members,players:doc.players.filter(p=>p.uid!==uid)}
           if(doc.picks) {
             update.picks={...doc.picks}
             delete update.picks[uid]
           }
-          tx.update(ref,update)
+          edit(update)
         }
         return
       }
@@ -490,10 +525,10 @@ export function commands(fs,db,uid,historyFor=()=>[]) {
       if (current.game.over) {
         if (!fs.local) promote()
         tx.set(archived(fs,db,code,round),{round,log:doc.log,version:doc.version??0})
-        tx.update(ref,{...names,playedAt:timestamp(),version:6,round:round+1,log:[back]})
+        edit({...names,playedAt:timestamp(),version:6,round:round+1,log:[back]})
         tx.update(profile,{room:code,round:round+1})
       } else {
-        tx.update(ref,{...names,playedAt:timestamp(),log:[...doc.log,back]})
+        edit({...names,playedAt:timestamp(),log:[...doc.log,back]})
         tx.update(profile,{room:code,round})
       }
     })

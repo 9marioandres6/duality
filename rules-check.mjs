@@ -429,6 +429,15 @@ try {
   await assertFails(fs.setDoc(channel(host,'players'),forged))
   await assertFails(fs.deleteDoc(channel(host,'players')))
   await assert.rejects(chat(host,'players','x'.repeat(241)))
+  // Test the exact truncation boundary with a real, rules-checked append.
+  await env.withSecurityRulesDisabled(async context=>{
+    const full=Array.from({length:30},(_,i)=>({uid:host,name:host,text:String(i)}))
+    await fs.setDoc(fs.doc(context.firestore(),'sparkRooms',publicCode,'channels','players'),
+      {messages:full,at:fs.serverTimestamp(),peer:null})
+  })
+  await chat(secondPlayer,'players','30')
+  const recent=(await fs.getDoc(channel(host,'players'))).data().messages
+  assert.deepEqual(recent.map(m=>m.text),Array.from({length:30},(_,i)=>String(i+1)))
   await fs.deleteDoc(presence(visitor))
   await assertFails(fs.getDoc(publicRoom))
   await assertFails(fs.getDoc(channel(visitor,'viewers')))

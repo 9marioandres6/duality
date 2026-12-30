@@ -53,7 +53,7 @@ body:has(.landing) {
 #play:has(.landing) {position:relative;isolation:isolate;overflow:hidden;padding:78px 24px 90px}
 #play:has(.landing)::before {
   content:'';position:absolute;top:56%;left:50%;height:min(100%,198vw,1040px);aspect-ratio:941/1672;
-  transform:translate(-50%,-50%) rotate(-11deg) scale(1.2);background:url('landing.webp?v=33') center/contain no-repeat;
+  transform:translate(-50%,-50%) rotate(-11deg) scale(1.2);background:url('landing.webp?v=34') center/contain no-repeat;
   mask-image:linear-gradient(transparent,#000 6%,#000 94%,transparent),linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);
   mask-composite:intersect;z-index:-2;opacity:.84
 }
@@ -474,3 +474,45 @@ button.text-link:hover {background:none;color:white}
 #ranking .portrait {width:32px;flex:none}
 #ranking small {text-transform:none;letter-spacing:0;font-size:13px;color:#c3bbd6}
 #ranking td {font-weight:700;padding-left:10px}
+
+/* Room discovery and spectating */
+#donate {display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:42px;min-width:42px;
+  color:#ffafca;font-weight:650;text-decoration:none;font-size:15px;border-radius:14px}
+#donate:hover {color:#ffd7e5}
+#donate:hover svg {fill:#ffafca44}
+header:has(#room-number:not(:empty)) #donate span {display:none}
+header:has(#room-number:not(:empty)) #actions {gap:3px}
+@media(max-width:370px) {
+  #donate span {display:none}
+  #actions {gap:2px}
+  header:has(#room-number:not(:empty)) #brand svg {display:none}
+  header:has(#room-number:not(:empty)) #register {font-size:13px}
+}
+.unstarted .score-row {grid-template-columns:minmax(0,1fr)}
+#audience {display:inline-flex;align-items:center;justify-content:center;gap:4px;font-weight:650;color:#bfaaff}
+.table>.conditions {align-items:center;gap:5px}
+.table>.conditions>span:last-child {text-align:right}
+.watching {font-size:15px;font-weight:650;color:#c6b6ff}
+.match-actions {gap:6px}
+.match-actions button:not(.primary) {flex-shrink:0}
+.match-actions #again {flex:1;min-width:0;max-width:180px;padding:6px}
+@media(max-width:345px) {
+  .match-actions button:not(.primary) {width:46px}
+  .match-actions #again {font-size:14px}
+}
+#chat {width:min(400px,94vw);padding:18px;background:#19172e;border-radius:22px}
+#chat-title {font-size:21px;letter-spacing:-.5px;line-height:40px;margin:0 0 14px}
+#messages {display:flex;flex-direction:column;gap:10px;height:min(44dvh,360px);overflow:auto;
+  overscroll-behavior:contain;scrollbar-width:thin;color:#bfb5d7;padding:6px 3px 12px}
+#messages p {margin:0;align-self:start;max-width:86%;border-radius:14px 14px 14px 3px;
+  padding:8px 13px;color:#faf9ff;font-size:15px;background:#312d49;overflow-wrap:anywhere}
+#messages b {display:block;color:#77e9cf;font-size:12px}
+#messages .mine {align-self:end;background:#483777;border-radius:14px 14px 3px 14px}
+#messages .mine b {color:#decfff}
+#chat-form {display:flex;gap:8px;margin-top:10px}
+#message {flex:1;min-width:0;color:inherit;background:#0e0d1d;border:1px solid #8479a6;
+  border-radius:14px;padding:10px 12px;font-size:16px}
+#send-chat {background:var(--accent);color:#16112f}
+#send-chat:disabled {opacity:.5}
+#chat-error {margin:8px 0 0;font-size:14px;color:#ffafbf}
+#chat-error:empty {display:none}

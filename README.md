@@ -67,11 +67,15 @@ first, Coral on the left and Minty on the right. Later quick starts vary the
 player and bot colors. Create and Join shuffle available colors. Live lobby
 updates preserve a selection while it remains available. Rules stays open until the board is ready.
 
-Main uses `#/main` and the current room uses `#/play/123456` with its own
-six-digit code. Browser Back, the Duality logo and Leave all return to Main
-with the same pause and automatic play behavior. Starting a new round in
-the same room keeps the same history entry. Returning players can tap
-the Duality logo on the landing page to see their rooms.
+Hash routes keep the same entry point online and offline. The landing page
+uses `/`. Main, Create Room, Rules, My profile and the two policies use
+`#/main`, `#/create`, `#/rules`, `#/profile`, `#/terms` and `#/privacy`.
+The room screens use `#/join/123456`, `#/lobby/123456`, `#/play/123456` and
+`#/watch/123456`. An invite opens color selection. A player link can resume
+the signed-in player's own seat or open a live game as a viewer. Access is
+enforced by Firestore. Closing a policy restores the underlying screen.
+A room keeps one history entry across rounds. Back, the Duality logo and
+Leave return to Main. Donate opens the creator's Ko-fi page in a new tab.
 
 Firebase signs new visitors in anonymously. Their session belongs to that
 browser until they use Sign Up to link a new Google identity. Linking keeps
@@ -83,8 +87,8 @@ unlinked guest account.
 
 Play now and offline room creation start on this device without a Firestore
 room. Online, Create Room opens an invite lobby. Start game checks the
-membership in a transaction. If
-another human joined, the room starts online. Otherwise the transaction closes
+membership in a transaction. Public rooms and rooms with multiple humans
+start online. For a private host alone, the transaction closes
 the lobby, clears the host’s online room pointer and returns the settings for
 local play. An invite lobby needs a connection for this step. Previously
 started online games stay online to preserve their synchronized history.
@@ -124,18 +128,33 @@ can read that avatar, the player name and the current career score. Only the own
 and private profile documents remain owner-only. No Cloud Storage is required.
 
 Create Room shows the seat count (3–7), your color and Make Public.
-The checkbox starts unchecked and is unavailable offline. A public host
-starting alone removes the listing in the same transaction as the lobby
-and continues in a private solo game. The first shared start closes joining
-permanently, including during rematches.
+Make Public starts unchecked and is unavailable offline. Starting a public
+room with bots keeps the room in Firestore. A participating browser still
+schedules bot turns. There is no dedicated bot worker.
 
-Main mixes your rooms with public summaries in Playing Rooms, newest activity
-first. The three-dot filter offers All, Private (including solo), Public and
-Open to join. A member sees their own card once. Visitors see the same table with open seats and can pick an available color
-before the first start. Round and room scores are visible only to members.
-An extra line below each human name shows career points, including on solo
-cards. Older players sync that field on their next visit. A dash indicates
-a score that is unavailable.
+Main mixes your rooms with public listings, newest activity first. The filter
+offers All, Private (including solo), Public and Open to join. An open-seat
+card shows names, career scores, settings and open seats, with no round or
+total columns. Other cards omit career scores. Joining ends at first start.
+
+Public games started with this version carry the live flag. Watch opens
+the current round without taking a seat, scheduling moves or changing the
+viewer's own room history. Older games already in progress retain their
+original privacy. Archived rounds remain member-only. A viewer can read the
+current move log, so hidden scores are a display choice.
+
+Visible viewers renew `sparkRooms/{code}/viewers/{uid}` every 45 seconds.
+Leaving removes the record when possible. After a disconnect, the viewer
+stops counting after 90 seconds. A qualifying timestamp is required to read
+the current round. Active presence uses Firestore writes and listener reads.
+Monitor usage before promoting rooms to large audiences.
+
+Chat uses separate `channels/players` and `channels/viewers` documents inside
+each room. Players need two human seats and an active room. The viewer chat
+button appears with two viewers, and posting requires another active viewer.
+Rules enforce role, identity, text length (240 characters) and append order,
+including removal of the oldest message at 30. Each chat keeps the latest
+30 messages across rounds. Listeners run only while the chat is open.
 
 The separate `sparkPublic/{code}` index contains the settings, seat count,
 start flag and activity timestamp. New public rooms also publish human seat
@@ -297,7 +316,7 @@ the room's opening bot level and keeps your name, scores and vote. The setting
 survives leaving, returning, refreshing and restarting. Each new round
 starts with manual control.
 
-The bottom row has Restart, automatic play, Total scores and Leave.
+The bottom row has Restart, automatic play, Chat when available, Total scores and Leave.
 Total scores ranks players using earlier rounds only. It is hidden in the
 first round and disabled when the displayed round ends.
 Each adaptive bot also shows its current level.
@@ -356,8 +375,8 @@ the room card. Accept joins the new round. Close leaves the results available an
 button until they join. The new round waits for all humans.
 
 Signed-in users with the code can read the lobby, including handles and Firebase
-user IDs. Six digits are guessable. Only room members can read started games
-and archives. Users may only list rooms where they are members. Rooms and
+user IDs. Six digits are guessable. Private games and archived rounds are member-only.
+Active viewers can read a live public round. Users may only list rooms where they are members. Rooms and
 archived rounds persist for reentry.
 
 Existing square rooms, including 12 × 12 games, keep their original settings.

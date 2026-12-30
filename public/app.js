@@ -1,14 +1,15 @@
-import {initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=33'
-import {moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=33'
-import {setupAnalytics,observeRound,settings} from './analytics.js?v=33'
-import {personalities,levelsFor,startingLevel} from './bots.js?v=33'
-import {avatar} from './portraits.js?v=33'
-import {isSolo,openSoloStore} from './solo.js?v=33'
+import {followAudience,postChat} from './community.js?v=34'
+import {initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=34'
+import {moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=34'
+import {setupAnalytics,observeRound,settings} from './analytics.js?v=34'
+import {personalities,levelsFor,startingLevel} from './bots.js?v=34'
+import {avatar} from './portraits.js?v=34'
+import {isSolo,openSoloStore} from './solo.js?v=34'
 
 let track=()=>{}, acceptNotice=()=>{}
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('brand') && location.search!=='?v=33') location.replace('/?v=33')
+if (!$('brand') && location.search!=='?v=34') location.replace('/?v=34')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#3478fa', Pink:'#ffaddf', Lime:'#aff16a'}
 
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''
@@ -65,9 +66,8 @@ function displayPlayer(el,id,entry) {
   showPhoto(el,entry.photo)
   const label=el.nextElementSibling
   if (!label?.classList.contains('player-label')) return
-  const points=id===uid?careerPoints():entry.totalScore
   const score=label.querySelector('.career-score')
-  score.textContent=Number.isSafeInteger(points)?String(points):'—'
+  if (score) score.textContent=Number.isSafeInteger(entry.totalScore)?String(entry.totalScore):'—'
   if (id!==uid && entry.name) label.querySelector('.card-name').textContent='@'+entry.name
 }
 
@@ -190,11 +190,30 @@ document.addEventListener('keydown',e=>{
     $('more').focus()
   }
 })
-// A room has a single history entry, even across restarts, rounds and reloads.
-// The entry immediately behind it always represents Main, including a quick game.
+// Hash URLs keep the offline shell and existing Main and Play links working.
+// The URL can select a screen, never a seat or a permission.
+const pageDialogs=['rules','profile','terms','privacy']
+function pageDialog(id) {
+  const dialog=$(id)
+  if (!dialog.open) dialog.showModal()
+  if (location.hash!=='#/'+id) {
+    const state=history.state??{}
+    history.pushState({...state,layers:[...(state.layers??[]),id]},'','#/'+id)
+  }
+}
+for (const id of pageDialogs) $(id).addEventListener('close',()=>{
+  if (!$(id).open && history.state?.layers?.at(-1)===id && location.hash==='#/'+id) history.back()
+})
+function openPage(id) {
+  if (id==='rules') showRules()
+  else if (id==='profile') $('account').click()
+  else pageDialog(id)
+}
+
 function playRoute() {
-  const hash='#/play/'+code
+  const hash='#/'+(watching?'watch':game?'play':'lobby')+'/'+code
   if (history.state?.dualityRoom) {
+    if (history.state.dualityRoom===code && history.state.layers?.length) return
     if (location.hash!==hash) history.replaceState({dualityRoom:code},'',hash)
     return
   }
@@ -202,14 +221,50 @@ function playRoute() {
   history.pushState({dualityRoom:code},'',hash)
 }
 
+function setupRoute(invite) {
+  const hash=invite?'#/join/'+invite:'#/create'
+  if (location.hash!==hash) history.pushState({setup:true},'',hash)
+}
+
+async function routeFromMain(hash) {
+  const page=hash.slice(2)
+  if (pageDialogs.includes(page)) return openPage(page)
+  if (page==='create') return configure()
+  const match=/^#\/(join|lobby|play|watch)\/(\d{6}|solo-\d{6}|[A-Z2-9]{10})$/.exec(hash)
+  if (!match) return home()
+  const [,kind,id]=match
+  if (!isSolo(id) && offline()) {
+    home()
+    return notice('Connect to open an online room.')
+  }
+  if (kind==='play' && (rooms.get(id)?.game || isSolo(id))) {
+    if (rooms.get(id)?.game && await send('open',{code:id})) return
+    home()
+    return notice('This game is unavailable.')
+  }
+  if (isSolo(id)) return home()
+  if (kind==='watch') return watchGame(id)
+  if (kind==='play') {
+    const current=session,requested=location.hash
+    try {
+      const card=await fs.getDoc(fs.doc(db,'sparkProfiles',uid,'cards',id))
+      if (current!==session || code || requested!==location.hash) return
+      if (!card.exists()) return watchGame(id)
+      if (await send('open',{code:id})) return
+    } catch {}
+    if (current===session && !code) {home();notice('Could not open that game.')}
+    return
+  }
+  preview(id)
+}
+
 async function goMain() {
   if (!profile || quickStart || leaving) return
   if (!code) return home()
-  if (!room || !await leaveRoom()) {
+  if ((!watching && !room) || !await leaveRoom()) {
     if (code) playRoute()
   }
 }
-
 $('brand').onclick=event=>{
   event.preventDefault()
   goMain()
@@ -217,19 +272,21 @@ $('brand').onclick=event=>{
 $('my-rooms').onclick=goMain
 window.addEventListener('popstate',async event=>{
   if (!profile) return
-  const target=event.state?.dualityRoom
-  if (target===code) return
-  if (!target) {
-    if (code || !$('rooms')) {
-      for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close()
-      await goMain()
-    }
+  const layers=event.state?.layers??[]
+  for (const id of pageDialogs) if (!layers.includes(id)) $(id).close()
+  if (layers.length) {
+    for (const id of layers) if (!$(id).open) openPage(id)
     return
   }
-  // Forward can resume an existing seat, but never joins a room or starts a round.
-  if (!code && rooms.get(target)?.game && await send('open',{code:target})) return
-  if (code) playRoute()
-  else history.replaceState(null,'','#/main')
+  if (code) {
+    if (event.state?.dualityRoom===code) return playRoute()
+    for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close()
+    return goMain()
+  }
+  if (location.hash==='#/main' && $('rooms')) return
+  if (event.state?.setup && $('config')) return
+  if (!location.hash) return home(true)
+  routeFromMain(location.hash)
 })
 
 function finishQuickStart() {
@@ -247,7 +304,7 @@ document.addEventListener('click',event=>{
   const link=event.target.closest('.text-link[aria-controls]')
   if (!link) return
   const dialog=$(link.getAttribute('aria-controls'))
-  dialog.showModal()
+  pageDialog(dialog.id)
   dialog.querySelector('.legal-body').scrollTop=0
 })
 
@@ -278,7 +335,7 @@ function showRules() {
   $('switch-room').hidden=!code
   $('switch-room').textContent=code?'Starting a new game leaves room '+code+'.':''
   if (!$('score-example').hasChildNodes()) renderExample()
-  $('rules').showModal()
+  pageDialog('rules')
   $('rules').scrollTop=0
   track('rules_opened')
   $('instructions').scrollTop=0
@@ -306,7 +363,7 @@ $('account').onclick=()=>{
   $('username').value=profile.name
   updatePoints()
   $('name-error').textContent=$('name-status').textContent=''
-  $('profile').showModal()
+  pageDialog('profile')
 }
 async function saveName() {
   clearTimeout(nameTimer)
@@ -354,6 +411,7 @@ function failure(err) {
   notice(err.code==='permission-denied'?'Access denied. Check the room or sign in again.':'Could not connect. Please try again.')
 }
 function disconnect() {
+  stopSocial()
   stopPublic()
   roomFilter='all'
   cancelFill()
@@ -449,6 +507,7 @@ async function loadSolo(current) {
 }
 
 function switchRoom(id,landing=false) {
+  stopSocial()
   stopPublic()
   cancelFill()
   stopPreview?.()
@@ -541,6 +600,7 @@ async function send(action,params={}) {
 // Keep a requested departure even if a move or a room transition is in flight.
 // Bind it to this session and round so a late response cannot exit a new game.
 async function leaveRoom() {
+  if (watching) {switchRoom(null);return true}
   if (leaving || !room) return
   const exit=leaving={code,round:room.round}
   const button=$('leave')
@@ -577,9 +637,18 @@ function loading() {
   },12000)
 }
 function recover(err) {
+  if (watching) {
+    switchRoom(null)
+    notice('Could not connect to this game.')
+    return
+  }
   finishQuickStart()
   if(err) console.error(err)
-  play.innerHTML='<section class="panel"><p>Could not load the game.</p><button class="primary">Retry</button><button id="fallback">Play offline</button></section>'
+  play.innerHTML=`<section class="panel">
+    <p>${code && !isSolo(code)?'Could not connect to this room.':'Could not load the game.'}</p>
+    <button class="primary">Retry</button>
+    <button id="fallback">Open offline solo games</button>
+  </section>`
   $('fallback').onclick=()=>location.replace('/?offline=1')
   play.querySelector('button').onclick=()=>location.reload()
 }
@@ -625,7 +694,7 @@ const shownInvites=new Set()
 let invitation=null
 function updateInvitation() {
   const dialog=$('rematch')
-  const active=code && game?.over && !leaving
+  const active=code && !watching && game?.over && !leaving
   // A rematch can arrive while another player is reviewing the last round.
   // Keep the original board on screen, even when the invitation is closed.
   if (dialog.open) {
@@ -742,7 +811,6 @@ function updatePoints() {
   }
   $('points').textContent=label
   if ($('career')) $('career').textContent=label
-  for (const el of document.querySelectorAll('.score-row.self .career-score')) el.textContent=total
 }
 
 // Each archived log is fetched and replayed once per session, never per bot move.
@@ -875,7 +943,21 @@ function firstScreen(fromGuest) {
     if (sessionStorage.getItem(seen)) landing=false
     sessionStorage.setItem(seen,'yes')
   } catch {}
-  switchRoom(resume?saved:profile.room,landing)
+  const hash=location.hash
+  const overlay=pageDialogs.includes(hash.slice(2))?hash.slice(2):null
+  if (resume || profile.room) {
+    if (overlay) history.replaceState({dualityRoom:resume?saved:profile.room},'','#/play/'+(resume?saved:profile.room))
+    switchRoom(resume?saved:profile.room)
+    if (overlay) openPage(overlay)
+    return
+  }
+  if (hash && hash!=='#/main') {
+    history.replaceState(null,'','#/main')
+    if (hash.startsWith('#/watch/') || hash.startsWith('#/play/')) return routeFromMain(hash)
+    switchRoom(null)
+    return routeFromMain(hash)
+  }
+  switchRoom(null,landing)
 }
 
 function signIn(user,fromGuest) {
@@ -931,7 +1013,7 @@ const boardLabel=({shape='square',size=defaultSize(shape),expanding})=>expanding
   (shape==='square'?'Infinite square':'Infinite honeycomb'):shape==='square'?`${size} × ${size}`:`Honeycomb ${size} × ${size}`
 const roomSettings=room=>`${boardLabel(room)} · ${goal(room.target)} · ${captureRule(room.captureMode)} · ${room.hidden?'Hidden scores':'Live scores'}${room.capacity>room.players.length?' · Adaptive bots':''}${directionRule(room)}`
 
-function cardRow({id,color,name,anonymousSeat=false,auto=false,open=false,points='—',total='—'}) {
+function cardRow({id,color,name,anonymousSeat=false,career=false,auto=false,open=false,points='—',total='—'}) {
   const self=id===uid
   const label=self?'You':name?'@'+name:(id || anonymousSeat)?'Player':
     color?personalities[color].name:open?'Open seat':'Bot'
@@ -940,8 +1022,8 @@ function cardRow({id,color,name,anonymousSeat=false,auto=false,open=false,points
   return `<span class="score-row${self?' self':''}${open?' open':''}">
     <span>${face}<span class="player-label">
       <span><span class="card-name">${label}</span>${auto?' · auto':''}</span>
-      ${id?`<span class="career-score" title="Career points">—</span>`:''}
-    </span></span><span>${points}</span><b>${total}</b>
+      ${career && id?`<span class="career-score" title="Career points">—</span>`:''}
+    </span></span>${career || open?'':`<span>${points}</span><b>${total}</b>`}
   </span>`
 }
 
@@ -950,13 +1032,14 @@ function cardContents(entry) {
   const room=listing?entry.doc:entry.room
   const hex=room.shape==='honeycomb'
   const shapeIcon=hex?'<path d="M6 3h12l5 9-5 9H6l-5-9Z"/>':'<rect x="3" y="3" width="18" height="18" rx="2"/>'
+  const joinable=listing && !room.started && room.seats<room.capacity
   let rows
   if (listing) {
     const players=Object.entries(room.picks??{})
     rows=Array.from({length:room.capacity},(_,index)=>{
       if (index<room.seats) {
         const [id,color]=players[index]??[]
-        return cardRow({id,color,anonymousSeat:!id})
+        return cardRow({id,color,anonymousSeat:!id,career:joinable})
       }
       return cardRow({open:!room.started,color:room.bots?.[index-room.seats]})
     })
@@ -971,8 +1054,8 @@ function cardContents(entry) {
   }
   const bots=listing?room.started && room.capacity>room.seats:game.bots.size
   const round=room.started && room.round==null?'Round':'Round '+((room.round??0)+1)
-  return `<span class="card-table">
-    <span class="score-row headings"><span>Player</span><span>${round}</span><span>Total</span></span>
+  return `<span class="card-table${joinable?' unstarted':''}">
+    <span class="score-row headings"><span>Player</span>${joinable?'':`<span>${round}</span><span>Total</span>`}</span>
     ${rows.join('')}
   </span>
   <span class="room-settings">
@@ -1041,7 +1124,8 @@ function updateCards(changed) {
     const {doc,listing}=entry
     if (listing && doc.started && (!doc.picks || doc.picks[uid]) && moreRooms && !rooms.has(id)) directory?.watchIfMember(id)
     const joinable=listing && !doc.started && doc.seats<doc.capacity
-    const kind=listing?(joinable?'join':'summary'):'member'
+    const watchable=listing && doc.live && doc.started && !doc.picks?.[uid]
+    const kind=listing?(joinable?'join':watchable?'watch':'summary'):'member'
     let card=$('card-'+id)
     if (card && card.dataset.kind!==kind) {
       card.remove()
@@ -1055,10 +1139,11 @@ function updateCards(changed) {
       card.dataset.room=id
       card.dataset.kind=kind
       card.innerHTML=`<span class="card-header"><b>${isSolo(id)?'Solo · '+id.slice(5):'Room '+id}</b>
-        ${joinable?'<span class="join-seat">Join</span>':'<small></small>'}</span>
+        ${joinable || watchable?`<span class="join-seat">${joinable?'Join':'Watch'}</span>`:'<small></small>'}</span>
         <span class="stats"></span>`
       if (isSolo(id)) card.title='Saved on this device'
       if (joinable) card.onclick=()=>preview(id,true)
+      else if (watchable) card.onclick=()=>watchGame(id)
       else if (!listing) card.onclick=()=>send('open',{code:id})
       list.append(card)
     }
@@ -1066,7 +1151,7 @@ function updateCards(changed) {
     if (listing) {
       if (card.listing===doc) continue
       card.listing=doc
-      if (!joinable) card.querySelector('small').textContent=doc.started?'Started':'Full'
+      if (!joinable && !watchable) card.querySelector('small').textContent=doc.started?'Started':'Full'
       card.querySelector('.stats').innerHTML=cardContents(entry)
       continue
     }
@@ -1139,7 +1224,10 @@ function home(landing=false) {
       <button hidden id="load-more" aria-controls="rooms">Load 5 more</button>`}
   </section>`
   if ($('learn')) $('learn').onclick=showRules
-  if ($('browse')) $('browse').onclick=()=>home()
+  if ($('browse')) $('browse').onclick=()=>{
+    history.pushState(null,'','#/main')
+    home()
+  }
   if (!landing) {
     showIdentity()
     roomLimit=5
@@ -1252,6 +1340,7 @@ function setupBoard(fields) {
 
 let lastDefault
 function configure(invite,options,previous,settings) {
+  setupRoute(invite)
   stopPublic()
   if (!invite) {
     stopPreview?.()
@@ -1319,7 +1408,7 @@ function configure(invite,options,previous,settings) {
     </form></section>`
   renderAgreement()
   displayPortraits()
-  $('back').onclick=()=>home()
+  $('back').onclick=()=>history.state?.setup?history.back():home()
   const fields=$('config').elements
   if(!invite) {
     networkControls()
@@ -1356,7 +1445,7 @@ function lobby(doc) {
       return p?`<div>${portrait(p.uid,p.color)}<span class="roster-name">@${p.name}</span> ${i===0?'<small>Host</small>':''}</div>`:'<div class="open"><i></i>Open seat</div>'
     }).join('')}</div>
     ${doc.roles?'':host?'<button class="primary" id="start">Start game</button>':'<p>Waiting for @'+room.players[0].name+'</p>'}
-    ${host && !doc.roles && doc.players.length===1?`<p class="solo-hint">${doc.isPublic?'Starting alone removes the public listing and plays privately on this device.':'Start alone to play bots on this device.'}</p>`:''}
+    ${host && !doc.roles && doc.players.length===1?`<p class="solo-hint">${doc.isPublic?'Your game stays public when you play with bots.':'Start alone to play bots on this device.'}</p>`:''}
     <button id="leave">Leave room</button>
   </section>`
   displayPortraits()
@@ -1364,7 +1453,7 @@ function lobby(doc) {
     try { await navigator.clipboard.writeText(code); notice('Code copied') }
     catch { prompt('Copy room code',code) }
   }
-  if ($('start')) $('start').onclick=()=>send('start',{localIfAlone:true})
+  if ($('start')) $('start').onclick=()=>send('start',{localIfAlone:!doc.isPublic})
   $('leave').onclick=leaveRoom
 }
 
@@ -1379,7 +1468,7 @@ function wheel(me,points,winners,match=game,round=room.round+1,nameFor=playerNam
   const step=2*Math.PI/seats.length
   const origin=seats.indexOf(me)
   const playing=!over && !paused(match)
-  const prior=round>1 ? roomTotals(rooms.get(code).history,round-1) : null
+  const prior=round>1 && !watching ? roomTotals(rooms.get(code).history,round-1) : null
   const rim=match===game?'wheel-rim':'example-rim'
   const angleFor=i=>Math.PI/2+(i-origin)*step
   return `<svg class="wheel" viewBox="-217 -115 434 230" aria-label="${over?'Review scores':'Turn order'}">
@@ -1397,7 +1486,7 @@ function wheel(me,points,winners,match=game,round=room.round+1,nameFor=playerNam
       const polar=(r,a)=>[r*Math.cos(a),r*Math.sin(a)].join(' ')
       const a=angle-step/2,b=angle+step/2
       const arc=`M${polar(75,a)} A75 75 0 0 1 ${polar(75,b)} L${polar(30,b)} A30 30 0 0 0 ${polar(30,a)}Z`
-      const name=color===me?'You':nameFor(color)
+      const name=color===me && !(watching && match===game)?'You':nameFor(color)
       const bot=match.bots?.has(color)
       const face=bot?avatar(color,palette[color]):''
       const total=prior?`(${prior[color]>0?'+':''}${prior[color]})`:''
@@ -1635,12 +1724,130 @@ function positionBoard(view,me) {
   view.pan(game,me)
 }
 
+let watching=false,stopAudience,viewers=[],chatSession
+
+function closeChat() {
+  chatSession?.stop()
+  chatSession=null
+  $('chat').close()
+  $('messages').replaceChildren()
+  $('message').value=''
+  $('chat-error').textContent=''
+  $('send-chat').disabled=false
+}
+$('chat').onclose=()=>{if (!$('chat').open) closeChat()}
+
+function stopSocial() {
+  closeChat()
+  stopAudience?.()
+  stopAudience=null
+  viewers=[]
+  watching=false
+}
+
+function displayAudience(ids) {
+  viewers=ids
+  const eye=$('audience')
+  if (eye) {
+    eye.hidden=!ids.length
+    eye.querySelector('span').textContent=ids.length
+    eye.setAttribute('aria-label',ids.length+(ids.length===1?' viewer':' viewers'))
+  }
+  const allowed=watching?ids.includes(uid) && ids.length>1:room?.players.length>=2
+  if ($('open-chat')) $('open-chat').hidden=!allowed
+  if (!allowed && chatSession) closeChat()
+}
+
+function openChat() {
+  if (chatSession || $('open-chat').hidden || !code || offline()) {
+    if (offline()) notice('Connect to use chat.')
+    return
+  }
+  const group=watching?'viewers':'players'
+  const ref=fs.doc(db,'sparkRooms',code,'channels',group)
+  $('chat-title').textContent=watching?'Viewer chat':'Player chat'
+  const log=$('messages')
+  log.textContent='Loading messages…'
+  const current=chatSession={ref,stop:()=>{}}
+  $('chat').showModal()
+  current.stop=fs.onSnapshot(ref,{includeMetadataChanges:true},snap=>{
+    if (current!==chatSession || snap.metadata.fromCache || snap.metadata.hasPendingWrites) return
+    const messages=snap.data()?.messages??[]
+    const follow=log.scrollHeight-log.scrollTop-log.clientHeight<50
+    log.replaceChildren()
+    if (!messages.length) log.textContent='No messages yet.'
+    for (const msg of messages) {
+      const item=document.createElement('p')
+      const author=document.createElement('b')
+      author.textContent=msg.uid===uid?'You':'@'+msg.name
+      item.classList.toggle('mine',msg.uid===uid)
+      item.append(author,document.createTextNode(msg.text))
+      log.append(item)
+    }
+    if (follow) log.scrollTop=log.scrollHeight
+  },()=>{
+    if (current!==chatSession) return
+    closeChat()
+    notice('Chat is unavailable.')
+  })
+}
+
+$('chat-form').onsubmit=async event=>{
+  event.preventDefault()
+  const current=chatSession
+  const input=$('message'),button=$('send-chat')
+  const text=input.value.trim()
+  const peer=watching?viewers.find(id=>id!==uid):null
+  if (!current || !text || button.disabled || (watching && !peer)) return
+  button.disabled=true
+  $('chat-error').textContent=''
+  try {
+    await postChat(fs,current.ref,uid,profile.name,text,peer)
+    if (current!==chatSession) return
+    if (input.value.trim()===text) input.value=''
+    $('messages').scrollTop=$('messages').scrollHeight
+    input.focus()
+  } catch {
+    if (current===chatSession) $('chat-error').textContent='Message not sent. Wait a moment and try again.'
+  } finally {
+    if (current===chatSession) button.disabled=false
+  }
+}
+
+function watchGame(id) {
+  if (code || profile.room || busy || leaving || offline()) return
+  stopPreview?.()
+  stopPreview=null
+  stopPublic()
+  code=id
+  watching=true
+  playRoute()
+  loading()
+  const current=session
+  const valid=()=>current===session && watching && code===id
+  stopAudience=followAudience(fs,db,id,uid,true,displayAudience,doc=>{
+    if (!valid()) return
+    const next=replay(doc)
+    const finished=game && !game.over && next.game.over && room.round===next.room.round
+    const animate=room?.revision!==next.room.revision
+    if (room?.round!==next.room.round || !next.game.over) reviewed=null
+    room=next.room
+    game=next.game
+    draw(animate,finished)
+    displayPortraits()
+  },()=>{
+    if (!valid()) return
+    switchRoom(null)
+    notice('This game is unavailable to watch.')
+  })
+}
+
 function draw(animate=false,finishedNow=false) {
   const {seats,turn,over,board,lastMove}=game
-  const me=room.players.find(p=>p.uid===uid).color
+  const me=watching?seats[0]:room.players.find(p=>p.uid===uid).color
   const points=scores(game)
   const auto=game.auto.has(me)
-  const {sources,destinations}=boardActions(!filling && seats[turn]===me && !auto?moves(game):[],selected)
+  const {sources,destinations}=boardActions(!watching && !filling && seats[turn]===me && !auto?moves(game):[],selected)
   const waiting=paused(game)
   $('room-number').textContent=isSolo(code)?'/ Solo':'/ '+code
   const winners=winnerColors(game,points)
@@ -1654,6 +1861,12 @@ function draw(animate=false,finishedNow=false) {
         <div class="board-area"><div id="position"></div></div>
         <div class="match-actions">
           <div id="turn-actions"></div>
+          <button id="open-chat" hidden title="Chat" aria-label="Chat" aria-haspopup="dialog" aria-controls="chat">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+              <path d="M20 14a4 4 0 0 1-4 4h-6l-6 4v-5a4 4 0 0 1-2-3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4Z" transform="translate(1 0)"/>
+              <path d="M8 9h8m-8 4h5"/>
+            </svg>
+          </button>
           <button id="show-totals" title="Total scores" aria-label="Total scores" aria-haspopup="dialog" aria-controls="totals">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <path d="M3 20h18M4 16V9h4v7m2 0V4h4v12m2 0v-5h4v5"/>
@@ -1668,18 +1881,25 @@ function draw(animate=false,finishedNow=false) {
       </div>
     </section>`
     $('leave').onclick=leaveRoom
+    $('open-chat').onclick=openChat
     $('show-totals').onclick=()=>{
-      if (!room.round || game.over) return
+      if (watching || !room.round || game.over) return
       renderTotals()
       $('totals').showModal()
     }
   }
-  $('show-totals').hidden=room.round===0
+  $('show-totals').hidden=watching || room.round===0
   $('show-totals').disabled=over
   if (!room.round || over) $('totals').close()
   else if ($('totals').open) renderTotals()
   $('turn-order').innerHTML=wheel(me,points,winners)
-  play.querySelector('.conditions').innerHTML=`<span>${goal(room.target)}</span><span>${captureRule(room.captureMode)}${directionRule(room)}</span>`
+  play.querySelector('.conditions').innerHTML=`<span>${goal(room.target)}</span>
+    <span id="audience" hidden><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M1 12Q12 -3 23 12Q12 27 1 12Z"/><circle cx="12" cy="12" r="3.5"/></svg><span></span></span>
+    <span>${captureRule(room.captureMode)}${directionRule(room)}</span>`
+  if (!watching && !stopAudience && rooms.get(code)?.doc.live) {
+    stopAudience=followAudience(fs,db,code,uid,false,displayAudience,null,()=>displayAudience([]))
+  }
+  displayAudience(viewers)
   $('position').innerHTML=`${boardView(game,(i,position,coordinate)=>{
     const cell=board[i]
     const move=destinations.get(i)
@@ -1695,16 +1915,17 @@ function draw(animate=false,finishedNow=false) {
     return `<button ${position} class="cell ${state}${cell.length===2?' full':''}${eliminated?' eliminated':''}${last?' last':''}${last&&animate?' pulse':''}" aria-label="${label}"
       ${source?`aria-pressed="${selected===i}"`:move?'':'disabled'}>${token(top)}</button>`
   })}
-  ${game.vote?restartVote(game.vote):waiting?`<div class="waiting" role="status"><small>Paused</small>Waiting for ${waitingFor(game).map(playerName).join(', ')}</div>`:''}`
+  ${game.vote && !watching?restartVote(game.vote):waiting?`<div class="waiting" role="status"><small>Paused</small>Waiting for ${waitingFor(game).map(playerName).join(', ')}</div>`:''}`
   positionBoard($('position'),me)
   play.querySelectorAll('.board button').forEach((btn,i)=>btn.onclick=()=>{
-    if (busy) return
+    if (watching || busy) return
     const move=destinations.get(i)
     if (move) return send('move',{revision:room.revision,...move})
     if (!sources.has(i)) return
     selected=selected===i?null:i
     draw()
   })
+  if (watching) $('turn-actions').innerHTML='<span class="watching">Watching</span>'
   if (over) {
     for (const slice of play.querySelectorAll('.slice')) {
       const toggle=()=>reviewScore(reviewed===slice.dataset.color?null:slice.dataset.color)
@@ -1716,7 +1937,7 @@ function draw(animate=false,finishedNow=false) {
       }
     }
     if (reviewed) reviewScore(reviewed)
-    if (!$('again')) {
+    if (!watching && !$('again')) {
       $('turn-actions').innerHTML='<button class="primary" id="again"></button>'
     }
     if (finishedNow) {
@@ -1724,11 +1945,13 @@ function draw(animate=false,finishedNow=false) {
       const result=$('result')
       result.onanimationend=()=>result.remove()
     }
+    if (watching) return
     nextRoundLabel($('again'),rooms.get(code).requester)
     $('again').onclick=()=>send('again')
   }
   else {
     $('result')?.remove()
+    if (watching) return
     if (!$('restart')) {
       $('turn-actions').innerHTML=`<button id="restart" aria-label="Restart" title="Restart">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

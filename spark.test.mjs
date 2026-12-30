@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {roomDirectory,commands,replay,automatic,botDelay,defaultName,guestName,cardSeats,roomCards,roomTotals,standings,finalScores,readRound,rematchRequester,retiredHexagon,removeRetiredRoom} from './public/spark.js'
+import {audienceIds,postChat} from './public/community.js'
 import {scores,moves,paused} from './public/game.js'
 
 test('bot delay drops by 200 ms each round until it reaches 400 ms',()=>{
@@ -683,4 +684,26 @@ test('a pre-join cache snapshot cannot unsubscribe the waiting room',()=>{
   emit(['host'],false)
   assert.equal(stops,1)
   directory.stop()
+})
+
+test('viewer counts expire even when the browser disappears without a delete',()=>{
+  const now=1000000
+  const viewer=(id,age)=>({id,data:()=>({seen:{toMillis:()=>now-age}})})
+  const docs=[viewer('present',40000),viewer('leaving',89999),viewer('stale',90000)]
+  assert.deepEqual(audienceIds(docs,now),['present','leaving'])
+  assert.deepEqual(audienceIds(docs,now+1),['present'])
+  assert.deepEqual(audienceIds(docs,now+50000),[])
+})
+
+test('chat trims each channel independently and preserves the latest 30 in order',async()=>{
+  const {fs,read}=memory()
+  fs.serverTimestamp=()=>123
+  await postChat(fs,'channels/viewers','guest','guest',' Hi ','friend')
+  for (let i=0;i<34;i++) await postChat(fs,'channels/players','host','host',String(i))
+  const players=await read('channels','players')
+  assert.equal(players.messages.length,30)
+  assert.deepEqual(players.messages.map(m=>m.text),Array.from({length:30},(_,i)=>String(i+4)))
+  assert.equal(players.peer,null)
+  assert.deepEqual(await read('channels','viewers'),{
+    messages:[{uid:'guest',name:'guest',text:'Hi'}],peer:'friend',at:123})
 })

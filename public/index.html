@@ -3,9 +3,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Duality</title>
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=33">
-<link rel="stylesheet" href="style.css?v=33">
-<link rel="preload" href="landing.webp?v=33" as="image">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=34">
+<link rel="stylesheet" href="style.css?v=34">
+<link rel="preload" href="landing.webp?v=34" as="image">
 <body>
 <section id="app">
   <header>
@@ -16,6 +16,10 @@
       <rect x="22" y="22" width="16" height="16" rx="5" fill="#b699ff"/>
     </svg>Duality <span id="room-number"></span></strong></a>
     <div id="actions">
+      <a id="donate" href="https://ko-fi.com/marioandreschalita12334" target="_blank" rel="noopener noreferrer" aria-label="Donate on Ko-fi" title="Donate on Ko-fi">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M12 21 3.4 12.6C-2 7.2 5.6-.9 12 5.5 18.4-.9 26 7.2 20.6 12.6Z"/></svg>
+        <span>Donate</span>
+      </a>
       <button id="register" hidden title="Sign up or sign in with Google">Sign Up</button>
       <button id="more" aria-label="Menu" aria-expanded="false" aria-controls="menu">
         <svg width="6" height="24" fill="currentColor" aria-hidden="true"><circle cx="3" cy="4" r="2"/><circle cx="3" cy="12" r="2"/><circle cx="3" cy="20" r="2"/></svg>
@@ -42,9 +46,9 @@
     <div class="legal-body" tabindex="0">
       <p>These terms cover playing Duality as a guest or with a Google account. By playing, you agree to follow them.</p>
       <h3>Playing with others</h3>
-      <p>Play fairly. Don’t harass people, impersonate another player, manipulate scores, exploit bugs or interfere with the service. You can use Duality’s built-in bots and automatic play.</p>
+      <p>Play fairly. Don’t harass people, impersonate another player, manipulate scores, exploit bugs or interfere with the service. Keep chat respectful. Don’t post private information or spam. You can use Duality’s built-in bots and automatic play.</p>
       <h3>Your profile and rooms</h3>
-      <p>Choose a name and picture you have permission to use. Keep personal details out of your public profile. Keep your room private to play by invitation and share its code only with people you want to invite. Selecting Make Public lets anyone see the room roster and career scores and join an open seat before play starts. Anyone who guesses the code may be able to enter an open lobby.</p>
+      <p>Choose a name and picture you have permission to use. Keep personal details out of your public profile. Keep your room private to play by invitation and share its code only with people you want to invite. Selecting Make Public lets anyone see the roster, see career scores while seats are open, join before the first game starts or watch after it starts. Anyone who guesses the code may be able to enter an open lobby.</p>
       <h3>Keeping your progress</h3>
       <p>Your guest profile depends on this browser. Clearing site data or switching to an existing Google account can make your guest history inaccessible. Link a new Google account to keep your online progress across devices. Solo boards and moves remain on this device. Your career score syncs with your profile.</p>
       <h3>Availability</h3>
@@ -67,10 +71,14 @@
       <h3>Guest and Google accounts</h3>
       <p>When you visit, Firebase creates or restores a sign-in session. Guests get an account ID and a generated name. If you choose Google sign-in, Firebase receives your Google account details. Duality may use the part of your email before the @ sign as your player name and show your Google photo. You can change both in My profile.</p>
       <h3>What other players can see</h3>
-      <p>Players in your room see names, colors, pictures, career scores, moves and results. People with a room code can see lobby details, including player names, account IDs and starting difficulty levels, before the game starts. Signed-in players, including guests, can look up a player’s name, picture and career score if they know the account ID.</p>
-      <p>Public rooms appear on Main for all players, including guests. The listing shows the room code, game settings, seat count, activity time and whether play has started. New public listings also share seat colors and account IDs to show player names, pictures and career scores. The public listing stays visible after play starts. Only participants can access the board, moves, round scores and room totals. Starting alone removes the listing and creates a private solo game.</p>
+      <p>Players in your room see names, colors, pictures, moves and results. People with a room code can see lobby details, including player names, account IDs and starting difficulty levels, before the game starts. Signed-in players, including guests, can look up a player’s name, picture and career score if they know the account ID.</p>
+      <p>Public rooms appear on Main for all players, including guests. The listing shows the room code, game settings, seat count, activity time and whether play has started. Listings can include seat colors and account IDs to show names, pictures and career scores. Public games started with live viewing enabled stay online even with just one human. Viewers can read the current round, including moves, player details and results. Hiding scores changes their display, but scores can be calculated from the board. Archived rounds are for participants only.</p>
+      <h3>Viewers and chat</h3>
+      <p>Duality uses account IDs and activity timestamps to count viewers. These records may be visible to others in that room. Inactive viewers stop counting after 90 seconds. Players and viewers have separate chats. Firebase keeps up to 30 recent messages per chat, including names and account IDs. Later participants in the same chat can see those messages. Avoid posting personal details.</p>
+      <h3>Donations</h3>
+      <p>Donate opens Ko-fi in a new tab. Ko-fi and its payment providers handle the payment. Duality does not receive card details.</p>
       <h3>Saved games and browser storage</h3>
-      <p>Firebase stores your profile and online rooms, including their members, settings, moves and scores. Online rooms and results can remain after you leave. Solo boards and moves stay in this browser. To keep your career score up to date, your private profile stores the total, a random browser ID, and the combined solo points and number of completed rounds for that browser. Offline results count when you reconnect. Your combined score determines a difficulty level from 1 to 5. Online lobbies share this level. Room cards show your career score under your player name. Duality caches game files and remembers your last player ID and a score summary for offline play. Clearing site data deletes local games. Your browser stores sign-in information, session state, whether you accepted the current terms and your analytics choice. Clearing site data can disconnect a guest account and does not delete saved games from Firebase.</p>
+      <p>Firebase stores your profile and online rooms, including their members, settings, moves and scores. Online rooms and results can remain after you leave. Solo boards and moves stay in this browser. To keep your career score up to date, your private profile stores the total, a random browser ID, and the combined solo points and number of completed rounds for that browser. Offline results count when you reconnect. Your combined score determines a difficulty level from 1 to 5. Online lobbies share this level. Only public room cards with open seats display career scores. Duality caches game files and remembers your last player ID and a score summary for offline play. Clearing site data deletes local games. Your browser stores sign-in information, session state, whether you accepted the current terms and your analytics choice. Clearing site data can disconnect a guest account and does not delete saved games from Firebase.</p>
       <h3>Google Analytics</h3>
       <p>With your permission, Google Analytics uses cookies and browser identifiers to report visits, device information, approximate location and game events such as starts, finishes and rematches. We use this to understand how people play and improve Duality. Our game events omit names, email addresses, player IDs and room codes.</p>
       <h3>Your choices</h3>
@@ -106,6 +114,16 @@
       <div id="name-status" role="status"></div>
     </form>
     <p id="points"></p>
+  </dialog>
+  <dialog id="chat" aria-labelledby="chat-title">
+    <form method="dialog"><button aria-label="Close chat">×</button></form>
+    <h2 id="chat-title">Chat</h2>
+    <div id="messages" role="log" aria-live="polite" aria-label="Recent messages" tabindex="0"></div>
+    <form id="chat-form">
+      <input id="message" maxlength="240" required autocomplete="off" placeholder="Message" aria-label="Message">
+      <button type="submit" id="send-chat">Send</button>
+    </form>
+    <p id="chat-error" role="status"></p>
   </dialog>
   <dialog id="totals" aria-labelledby="totals-title">
     <form method="dialog"><button aria-label="Close">×</button></form>
@@ -173,6 +191,6 @@
   </dialog>
 </section>
 <div id="notice" role="alert"></div>
-<script type="module" src="app.js?v=33"></script>
+<script type="module" src="app.js?v=34"></script>
 </body>
 </html>

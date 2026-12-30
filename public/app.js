@@ -1,15 +1,15 @@
-import {followAudience,postChat} from './community.js?v=34'
-import {initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=34'
-import {moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=34'
-import {setupAnalytics,observeRound,settings} from './analytics.js?v=34'
-import {personalities,levelsFor,startingLevel} from './bots.js?v=34'
-import {avatar} from './portraits.js?v=34'
-import {isSolo,openSoloStore} from './solo.js?v=34'
+import {followAudience,postChat,chatBadge,isCommentOwner,submitComment} from './community.js?v=35'
+import {initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=35'
+import {moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=35'
+import {setupAnalytics,observeRound,settings} from './analytics.js?v=35'
+import {personalities,levelsFor,startingLevel} from './bots.js?v=35'
+import {avatar} from './portraits.js?v=35'
+import {isSolo,openSoloStore} from './solo.js?v=35'
 
 let track=()=>{}, acceptNotice=()=>{}
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('brand') && location.search!=='?v=34') location.replace('/?v=34')
+if (!$('brand') && location.search!=='?v=35') location.replace('/?v=35')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#3478fa', Pink:'#ffaddf', Lime:'#aff16a'}
 
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''
@@ -175,6 +175,171 @@ $('photo-file').onchange=e=>{
 $('remove-photo').onclick=()=>savePhoto(null)
 $('google-photo').onclick=()=>savePhoto(googlePicture)
 
+function badge(button,active,label) {
+  if (!button) return
+  button.classList.toggle('has-unread',active)
+  button.setAttribute('aria-label',label)
+}
+
+let owner=false,stopUnread,inbox,posting=false
+function commentBadge(active) {
+  badge($('more'),active,active?'Menu, unread comments':'Menu')
+  badge($('feedback'),active,active?'Read comments, new feedback':$('feedback').textContent)
+}
+
+function commentAccount(user) {
+  stopUnread?.()
+  stopUnread=null
+  stopInbox()
+  $('comments').close()
+  $('comment-text').value=''
+  $('comment-text').readOnly=false
+  $('comment-status').textContent=''
+  posting=false
+  owner=isCommentOwner(user)
+  $('feedback').textContent=owner?'Read comments':'Leave a comment'
+  commentBadge(false)
+  if (!owner) return
+  const current=session
+  const query=fs.query(fs.collection(db,'sparkComments'),fs.where('unread','==',true),fs.limit(1))
+  stopUnread=fs.onSnapshot(query,{includeMetadataChanges:true},snap=>{
+    if (current===session && owner && !snap.metadata.fromCache) commentBadge(snap.size>0)
+  },err=>console.warn('Comment notifications unavailable',err.code))
+}
+
+function stopInbox() {
+  inbox?.stop()
+  inbox?.observer.disconnect()
+  inbox=null
+  $('comment-list').replaceChildren()
+  $('older-comments').hidden=true
+}
+
+function readComments() {
+  stopInbox()
+  const list=$('comment-list'),more=$('older-comments'),status=$('comment-status')
+  const query=fs.query(fs.collection(db,'sparkComments'),fs.orderBy('at','desc'))
+  const current=inbox={stop:()=>{},items:new Set(),visible:new Set()}
+  let cursor
+  function markRead() {
+    if (inbox!==current || document.hidden || !$('comments').open) return
+    for (const item of current.visible) {
+      current.observer.unobserve(item)
+      current.visible.delete(item)
+      fs.updateDoc(item.commentRef,{unread:false}).catch(()=>{
+        if (inbox===current) status.textContent='Could not mark a comment as read. Reopen to retry.'
+      })
+    }
+  }
+  current.markRead=markRead
+  current.observer=new IntersectionObserver(entries=>{
+    for (const entry of entries) {
+      if (entry.isIntersecting && entry.intersectionRatio>0) current.visible.add(entry.target)
+      else current.visible.delete(entry.target)
+    }
+    markRead()
+  },{root:list,threshold:[0,0.01]})
+
+  function showPage(snap,older=false) {
+    if (inbox!==current) return
+    // Keep older pages in place as new comments arrive at the top.
+    const nodes=[]
+    for (const doc of snap.docs) {
+      if (current.items.has(doc.id)) continue
+      const {name,text,at,unread}=doc.data()
+      const row=document.createElement('article')
+      const head=document.createElement('div')
+      const author=document.createElement('b')
+      const time=document.createElement('time')
+      const body=document.createElement('p')
+      const date=new Date(at.toMillis())
+      author.textContent='@'+name
+      time.dateTime=date.toISOString()
+      time.textContent=date.toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})
+      body.textContent=text
+      head.append(author,time)
+      row.append(head,body)
+      nodes.push(row)
+      current.items.add(doc.id)
+      if (unread) {
+        row.commentRef=doc.ref
+        current.observer.observe(row)
+      }
+    }
+    if (older) list.append(...nodes)
+    else if (nodes.length) list.prepend(...nodes)
+    if (!cursor || older) {
+      cursor=snap.docs.at(-1)
+      more.hidden=snap.size<10
+    }
+    status.textContent=current.items.size?'':'No comments yet.'
+  }
+  status.textContent='Loading comments…'
+  more.disabled=false
+  current.stop=fs.onSnapshot(fs.query(query,fs.limit(10)),{includeMetadataChanges:true},snap=>{
+    if (!snap.metadata.fromCache && !snap.metadata.hasPendingWrites) showPage(snap)
+  },()=>{
+    if (inbox!==current) return
+    stopInbox()
+    status.textContent='Unable to load comments. Check your account and connection.'
+  })
+  more.onclick=async()=>{
+    more.disabled=true
+    try {
+      showPage(await fs.getDocsFromServer(fs.query(query,fs.startAfter(cursor),fs.limit(10))),true)
+    } catch {
+      if (inbox===current) status.textContent='Could not load older comments. Try again.'
+    } finally {
+      if (inbox===current) more.disabled=false
+    }
+  }
+}
+
+function updateCommentForm() {
+  const text=$('comment-text').value
+  $('comment-length').textContent=text.length+' / 1000'
+  $('comment-send').disabled=posting || !text.trim() || offline()
+}
+function openComments() {
+  $('comments-title').textContent=$('feedback').textContent
+  $('comment-form').hidden=owner
+  $('inbox').hidden=!owner
+  $('comment-status').textContent=offline()?'Connect to the internet to use comments.':''
+  pageDialog('comments')
+  if (owner && !offline()) readComments()
+  else updateCommentForm()
+}
+$('feedback').onclick=openComments
+$('comments').addEventListener('close',()=>{if (!$('comments').open) stopInbox()})
+document.addEventListener('visibilitychange',()=>inbox?.markRead())
+$('comment-text').oninput=updateCommentForm
+$('comment-form').onsubmit=async event=>{
+  event.preventDefault()
+  const input=$('comment-text'),status=$('comment-status')
+  const text=input.value.trim(),current=session
+  if (owner || posting || !profile || !text || text.length>1000) return
+  if (offline()) {status.textContent='Connect to send your comment.';return}
+  posting=true
+  input.readOnly=true
+  updateCommentForm()
+  status.textContent='Sending…'
+  try {
+    await submitComment(fs,db,uid,profile.name,text)
+    if (current!==session) return
+    input.value=''
+    $('comments').close()
+    notice('Comment sent. Thank you!')
+  } catch {
+    if (current===session) status.textContent='Could not send. Wait 10 seconds and try again.'
+  } finally {
+    if (current===session) {
+      posting=false
+      input.readOnly=false
+      updateCommentForm()
+    }
+  }
+}
+
 function menu(open) {
   $('my-rooms').hidden=!profile || !!code || !!$('rooms')
   $('menu').hidden=!open
@@ -192,7 +357,7 @@ document.addEventListener('keydown',e=>{
 })
 // Hash URLs keep the offline shell and existing Main and Play links working.
 // The URL can select a screen, never a seat or a permission.
-const pageDialogs=['rules','profile','terms','privacy']
+const pageDialogs=['rules','profile','terms','privacy','comments']
 function pageDialog(id) {
   const dialog=$(id)
   if (!dialog.open) dialog.showModal()
@@ -207,6 +372,7 @@ for (const id of pageDialogs) $(id).addEventListener('close',()=>{
 function openPage(id) {
   if (id==='rules') showRules()
   else if (id==='profile') $('account').click()
+  else if (id==='comments') openComments()
   else pageDialog(id)
 }
 
@@ -411,6 +577,7 @@ function failure(err) {
   notice(err.code==='permission-denied'?'Access denied. Check the room or sign in again.':'Could not connect. Please try again.')
 }
 function disconnect() {
+  commentAccount(null)
   stopSocial()
   stopPublic()
   roomFilter='all'
@@ -881,6 +1048,7 @@ function watchRooms(current) {
 }
 
 function accountState(user) {
+  commentAccount(user)
   anonymous=!!user.isAnonymous
   $('register').hidden=!anonymous
   $('logout').hidden=anonymous
@@ -1169,6 +1337,7 @@ function updateCards(changed) {
 }
 
 function networkControls() {
+  if ($('comments').open) updateCommentForm()
   if ($('join')) $('join').hidden=offline()
   if ($('connection')) $('connection').hidden=!offline()
   if ($('make-public')) {
@@ -1180,6 +1349,7 @@ function networkControls() {
 }
 window.addEventListener('offline',networkControls)
 window.addEventListener('online',()=>{
+  if ($('comments').open && !inbox && !posting) openComments()
   networkControls()
   syncOwnCard()
   syncSolo()
@@ -1727,8 +1897,6 @@ function positionBoard(view,me) {
 let watching=false,stopAudience,viewers=[],chatSession
 
 function closeChat() {
-  chatSession?.stop()
-  chatSession=null
   $('chat').close()
   $('messages').replaceChildren()
   $('message').value=''
@@ -1737,10 +1905,17 @@ function closeChat() {
 }
 $('chat').onclose=()=>{if (!$('chat').open) closeChat()}
 
-function stopSocial() {
+function stopChat() {
+  chatSession?.stop()
+  chatSession=null
+  badge($('open-chat'),false,'Chat')
   closeChat()
+}
+
+function stopSocial() {
   stopAudience?.()
   stopAudience=null
+  stopChat()
   viewers=[]
   watching=false
 }
@@ -1755,41 +1930,76 @@ function displayAudience(ids) {
   }
   const allowed=watching?ids.includes(uid) && ids.length>1:room?.players.length>=2
   if ($('open-chat')) $('open-chat').hidden=!allowed
-  if (!allowed && chatSession) closeChat()
+  if (!allowed && chatSession) stopChat()
+  if (allowed && $('open-chat') && !chatSession) followChat()
+}
+
+function refreshChatBadge() {
+  const current=chatSession
+  if (!current) return
+  const log=$('messages')
+  const {time,unread}=chatBadge(current.data,uid,current.seen)
+  const atEnd=log.scrollHeight-log.scrollTop-log.clientHeight<8
+  const read=$('chat').open && !document.hidden && atEnd
+  if (read && time>current.seen) {
+    current.seen=time
+    try { localStorage.setItem(current.key,String(time)) } catch {}
+  }
+  const active=unread && !read
+  badge($('open-chat'),active,active?'Chat, unread messages':'Chat')
+}
+$('messages').addEventListener('scroll',refreshChatBadge)
+document.addEventListener('visibilitychange',refreshChatBadge)
+window.addEventListener('storage',event=>{
+  if (chatSession && event.key===chatSession.key) {
+    chatSession.seen=Number(event.newValue)||0
+    refreshChatBadge()
+  }
+})
+
+function followChat() {
+  const group=watching?'viewers':'players'
+  const ref=fs.doc(db,'sparkRooms',code,'channels',group)
+  const key=['duality.chatRead',uid,code,group].join('/')
+  const current=chatSession={ref,key,seen:0,stop:()=>{}}
+  try { current.seen=Number(localStorage.getItem(key))||0 } catch {}
+  current.stop=fs.onSnapshot(ref,{includeMetadataChanges:true},snap=>{
+    if (current!==chatSession || snap.metadata.fromCache || snap.metadata.hasPendingWrites) return
+    current.data=snap.data()??null
+    if ($('chat').open) renderChat()
+    refreshChatBadge()
+  },()=>{
+    if (current!==chatSession) return
+    if ($('chat').open && !leaving) notice('Chat is unavailable.')
+    stopChat()
+  })
+}
+
+function renderChat(first=false) {
+  const log=$('messages')
+  const messages=chatSession.data?.messages??[]
+  const follow=first || log.scrollHeight-log.scrollTop-log.clientHeight<50
+  log.replaceChildren()
+  if (!messages.length) log.textContent=chatSession.data===undefined?'Loading messages…':'No messages yet.'
+  for (const msg of messages) {
+    const item=document.createElement('p')
+    const author=document.createElement('b')
+    author.textContent=msg.uid===uid?'You':'@'+msg.name
+    item.classList.toggle('mine',msg.uid===uid)
+    item.append(author,document.createTextNode(msg.text))
+    log.append(item)
+  }
+  if (follow) log.scrollTop=log.scrollHeight
 }
 
 function openChat() {
-  if (chatSession || $('open-chat').hidden || !code || offline()) {
-    if (offline()) notice('Connect to use chat.')
-    return
-  }
-  const group=watching?'viewers':'players'
-  const ref=fs.doc(db,'sparkRooms',code,'channels',group)
+  if ($('open-chat').hidden || !code) return
+  if (offline()) return notice('Connect to use chat.')
+  if (!chatSession) followChat()
   $('chat-title').textContent=watching?'Viewer chat':'Player chat'
-  const log=$('messages')
-  log.textContent='Loading messages…'
-  const current=chatSession={ref,stop:()=>{}}
   $('chat').showModal()
-  current.stop=fs.onSnapshot(ref,{includeMetadataChanges:true},snap=>{
-    if (current!==chatSession || snap.metadata.fromCache || snap.metadata.hasPendingWrites) return
-    const messages=snap.data()?.messages??[]
-    const follow=log.scrollHeight-log.scrollTop-log.clientHeight<50
-    log.replaceChildren()
-    if (!messages.length) log.textContent='No messages yet.'
-    for (const msg of messages) {
-      const item=document.createElement('p')
-      const author=document.createElement('b')
-      author.textContent=msg.uid===uid?'You':'@'+msg.name
-      item.classList.toggle('mine',msg.uid===uid)
-      item.append(author,document.createTextNode(msg.text))
-      log.append(item)
-    }
-    if (follow) log.scrollTop=log.scrollHeight
-  },()=>{
-    if (current!==chatSession) return
-    closeChat()
-    notice('Chat is unavailable.')
-  })
+  renderChat(true)
+  refreshChatBadge()
 }
 
 $('chat-form').onsubmit=async event=>{
@@ -1798,7 +2008,7 @@ $('chat-form').onsubmit=async event=>{
   const input=$('message'),button=$('send-chat')
   const text=input.value.trim()
   const peer=watching?viewers.find(id=>id!==uid):null
-  if (!current || !text || button.disabled || (watching && !peer)) return
+  if (!current || !$('chat').open || !text || button.disabled || (watching && !peer)) return
   button.disabled=true
   $('chat-error').textContent=''
   try {

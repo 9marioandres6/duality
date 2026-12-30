@@ -69,7 +69,7 @@ updates preserve a selection while it remains available. Rules stays open until 
 
 Hash routes keep the same entry point online and offline. The landing page
 uses `/`. Main, Create Room, Rules, My profile and the two policies use
-`#/main`, `#/create`, `#/rules`, `#/profile`, `#/terms` and `#/privacy`.
+`#/main`, `#/create`, `#/rules`, `#/profile`, `#/comments`, `#/terms` and `#/privacy`.
 The room screens use `#/join/123456`, `#/lobby/123456`, `#/play/123456` and
 `#/watch/123456`. An invite opens color selection. A player link can resume
 the signed-in player's own seat or open a live game as a viewer. Access is
@@ -154,7 +154,19 @@ each room. Players need two human seats and an active room. The viewer chat
 button appears with two viewers, and posting requires another active viewer.
 Rules enforce role, identity, text length (240 characters) and append order,
 including removal of the oldest message at 30. Each chat keeps the latest
-30 messages across rounds. Listeners run only while the chat is open.
+30 messages across rounds. The active board listens to the eligible channel
+while chat is available. The last read timestamp stays in browser storage
+per account, room and channel. A red dot flags newer incoming messages
+until the player sees the end of the chat.
+
+The header menu opens a private feedback form. Guests and registered
+players can submit up to 1,000 characters every ten seconds per UID.
+Each submission in `sparkComments` includes the sender's UID, player name,
+text, server timestamp and unread flag. A batch updates the sender's
+`sparkCommentLimits` document at the same time. Firestore requires the
+owner's verified email for inbox reads and marking comments read. The
+owner listens for one unread result, then loads ten comments at a time
+in the inbox. Read status syncs across the owner's devices.
 
 The separate `sparkPublic/{code}` index contains the settings, seat count,
 start flag and activity timestamp. New public rooms also publish human seat

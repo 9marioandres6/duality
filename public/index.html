@@ -3,9 +3,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Duality</title>
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=34">
-<link rel="stylesheet" href="style.css?v=34">
-<link rel="preload" href="landing.webp?v=34" as="image">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=35">
+<link rel="stylesheet" href="style.css?v=35">
+<link rel="preload" href="landing.webp?v=35" as="image">
 <body>
 <section id="app">
   <header>
@@ -17,7 +17,7 @@
     </svg>Duality <span id="room-number"></span></strong></a>
     <div id="actions">
       <a id="donate" href="https://ko-fi.com/marioandreschalita12334" target="_blank" rel="noopener noreferrer" aria-label="Donate on Ko-fi" title="Donate on Ko-fi">
-        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M12 21 3.4 12.6C-2 7.2 5.6-.9 12 5.5 18.4-.9 26 7.2 20.6 12.6Z"/></svg>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M12 21 3.4 12.6C-2 7.2 5.6-.9 12 5.5 18.4-.9 26 7.2 20.6 12.6Z"/></svg>
         <span>Donate</span>
       </a>
       <button id="register" hidden title="Sign up or sign in with Google">Sign Up</button>
@@ -28,6 +28,7 @@
         <button id="my-rooms" hidden>My rooms</button>
         <button id="how">Rules</button>
         <button id="account">My profile</button>
+        <button id="feedback" aria-haspopup="dialog" aria-controls="comments">Leave a comment</button>
         <button id="logout" hidden>Sign out</button>
       </nav>
     </div>
@@ -75,10 +76,12 @@
       <p>Public rooms appear on Main for all players, including guests. The listing shows the room code, game settings, seat count, activity time and whether play has started. Listings can include seat colors and account IDs to show names, pictures and career scores. Public games started with live viewing enabled stay online even with just one human. Viewers can read the current round, including moves, player details and results. Hiding scores changes their display, but scores can be calculated from the board. Archived rounds are for participants only.</p>
       <h3>Viewers and chat</h3>
       <p>Duality uses account IDs and activity timestamps to count viewers. These records may be visible to others in that room. Inactive viewers stop counting after 90 seconds. Players and viewers have separate chats. Firebase keeps up to 30 recent messages per chat, including names and account IDs. Later participants in the same chat can see those messages. Avoid posting personal details.</p>
+      <h3>Private comments</h3>
+      <p>When you leave a comment, Firebase stores your message, player name, account ID and the time you sent it. Only the game owner can read comments in Duality. Please leave out sensitive information. You can request deletion by email.</p>
       <h3>Donations</h3>
       <p>Donate opens Ko-fi in a new tab. Ko-fi and its payment providers handle the payment. Duality does not receive card details.</p>
       <h3>Saved games and browser storage</h3>
-      <p>Firebase stores your profile and online rooms, including their members, settings, moves and scores. Online rooms and results can remain after you leave. Solo boards and moves stay in this browser. To keep your career score up to date, your private profile stores the total, a random browser ID, and the combined solo points and number of completed rounds for that browser. Offline results count when you reconnect. Your combined score determines a difficulty level from 1 to 5. Online lobbies share this level. Only public room cards with open seats display career scores. Duality caches game files and remembers your last player ID and a score summary for offline play. Clearing site data deletes local games. Your browser stores sign-in information, session state, whether you accepted the current terms and your analytics choice. Clearing site data can disconnect a guest account and does not delete saved games from Firebase.</p>
+      <p>Firebase stores your profile and online rooms, including their members, settings, moves and scores. Online rooms and results can remain after you leave. Solo boards and moves stay in this browser. To keep your career score up to date, your private profile stores the total, a random browser ID, and the combined solo points and number of completed rounds for that browser. Offline results count when you reconnect. This browser remembers when you last read each room chat. Your combined score determines a difficulty level from 1 to 5. Online lobbies share this level. Only public room cards with open seats display career scores. Duality caches game files and remembers your last player ID and a score summary for offline play. Clearing site data deletes local games. Your browser stores sign-in information, session state, whether you accepted the current terms and your analytics choice. Clearing site data can disconnect a guest account and does not delete saved games from Firebase.</p>
       <h3>Google Analytics</h3>
       <p>With your permission, Google Analytics uses cookies and browser identifiers to report visits, device information, approximate location and game events such as starts, finishes and rematches. We use this to understand how people play and improve Duality. Our game events omit names, email addresses, player IDs and room codes.</p>
       <h3>Your choices</h3>
@@ -114,6 +117,25 @@
       <div id="name-status" role="status"></div>
     </form>
     <p id="points"></p>
+  </dialog>
+  <dialog id="comments" aria-labelledby="comments-title">
+    <form method="dialog" class="comments-heading">
+      <h2 id="comments-title">Leave a comment</h2>
+      <button aria-label="Close comments">×</button>
+    </form>
+    <form id="comment-form">
+      <label for="comment-text">Only the game owner can read your comment. Your player name will be included.</label>
+      <textarea id="comment-text" placeholder="What would you like to share?" rows="5" maxlength="1000" required></textarea>
+      <div class="comment-actions">
+        <span id="comment-length">0 / 1000</span>
+        <button id="comment-send" class="primary" disabled>Send comment</button>
+      </div>
+    </form>
+    <section id="inbox" hidden>
+      <div id="comment-list" tabindex="0" aria-label="Player comments"></div>
+      <button id="older-comments" hidden>Load older comments</button>
+    </section>
+    <p id="comment-status" role="status"></p>
   </dialog>
   <dialog id="chat" aria-labelledby="chat-title">
     <form method="dialog"><button aria-label="Close chat">×</button></form>
@@ -163,23 +185,27 @@
   </dialog>
   <dialog id="rules" aria-label="Rules">
     <form method="dialog" class="rules-heading">
-      <h2>How to play</h2>
+      <h2>Learn to play in 5 steps</h2>
       <button aria-label="Close">×</button>
     </form>
     <div id="instructions" tabindex="0">
-      <p>One player, one color.</p>
-      <p>Players take turns placing one token at a time.</p>
-      <p>After your first move, you can only place a token next to one of your own.</p>
-      <p>If an opponent’s token is next to yours, you can eat it.</p>
-      <p>Eating a token forms a stack. A stack cannot move or be used to make another move.</p>
-      <p>Add one point for each token to your left and subtract one for each token to your right. Your tokens don’t count!</p>
-      <dl class="score-guide">
-        <dt>Your color</dt><dd>0 points</dd>
-        <dt>The player on your left</dt><dd class="plus">+1 point</dd>
-        <dt>The player on your right</dt><dd class="minus">−1 point</dd>
-        <dt>Any other color</dt><dd>0 points</dd>
-      </dl>
-      <figure id="score-example" role="img" aria-label="You are violet. Four coral tokens on your left minus five mint tokens on your right give you minus one point."></figure>
+      <ol class="steps">
+        <li>
+          <p>Find your color on the wheel. Each visible token belonging to the player on your <b class="plus">left</b> adds 1 point to your score. Each token belonging to the player on your <b class="minus">right</b> subtracts 1 point.</p>
+          <p>In the example below, <b class="coral">Coral</b> is on your left with 4 tokens. <b class="mint">Minty</b> is on your right with 5. Your score is <b>4 − 5 = −1</b>.</p>
+          <figure id="score-example" role="img" aria-label="You are violet. Four Coral tokens minus five Minty tokens give you minus one point."></figure>
+          <dl class="score-guide">
+            <dt>Player on your left</dt><dd class="plus">+1 per token</dd>
+            <dt>Player on your right</dt><dd class="minus">−1 per token</dd>
+            <dt>Your color</dt><dd>0 points</dd>
+            <dt>Any other color</dt><dd>0 points</dd>
+          </dl>
+        </li>
+        <li>Players take turns placing one token at a time.</li>
+        <li>After your first move, you can only place a token next to one of your own.</li>
+        <li>If an opponent’s token is next to yours, you can eat it.</li>
+        <li>Eating a token forms a stack. A stack cannot move or be used to make another move.</li>
+      </ol>
     </div>
     <footer>
       <p id="switch-room" hidden></p>
@@ -191,6 +217,6 @@
   </dialog>
 </section>
 <div id="notice" role="alert"></div>
-<script type="module" src="app.js?v=34"></script>
+<script type="module" src="app.js?v=35"></script>
 </body>
 </html>

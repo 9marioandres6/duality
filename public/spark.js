@@ -227,11 +227,14 @@ export function roomCards(rooms,limit,publicRooms=new Map(),filter='all') {
   return {visible:entries.slice(0,limit),hasMore:entries.length>limit}
 }
 
-// Deliberately omit identities, seat colors, seed, scores and game history.
+// Only rooms created with public rosters share seat identities. Never
+// publish a game log, seed, result, or a member's private profile.
 function publicSummary(room,playedAt) {
   const {capacity,shape,size,target,captureMode,diagonals,hidden,started}=room
   return {capacity,shape,size,target,captureMode,diagonals,hidden,started,
     seats:room.members.length,playedAt,
+    ...(room.publicRoster?{picks:room.picks,round:room.round??0,
+      bots:started?opponents(room.seed,Object.values(room.picks)).slice(0,capacity-room.members.length):[]}:{}),
     ...(!started && room.members.length<capacity?{openAt:playedAt}:{})}
 }
 
@@ -347,6 +350,12 @@ export function validPhoto(photo) {
     /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(photo))
 }
 
+// Reuse the single avatar lookup per visible player. Only these display
+// fields may be copied from a profile. A photo can be removed independently.
+function playerCard(tx,fs,db,uid,name,totalScore) {
+  tx.set(fs.doc(db,'sparkAvatars',uid),{name,totalScore},{merge:true})
+}
+
 export function commands(fs,db,uid,historyFor=()=>[]) {
   const profile = fs.doc(db,'sparkProfiles',uid)
   const handle = name=>fs.doc(db,'sparkHandles','handle-'+name)
@@ -362,8 +371,8 @@ export function commands(fs,db,uid,historyFor=()=>[]) {
       if (action==='photo') {
         requireThat(validPhoto(data.photo),'Choose a smaller photo or a different image.')
         const avatar=fs.doc(db,'sparkAvatars',uid)
-        if (data.initial && (await tx.get(avatar)).exists()) return
-        tx.set(avatar,{photo:data.photo})
+        if (data.initial && (await tx.get(avatar)).data()?.photo!==undefined) return
+        tx.set(avatar,{photo:data.photo},{merge:true})
         return
       }
       if (action==='migrate') {
@@ -397,6 +406,7 @@ export function commands(fs,db,uid,historyFor=()=>[]) {
         else {
           tx.delete(handle(previous.name))
           tx.update(profile,{name:next})
+          if (previous.performance) playerCard(tx,fs,db,uid,next,previous.performance.totalScore)
           if (doc) tx.update(ref,{names:{...doc.names,[uid]:next}})
         }
         return
@@ -525,7 +535,7 @@ export function commands(fs,db,uid,historyFor=()=>[]) {
           // A quick match starts in the same write, so nobody can join its bot seats.
           const status=quick?{started:true,version:6,playedAt:timestamp()}:{started:false}
           const next={capacity,hidden,target,captureMode,botLevel,botVersion:1,...board,seed,players:[player],members:[uid],log:[],...status,picks:{[uid]:data.color}}
-          if (data.isPublic===true && !quick && !fs.local) next.isPublic=true
+          if (data.isPublic===true && !quick && !fs.local) Object.assign(next,{isPublic:true,publicRoster:true})
           tx.set(ref,next)
           publish(next)
         } else {
@@ -533,6 +543,7 @@ export function commands(fs,db,uid,historyFor=()=>[]) {
           requireThat(available(doc).includes(data.color),'That color was just taken. Choose another.')
           edit({players:[...doc.players,player],members:[...doc.members,uid],picks:{...doc.picks,[uid]:data.color}})
         }
+        if (!quick && !fs.local && user.performance) playerCard(tx,fs,db,uid,user.name,user.performance.totalScore)
         tx.update(profile,{room:code,round:0})
         return code
       }
@@ -640,14 +651,15 @@ export async function initializePerformance(fs,db,uid,user) {
 
 // A browser publishes a cumulative checkpoint, never its solo rooms or moves.
 // Comparing the round counter inside the transaction makes retries harmless.
-export async function settleSolo(fs,db,uid,{id,rounds,score}) {
+export async function settleSolo(fs,db,uid,{id,rounds,score},shared=false) {
   const ref=fs.doc(db,'sparkProfiles',uid)
   return fs.runTransaction(db,async tx=>{
-    const {performance}=(await tx.get(ref)).data()
+    const {performance,name}=(await tx.get(ref)).data()
     const old=performance.solo[id]
     if ((old?.rounds??0)>=rounds) return
-    tx.update(ref,{performance:{...performance,source:id,
-      totalScore:performance.totalScore+score-(old?.score??0),
+    const totalScore=performance.totalScore+score-(old?.score??0)
+    if (shared && totalScore!==performance.totalScore) playerCard(tx,fs,db,uid,name,totalScore)
+    tx.update(ref,{performance:{...performance,source:id,totalScore,
       solo:{...performance.solo,[id]:{rounds,score}}}})
   })
 }
@@ -668,8 +680,10 @@ export async function settleRoom(fs,db,uid,id,next) {
     if (previous?.settled>next.settled || previous?.playedAt?.toMillis?.()>next.playedAt?.toMillis?.()) return
     const delta=next.earned-(previous?.earned??0)
     if (delta) {
-      const {performance}=(await tx.get(ref)).data()
-      tx.update(ref,{performance:{...performance,source:id,totalScore:performance.totalScore+delta}})
+      const {performance,name}=(await tx.get(ref)).data()
+      const totalScore=performance.totalScore+delta
+      tx.update(ref,{performance:{...performance,source:id,totalScore}})
+      playerCard(tx,fs,db,uid,name,totalScore)
     }
     tx.set(card,next)
   })

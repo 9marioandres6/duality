@@ -17,7 +17,7 @@ function memory(){
       const copy=structuredClone(data)
       const result=await work({
         get:key=>({data:()=>copy.get(key),exists:()=>copy.has(key)}),
-        set:(key,value)=>copy.set(key,value),
+        set:(key,value,options)=>copy.set(key,options?.merge?{...copy.get(key),...value}:value),
         update:(key,value)=>Object.assign(copy.get(key),value),
         delete:key=>copy.delete(key)
       })
@@ -606,9 +606,10 @@ test('public discovery is opt-in, covers lobby edits and closes at the first sta
   const id=await send(a,'create',{color:'Blue',capacity:3,target:9,isPublic:true})
   const listing=await card(id)
   assert.deepEqual(listing,{size:10,shape:'square',capacity:3,seats:1,target:9,diagonals:true,
-    captureMode:'add',hidden:false,started:false,playedAt:listing.playedAt,openAt:listing.playedAt})
+    captureMode:'add',hidden:false,started:false,picks:{[a]:'Blue'},round:0,bots:[],playedAt:listing.playedAt,openAt:listing.playedAt})
   await send(b,'join',{code:id,color:'Gold'})
   await send(c,'join',{code:id,color:'Pink'})
+  assert.deepEqual((await card(id)).picks,{[a]:'Blue',[b]:'Gold',[c]:'Pink'})
   assert.equal((await card(id)).seats,3)
   assert.equal((await card(id)).openAt,undefined)
   await assert.rejects(send(d,'join',{code:id,color:'Coral'}),/full/)
@@ -617,6 +618,8 @@ test('public discovery is opt-in, covers lobby edits and closes at the first sta
   await send(b,'start',{code:id,localIfAlone:true})
   assert.equal((await card(id)).openAt,undefined)
   assert.equal((await card(id)).started,true)
+  assert.deepEqual((await card(id)).picks,{[b]:'Gold',[c]:'Pink'})
+  assert.deepEqual((await card(id)).bots,[...replay(await read('sparkRooms',id)).game.bots])
   await assert.rejects(send(d,'join',{code:id,color:'Coral'}),/started/)
   const next=await send(a,'create',{color:'Pink',isPublic:true})
   await send(a,'start',{code:next,localIfAlone:true})

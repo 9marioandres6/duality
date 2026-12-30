@@ -33,7 +33,12 @@ service cloud.firestore {
       }
       allow get: if signed();
       allow create, update: if signed() && me() == uid
-        && request.resource.data.keys().hasOnly(['photo']) && validPhoto(request.resource.data.photo);
+        && request.resource.data.keys().hasOnly(['photo','name','totalScore'])
+        && validPhoto(request.resource.data.get('photo',null))
+        && (!request.resource.data.keys().hasAny(['name','totalScore'])
+          || (request.resource.data.name == getAfter(profile()).data.name
+            && request.resource.data.totalScore is int
+            && request.resource.data.totalScore == getAfter(profile()).data.performance.totalScore));
     }
 
     match /sparkProfiles/{uid} {
@@ -148,10 +153,20 @@ service cloud.firestore {
       return /databases/$(database)/documents/sparkPublic/$(code);
     }
     match /sparkPublic/{code} {
+      function roster(r,p) {
+        return !r.get('publicRoster',false)
+          ? !p.keys().hasAny(['picks','round','bots'])
+          : p.picks == r.picks && p.round == r.get('round',0)
+            && p.bots is list && p.bots.size() == (r.started ? r.capacity-r.members.size() : 0)
+            && p.bots.toSet().size() == p.bots.size()
+            && !p.bots.hasAny(r.picks.values())
+            && p.bots.hasOnly(['Violet','Coral','Mint','Gold','Blue','Pink','Lime']);
+      }
       function matchesRoom(r,p) {
         return r.get('isPublic',false) && p.playedAt == request.time
           && p.keys().hasOnly(['capacity','shape','size','target','captureMode',
-            'diagonals','hidden','started','seats','playedAt','openAt'])
+            'diagonals','hidden','started','seats','playedAt','openAt','picks','round','bots'])
+          && roster(r,p)
           && (!r.started && r.members.size()<r.capacity ? p.openAt == request.time : !('openAt' in p))
           && p.capacity == r.capacity && p.shape == r.shape && p.size == r.size
           && p.target == r.target && p.captureMode == r.captureMode
@@ -207,7 +222,8 @@ service cloud.firestore {
       }
       function createRoom(r) {
         return code.matches('^[0-9]{6}$')
-          && r.keys().hasOnly(['players','capacity','members','seed','hidden','log','started','picks','target','captureMode','botLevel','diagonals','shape','size','zigzag','version','playedAt','botVersion','expanding','isPublic'])
+          && r.keys().hasOnly(['players','capacity','members','seed','hidden','log','started','picks','target','captureMode','botLevel','diagonals','shape','size','zigzag','version','playedAt','botVersion','expanding','isPublic','publicRoster'])
+          && (!('publicRoster' in r) || (r.publicRoster == true && r.isPublic == true))
           && (!('isPublic' in r) || (r.isPublic == true && !r.started && r.botVersion == 1 && listed(r)))
           && (!('expanding' in r) || (r.expanding == true && r.size == 10 && r.target > 0 && r.botVersion == 1))
           && (!('botVersion' in r) || r.botVersion == 1)

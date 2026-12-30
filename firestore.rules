@@ -151,7 +151,8 @@ service cloud.firestore {
       function matchesRoom(r,p) {
         return r.get('isPublic',false) && p.playedAt == request.time
           && p.keys().hasOnly(['capacity','shape','size','target','captureMode',
-            'diagonals','hidden','started','seats','playedAt'])
+            'diagonals','hidden','started','seats','playedAt','openAt'])
+          && (!r.started && r.members.size()<r.capacity ? p.openAt == request.time : !('openAt' in p))
           && p.capacity == r.capacity && p.shape == r.shape && p.size == r.size
           && p.target == r.target && p.captureMode == r.captureMode
           && p.diagonals == r.diagonals && p.hidden == r.hidden

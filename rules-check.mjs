@@ -4,7 +4,7 @@ import * as fs from 'firebase/firestore'
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {moves,paused} from './public/game.js'
-import {initializePerformance,settleRoom,settleSolo,roomDirectory,commands,replay,automatic,removeRetiredRoom} from './public/spark.js'
+import {initializePerformance,settleRoom,settleSolo,roomDirectory,publicDirectory,commands,replay,automatic,removeRetiredRoom} from './public/spark.js'
 
 assert.match(process.env.FIRESTORE_EMULATOR_HOST ?? '',/^(127\.0\.0\.1|localhost):\d+$/)
 const env = await initializeTestEnvironment({
@@ -357,8 +357,10 @@ try {
   const publicCards=await fs.getDocs(listingQuery)
   assert.deepEqual(publicCards.docs.map(d=>d.id),[publicCode])
   const firstCard=publicCards.docs[0].data()
-  assert.deepEqual(Object.keys(firstCard).sort(),['capacity','captureMode','diagonals','hidden','playedAt','seats','shape','size','started','target'])
+  assert.deepEqual(Object.keys(firstCard).sort(),['capacity','captureMode','diagonals','hidden','openAt','playedAt','seats','shape','size','started','target'])
   assert.equal(firstCard.size,10)
+  const openQuery=fs.query(publicList,fs.orderBy('openAt','desc'),fs.limit(5))
+  assert.equal((await fs.getDocs(openQuery)).size,1)
   await assertFails(fs.getDocs(publicList))
   await assertFails(fs.getDocs(fs.query(publicList,fs.limit(6))))
   await assertFails(fs.updateDoc(summary(publicCode),{seats:2,playedAt:fs.serverTimestamp()}))
@@ -371,10 +373,12 @@ try {
   assert.equal((await published(publicCode)).seats,1)
   await send(host,'join',{code:publicCode,color:'Mint'})
   await send(third,'join',{code:publicCode,color:'Pink'})
+  assert.equal((await fs.getDocs(openQuery)).size,0)
   await assert.rejects(send(visitor,'join',{code:publicCode,color:'Blue'}),/full/)
   await send(third,'leave',{code:publicCode})
   await send(secondPlayer,'start',{code:publicCode,localIfAlone:true})
   assert.equal((await published(publicCode)).started,true)
+  assert.equal((await fs.getDocs(openQuery)).size,0)
   await assertFails(fs.getDoc(publicRoom))
   await assertFails(send(visitor,'join',{code:publicCode,color:'Blue'}))
   const publicGame=(await fs.getDoc(fs.doc(db[host],'sparkRooms',publicCode))).data()
@@ -387,6 +391,42 @@ try {
   const ephemeral=await send(visitor,'create',{color:'Pink',isPublic:true})
   await send(visitor,'leave',{code:ephemeral})
   assert.equal(await published(ephemeral),undefined)
+  // Load two pages of lobbies, then move an older room to the front.
+  // The refreshed cursor must neither duplicate the room nor skip a seat.
+  const seats=Array.from({length:11},(_,i)=>String(840000+i))
+  await env.withSecurityRulesDisabled(async context=>{
+    const admin=context.firestore(),batch=fs.writeBatch(admin)
+    for (const [i,id] of seats.entries()) {
+      const time=fs.Timestamp.fromMillis(1000-i)
+      batch.set(fs.doc(admin,'sparkPublic',id),{...firstCard,playedAt:time,openAt:time})
+    }
+    await batch.commit()
+  })
+  let pageIds=[],hasNext
+  const feed=publicDirectory(fs,guest,true,(items,next,loading)=>{
+    if (!loading) {pageIds=[...items.keys()];hasNext=next}
+  },err=>errors.push(err))
+  async function expectListings(ids,next) {
+    for(let i=0;i<150 && pageIds.join()!==ids.join() && !errors.length;i++)
+      await new Promise(done=>setTimeout(done,30))
+    if (errors.length) throw errors[0]
+    assert.deepEqual(pageIds,ids)
+    assert.equal(hasNext,next)
+  }
+  try {
+    await expectListings(seats.slice(0,5),true)
+    feed.more()
+    await expectListings(seats.slice(0,10),true)
+    const latest=seats.pop()
+    await env.withSecurityRulesDisabled(async context=>{
+      const admin=context.firestore(),time=fs.Timestamp.fromMillis(2000)
+      await fs.updateDoc(fs.doc(admin,'sparkPublic',latest),{playedAt:time,openAt:time})
+    })
+    seats.unshift(latest)
+    await expectListings(seats.slice(0,10),true)
+    feed.more()
+    await expectListings(seats,false)
+  } finally {feed.stop()}
   console.log('Spark rules checks passed')
 } finally {
   await env.cleanup()

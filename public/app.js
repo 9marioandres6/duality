@@ -1,14 +1,14 @@
-import {initializePerformance,settleSolo,careerScore,roomDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=31'
-import {moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=31'
-import {setupAnalytics,observeRound,settings} from './analytics.js?v=31'
-import {personalities,levelsFor,startingLevel} from './bots.js?v=31'
-import {avatar} from './portraits.js?v=31'
-import {isSolo,openSoloStore} from './solo.js?v=31'
+import {initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=32'
+import {moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=32'
+import {setupAnalytics,observeRound,settings} from './analytics.js?v=32'
+import {personalities,levelsFor,startingLevel} from './bots.js?v=32'
+import {avatar} from './portraits.js?v=32'
+import {isSolo,openSoloStore} from './solo.js?v=32'
 
 let track=()=>{}, acceptNotice=()=>{}
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('brand') && location.search!=='?v=31') location.replace('/?v=31')
+if (!$('brand') && location.search!=='?v=32') location.replace('/?v=32')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#3478fa', Pink:'#ffaddf', Lime:'#aff16a'}
 
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''
@@ -323,6 +323,8 @@ function failure(err) {
   notice(err.code==='permission-denied'?'Access denied. Check the room or sign in again.':'Could not connect. Please try again.')
 }
 function disconnect() {
+  stopPublic()
+  roomFilter='all'
   cancelFill()
   finishQuickStart()
   soloStore?.close()
@@ -417,6 +419,7 @@ async function loadSolo(current) {
 }
 
 function switchRoom(id,landing=false) {
+  stopPublic()
   cancelFill()
   stopPreview?.()
   stopPreview=null
@@ -491,7 +494,12 @@ async function send(action,params={}) {
     }
     return true
   } catch(err) {
-    if (current===session && from===code) failure(err)
+    if (current===session && from===code) {
+      if (action==='join' && params.publicOnly && (err instanceof RoomError || err.code==='permission-denied')) {
+        home()
+        notice(err instanceof RoomError?err.message:'This room is no longer open to join.')
+      } else failure(err)
+    }
   } finally {
     if (current===session) {
       if (localStart && localStart===code && !profile.room) switchRoom(null)
@@ -920,28 +928,105 @@ function cardContents(entry) {
   </span>`
 }
 
+const roomFilters={all:'Playing Rooms',private:'Private Rooms',public:'Public Rooms',open:'Open to join'}
+let roomFilter='all',publicFeed,publicRooms=new Map(),publicMore=false,publicLoading=false
+let publicError=false
+function stopPublic() {
+  publicFeed?.stop()
+  publicFeed=null
+  publicRooms.clear()
+  publicMore=publicLoading=publicError=false
+}
+function refreshPublic() {
+  stopPublic()
+  if (!$('rooms')) return
+  if (roomFilter!=='private' && !offline() && !document.hidden) {
+    publicLoading=true
+    publicFeed=publicDirectory(fs,db,roomFilter==='open',(items,more,loading)=>{
+      publicRooms=items
+      publicMore=more
+      publicLoading=loading
+      updateCards()
+    },err=>{
+      console.warn('Public rooms unavailable',err.code)
+      publicError=true
+      updateCards()
+    },Math.ceil(roomLimit/5))
+  }
+  updateCards()
+}
+document.addEventListener('visibilitychange',()=>{
+  if (!$('rooms')) return
+  if (document.hidden) stopPublic()
+  else refreshPublic()
+})
+
+function listingCard(id,doc,joinable) {
+  const spaces=doc.capacity-doc.seats
+  const status=doc.started?'Started':spaces===0?'Full':spaces===1?'1 seat open':spaces+' seats open'
+  const label=boardLabel({...doc,expanding:doc.target>0})
+  return `<span class="card-header"><b>Room ${id}</b><small>${status}</small></span>
+    <span class="listing-body">
+      <span><span class="public-caption">Public · ${doc.seats}/${doc.capacity} players</span>
+        <span>${label} · ${goal(doc.target)}</span>
+        <span>${captureRule(doc.captureMode)}${directionRule(doc)}</span>
+      </span>
+      ${joinable?'<span class="join-seat">Join</span>':''}
+    </span>`
+}
+
 function updateCards(changed) {
   const list=$('rooms')
   if (!list) return
-  const {visible,hasMore}=roomCards(rooms,roomLimit)
-  $('load-more').hidden=!hasMore && !moreRooms
+  const {visible,hasMore}=roomCards(rooms,roomLimit,publicRooms,roomFilter)
+  const mine=roomFilter==='private' || roomFilter==='all'
+  const more=hasMore || publicMore || (mine && moreRooms)
+  $('load-more').hidden=!more
+  const message=$('room-message')
+  message.textContent=publicError?'Could not load public rooms.':visible.length?''
+    :offline() && !mine?'Connect to see public rooms.'
+    :publicLoading || !receivedRooms?'Loading rooms…'
+    :roomFilter==='open'?'No open seats right now.'
+    :roomFilter==='private' && moreRooms?'Load older rooms to look for private games.'
+    :roomFilter==='private'?'No private rooms to show.'
+    :roomFilter==='public'?'No public rooms yet.':'No rooms yet.'
+  message.hidden=!message.textContent
   const ids=new Set(visible.map(([id])=>id))
   for(const el of [...list.children]) if(!ids.has(el.dataset.room)) el.remove()
   for(const [index,[id,entry]] of visible.entries()) {
+    const {doc,listing}=entry
+    if (listing && doc.started && moreRooms && !rooms.has(id)) directory?.watchIfMember(id)
+    const joinable=listing && !doc.started && doc.seats<doc.capacity
+    const kind=listing?(joinable?'join':'summary'):'member'
     let card=$('card-'+id)
+    if (card && card.dataset.kind!==kind) {
+      card.remove()
+      card=null
+    }
     if(!card) {
-      card=document.createElement('button')
-      card.type='button'
+      card=document.createElement(kind==='summary'?'article':'button')
+      if (kind!=='summary') card.type='button'
       card.id='card-'+id
       card.className='room-card'
       card.dataset.room=id
-      card.innerHTML=`<span class="card-header"><b>${isSolo(id)?'Solo · '+id.slice(5):'Room '+id}</b><small></small></span>
-        <span class="stats"></span>`
-      if (isSolo(id)) card.title='Saved on this device'
-      card.onclick=()=>send('open',{code:id})
+      card.dataset.kind=kind
+      if (listing) {
+        card.classList.add('public-listing')
+        if (joinable) card.onclick=()=>preview(id,true)
+      } else {
+        card.innerHTML=`<span class="card-header"><b>${isSolo(id)?'Solo · '+id.slice(5):'Room '+id}</b><small></small></span>
+          <span class="stats"></span>`
+        if (isSolo(id)) card.title='Saved on this device'
+        if (doc.isPublic) card.insertAdjacentHTML('afterbegin','<span class="member-public">Public · Your room</span>')
+        card.onclick=()=>send('open',{code:id})
+      }
       list.append(card)
     }
     if(list.children[index]!==card) list.insertBefore(card,list.children[index]??null)
+    if (listing) {
+      card.innerHTML=listingCard(id,doc,joinable)
+      continue
+    }
     if(changed && id!==changed && card.querySelector('.stats').children.length) continue
     const over=entry.game.over
     card.classList.toggle('finished',over)
@@ -958,6 +1043,12 @@ function updateCards(changed) {
 function networkControls() {
   if ($('join')) $('join').hidden=offline()
   if ($('connection')) $('connection').hidden=!offline()
+  if ($('make-public')) {
+    $('make-public').disabled=offline()
+    if (offline()) $('make-public').checked=false
+    $('public-hint').textContent=offline()?'Public rooms require an internet connection.':'Anyone can join before the game starts.'
+  }
+  refreshPublic()
 }
 window.addEventListener('offline',networkControls)
 window.addEventListener('online',()=>{
@@ -967,6 +1058,7 @@ window.addEventListener('online',()=>{
 })
 
 function home(landing=false) {
+  stopPublic()
   if (history.state?.dualityRoom && !landing) history.back()
   else history.replaceState(null,'',landing?location.pathname+location.search:'#/main')
   stopPreview?.()
@@ -985,20 +1077,40 @@ function home(landing=false) {
       <input aria-label="Room code" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Enter room code" autocomplete="off">
       <button aria-label="Join room" title="Join room">→</button>
     </form>
-    ${landing?'':`<div id="rooms" aria-label="My rooms"></div>
+    ${landing?'':`<div class="rooms-heading">
+      <h2 id="room-title">${roomFilters[roomFilter]}</h2>
+      <label class="room-filter">
+        <svg width="6" height="24" viewBox="0 0 6 24" aria-hidden="true"><path d="M3 4v0m0 8v0m0 8v0" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>
+        <select id="room-filter" aria-label="Filter rooms">
+          ${Object.entries({all:'All',private:'Private',public:'Public',open:'Open to join'}).map(([key,label])=>
+            `<option value="${key}" ${roomFilter===key?'selected':''}>${label}</option>`).join('')}
+        </select>
+      </label>
+    </div>
+    <div id="rooms" aria-labelledby="room-title"></div>
+    <p id="room-message" role="status" hidden></p>
       <button hidden id="load-more" aria-controls="rooms">Load 5 more</button>`}
   </section>`
   if ($('learn')) $('learn').onclick=showRules
   if (!landing) {
     showIdentity()
     roomLimit=5
+    $('room-filter').onchange=event=>{
+      roomFilter=event.target.value
+      roomLimit=5
+      $('room-title').textContent=roomFilters[roomFilter]
+      refreshPublic()
+    }
     $('load-more').onclick=async event=>{
       const button=event.currentTarget
       button.disabled=true
-      if (moreRooms) await directory.more()
-      if (!button.isConnected) return
-      roomLimit+=5
+      const filter=roomFilter
+      if (publicLoading) {button.disabled=false;return}
+      if (publicMore) publicFeed.more()
+      if (moreRooms && ['private','all'].includes(filter)) await directory.more()
       button.disabled=false
+      if (!button.isConnected || filter!==roomFilter) return
+      roomLimit+=5
       updateCards()
     }
     updateCards()
@@ -1014,7 +1126,7 @@ function home(landing=false) {
     preview(input.value)
   }
 }
-function preview(invite) {
+function preview(invite,fromPublic=false) {
   stopPreview?.()
   let pick
   const order=shuffled(colors)
@@ -1023,11 +1135,12 @@ function preview(invite) {
   const invalid=()=>{
     if (!valid() || busy) return
     home()
-    notice('Room unavailable. Check the code or ask the host.')
+    notice(fromPublic?'This room is no longer open to join.':'Room unavailable. Check the code or ask the host.')
   }
   const cancel=stopPreview=fs.onSnapshot(fs.doc(db,'sparkRooms',invite),snap=>{
     if (!valid() || busy || (!snap.exists() && snap.metadata?.fromCache)) return
     const doc=snap.data()
+    if (fromPublic && !doc?.isPublic) return invalid()
     if (doc?.members.includes(uid)) {
       if (doc.started) {
         stopPreview?.()
@@ -1091,6 +1204,7 @@ function setupBoard(fields) {
 
 let lastDefault
 function configure(invite,options,previous,settings) {
+  stopPublic()
   if (!invite) {
     stopPreview?.()
     stopPreview=null
@@ -1113,7 +1227,11 @@ function configure(invite,options,previous,settings) {
       <fieldset><legend>Your color</legend><div class="colors">
         ${options.map(c=>`<label title="${c}"><input type="radio" aria-label="${c}" name="color" value="${c}" ${chosen===c?'checked':''}>${token(c)}</label>`).join('')}
       </div></fieldset>
-      ${invite?`<p class="conditions">${roomSettings(settings)}</p>`:`
+      ${invite?`<p class="conditions">${settings.isPublic?'Public · ':''}${roomSettings(settings)}</p>`:`
+        <div class="visibility-choice">
+          <label class="toggle"><input id="make-public" type="checkbox" name="isPublic" aria-describedby="public-hint"> Make Public</label>
+          <p id="public-hint"></p>
+        </div>
         <details id="advanced">
           <summary>Advanced<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
             <path d="m4 6 4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
@@ -1168,9 +1286,9 @@ function configure(invite,options,previous,settings) {
     if (invite) {
       stopPreview?.()
       stopPreview=null
-      send('join',{code:invite,color})
+      send('join',{code:invite,color,publicOnly:settings.isPublic===true})
     }
-    else send('create',{solo:offline(),capacity:Number(fields.count.value),hidden:fields.hide.checked,color,
+    else send('create',{solo:offline(),isPublic:!offline() && fields.isPublic.checked,capacity:Number(fields.count.value),hidden:fields.hide.checked,color,
       shape:fields.shape.value,size:Number(fields.size.value),
       diagonals:fields.diagonals.checked,captureMode:fields.captureMode.value,target:Number(fields.target.value)})
   }
@@ -1180,7 +1298,7 @@ function configure(invite,options,previous,settings) {
 function lobby(doc) {
   const host=doc.members[0]===uid
   play.innerHTML=`<section class="panel lobby">
-    <small>Room code</small>
+    <small>${doc.isPublic?'Public room':'Room'} code</small>
     <button id="copy" title="Copy code"><span>${code}</span>
       <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V3H3v13h2"/></svg>
     </button>
@@ -1190,7 +1308,7 @@ function lobby(doc) {
       return p?`<div>${portrait(p.uid,p.color)}<span class="roster-name">@${p.name}</span> ${i===0?'<small>Host</small>':''}</div>`:'<div class="open"><i></i>Open seat</div>'
     }).join('')}</div>
     ${doc.roles?'':host?'<button class="primary" id="start">Start game</button>':'<p>Waiting for @'+room.players[0].name+'</p>'}
-    ${host && !doc.roles && doc.players.length===1?'<p class="solo-hint">Start alone to play bots on this device.</p>':''}
+    ${host && !doc.roles && doc.players.length===1?`<p class="solo-hint">${doc.isPublic?'Starting alone removes the public listing and plays privately on this device.':'Start alone to play bots on this device.'}</p>`:''}
     <button id="leave">Leave room</button>
   </section>`
   displayPortraits()

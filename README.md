@@ -123,7 +123,26 @@ an explicit removal is saved in `sparkAvatars`. Signed-in users with a user ID
 can read that avatar. Only the owner can update it. Listing avatars is blocked
 and private profile documents remain owner-only. No Cloud Storage is required.
 
-Create Room shows the seat count (3–7) and your color. Advanced starts with
+Create Room shows the seat count (3–7), your color and Make Public.
+The checkbox starts unchecked and is unavailable offline. A public host
+starting alone removes the listing in the same transaction as the lobby
+and continues in a private solo game. The first shared start closes joining
+permanently, including during rematches.
+
+Main mixes your rooms with public summaries in Playing Rooms, newest activity
+first. The three-dot filter offers All, Private (including solo), Public and
+Open to join. A member sees their own card once. Other players see only a
+summary and can pick an available color before the first start.
+
+The separate `sparkPublic/{code}` index contains the settings, seat count,
+start flag and activity timestamp. Only joinable rooms have an `openAt`
+timestamp. Both orderings use automatic single-field indexes. Queries are
+limited to five summaries per page and listeners stop when Main is hidden.
+Each public room activity also writes its summary, so active listings cost
+additional Firestore reads and writes. Keep participant-only logs out of
+this collection and keep updates atomic with the room.
+
+Advanced starts with
 Win Condition, followed by board shape, diagonal moves, cells per side,
 capture rule and score visibility. Both Win Condition and Capture rule have
 a question mark that explains the options.

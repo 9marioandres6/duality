@@ -1,5 +1,5 @@
-import {chooseBot,observeMove,levelsFor} from './bots.js?v=31'
-import {start, colors, captureModes, botLevels, trainedLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=31'
+import {chooseBot,observeMove,levelsFor} from './bots.js?v=32'
+import {start, colors, captureModes, botLevels, trainedLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=32'
 
 export const roomDefaults={shape:'square',capacity:3,captureMode:'add',botLevel:'basic',diagonals:true}
 export const targets=[6,9,12,15]
@@ -210,10 +210,13 @@ export function replay(doc) {
 export function roomCards(rooms,limit,publicRooms=new Map(),filter='all') {
   const cards=new Map()
   if (filter!=='private') {
-    for (const [id,doc] of publicRooms) cards.set(id,{listing:true,doc})
+    for (const [id,doc] of publicRooms) {
+      if (filter==='open' && (doc.started || doc.seats>=doc.capacity)) continue
+      cards.set(id,{listing:true,doc})
+    }
   }
   for (const [id,entry] of rooms) {
-    if (!entry.game || !entry.totals) continue
+    if (filter==='open' || !entry.game || !entry.totals) continue
     if (filter==='private' && entry.doc.isPublic) continue
     if (filter==='public' && !entry.doc.isPublic) continue
     cards.set(id,entry)
@@ -228,7 +231,57 @@ export function roomCards(rooms,limit,publicRooms=new Map(),filter='all') {
 function publicSummary(room,playedAt) {
   const {capacity,shape,size,target,captureMode,diagonals,hidden,started}=room
   return {capacity,shape,size,target,captureMode,diagonals,hidden,started,
-    seats:room.members.length,playedAt}
+    seats:room.members.length,playedAt,
+    ...(!started && room.members.length<capacity?{openAt:playedAt}:{})}
+}
+
+// A public page contains up to five summaries. Ordering by openAt also
+// excludes closed lobbies since they do not have this field. Only subscribe
+// on Main, and move the next page's cursor if the preceding boundary changes.
+export function publicDirectory(fs,db,openOnly,onPage,onError,initialPages=1) {
+  const field=openOnly?'openAt':'playedAt'
+  const ordered=fs.query(fs.collection(db,'sparkPublic'),fs.orderBy(field,'desc'))
+  const pages=[]
+  let wanted=initialPages,stopped=false
+  function trim(from) {
+    for (const page of pages.splice(from)) page.stop()
+  }
+  function refresh() {
+    const items=new Map()
+    for (const page of pages) for (const item of page.docs) items.set(item.id,item.data())
+    const end=pages.at(-1)
+    onPage(items,end.docs.length===5,end.loading)
+  }
+  function watch(i,after) {
+    const query=after?fs.query(ordered,fs.startAfter(after),fs.limit(5)):fs.query(ordered,fs.limit(5))
+    const page={docs:[],loading:true}
+    pages[i]=page
+    page.stop=fs.onSnapshot(query,{includeMetadataChanges:true},snap=>{
+      if (stopped || pages[i]!==page || snap.metadata?.hasPendingWrites || snap.metadata?.fromCache) return
+      const before=page.docs.at(-1),last=snap.docs.at(-1)
+      page.docs=snap.docs
+      page.loading=false
+      if (before?.id!==last?.id || !before?.data()[field]?.isEqual?.(last?.data()[field])) trim(i+1)
+      if (snap.size===5 && i+1<wanted && !pages[i+1]) watch(i+1,last)
+      refresh()
+    },err=>{
+      if (stopped || pages[i]!==page) return
+      page.loading=false
+      refresh()
+      onError(err)
+    })
+  }
+  watch(0)
+  return {
+    more(){
+      const end=pages.at(-1)
+      if (stopped || end.loading || end.docs.length!==5) return
+      wanted=pages.length+1
+      watch(pages.length,end.docs.at(-1))
+      refresh()
+    },
+    stop(){stopped=true;trim(0)}
+  }
 }
 
 // The ring stops before the displayed round, even when a rematch has
@@ -476,6 +529,7 @@ export function commands(fs,db,uid,historyFor=()=>[]) {
           tx.set(ref,next)
           publish(next)
         } else {
+          if (data.publicOnly) requireThat(doc?.isPublic===true,'This room is no longer open to join.')
           requireThat(available(doc).includes(data.color),'That color was just taken. Choose another.')
           edit({players:[...doc.players,player],members:[...doc.members,uid],picks:{...doc.picks,[uid]:data.color}})
         }
@@ -627,7 +681,7 @@ export async function settleRoom(fs,db,uid,id,next) {
 export function roomDirectory(fs,db,uid,{onRoom,onPage,onError}) {
   const cards=fs.collection(db,'sparkProfiles',uid,'cards')
   const ordered=fs.query(cards,fs.orderBy('playedAt','desc'))
-  const summaries=new Map(),subscriptions=new Map()
+  const summaries=new Map(),subscriptions=new Map(),checked=new Set()
   let stopped=false,first=true,cursor,finishInitial
   const initialized=new Promise(resolve=>{finishInitial=resolve})
   const saving=new Set()
@@ -678,6 +732,19 @@ export function roomDirectory(fs,db,uid,{onRoom,onPage,onError}) {
   },err=>{finishInitial();fail(err)})
   return {
     watch,
+    // A public result may be one of my older rooms, beyond the current
+    // personal page. Verify my own card before subscribing to its game.
+    async watchIfMember(id) {
+      if (stopped || subscriptions.has(id) || checked.has(id)) return
+      checked.add(id)
+      try {
+        const card=await fs.getDoc(fs.doc(cards,id))
+        if (!stopped && card.exists()) watch(id)
+      } catch (err) {
+        checked.delete(id)
+        fail(err)
+      }
+    },
     hasHistory:()=>summaries.size>0,
     stop(){
       stopped=true

@@ -158,3 +158,9 @@ test('new solo games reject opening levels above three while level three can sti
     assert.deepEqual(levelsFor(game,history,round),{[up]:3+round,[down]:3-round})
   }
 })
+
+test('a public lobby handed to the offline engine stays private',async()=>{
+  const {send}=client()
+  const saved=await send('create',{color:'Coral',isPublic:true})
+  assert.equal(saved.doc.isPublic,undefined)
+})

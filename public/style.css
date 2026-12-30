@@ -53,7 +53,7 @@ body:has(.landing) {
 #play:has(.landing) {position:relative;isolation:isolate;overflow:hidden;padding:78px 24px 90px}
 #play:has(.landing)::before {
   content:'';position:absolute;top:56%;left:50%;height:min(100%,198vw,1040px);aspect-ratio:941/1672;
-  transform:translate(-50%,-50%) rotate(-11deg) scale(1.2);background:url('landing.webp?v=31') center/contain no-repeat;
+  transform:translate(-50%,-50%) rotate(-11deg) scale(1.2);background:url('landing.webp?v=32') center/contain no-repeat;
   mask-image:linear-gradient(transparent,#000 6%,#000 94%,transparent),linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);
   mask-composite:intersect;z-index:-2;opacity:.84
 }
@@ -212,9 +212,27 @@ dialog:not([open]) {display:none}
 #career {text-align:right;margin:-26px 0 26px;color:#d6cce9;font-weight:550}
 #name-status {color:#84edd7;font-size:14px;min-height:22px;margin-top:6px}
 #rooms {display:flex;flex-direction:column;gap:16px;text-align:left}
-#rooms:not(:empty) {margin-top:32px}
-.home:has(.room-card) {margin-top:24px;align-self:start}
-button.room-card {display:block;text-align:left;width:100%;min-width:0;border:0;
+.visibility-choice {text-align:left;margin:0 0 22px}
+.visibility-choice .toggle {width:fit-content;margin:0;font-weight:600}
+.visibility-choice .toggle:has(:disabled) {opacity:.65;cursor:default}
+#public-hint {margin:4px 0 0 36px;font-size:14px;line-height:1.4}
+.rooms-heading {display:flex;align-items:center;justify-content:space-between;margin:26px 0 12px}
+#room-title {font-size:22px;letter-spacing:-.035em;margin:0}
+.room-filter {display:grid;place-items:center;position:relative;width:44px;height:44px;border-radius:50%;
+  border:1px solid var(--line);background:#ffffff08}
+.room-filter:hover {background:#ffffff18}
+.room-filter:focus-within {outline:2px solid #68e7cd;outline-offset:2px}
+.room-filter select {position:absolute;inset:0;width:100%;height:100%;font:inherit;opacity:0;cursor:pointer}
+#room-message {font-size:15px;margin:10px 0 0}
+.public-listing .card-header {width:100%;margin-bottom:4px}
+.public-listing[data-kind=summary] small {color:#c8badf}
+.listing-body {display:flex;justify-content:space-between;align-items:center;gap:10px;color:#d0cbe1;font-size:14px}
+.listing-body>span:first-child {display:grid;gap:2px}
+.public-caption,.member-public {display:block;color:#c4aeff;font-size:14px;font-weight:600;margin-bottom:4px}
+.join-seat {background:var(--accent);color:#1a1233;font-weight:700;font-size:16px;border-radius:13px;
+  padding:10px 16px;min-width:66px;text-align:center}
+.home:has(#rooms) {margin-top:24px;align-self:start}
+.room-card {display:block;text-align:left;width:100%;min-width:0;border:0;
   border-radius:20px;background:linear-gradient(135deg,#252038,#19182a);padding:17px 18px;font-weight:450;
   --settings:29%;--spacing:14px;--left:calc(100% - var(--settings) - var(--spacing))}
 button.room-card:enabled:hover {background:linear-gradient(135deg,#30294a,#211f37);}
@@ -237,7 +255,7 @@ button.room-card:enabled:hover {background:linear-gradient(135deg,#30294a,#211f3
 .score-row.self {font-weight:720;color:#d4c3ff}
 .headings {font-size:13px;font-weight:550;color:#beb5d6;margin:0 0 5px}
 @media(max-width:440px) {
-  button.room-card {padding:14px;--spacing:10px;--settings:30%}
+  .room-card {padding:14px;--spacing:10px;--settings:30%}
   .room-settings,.headings {font-size:13px}
   .score-row:not(.headings) {font-size:14px}
   .card-header b {font-size:17px}
@@ -262,7 +280,7 @@ button.room-card:enabled:hover {background:linear-gradient(135deg,#30294a,#211f3
 .sign circle {fill:#19172b;stroke:#ffffff66}
 .sign text {dominant-baseline:central;fill:white;font-size:21px;text-anchor:middle;font-weight:700}
 @media(max-width:360px) {
-  button.room-card {padding:12px 10px;--spacing:7px}
+  .room-card {padding:12px 10px;--spacing:7px}
   .room-settings,.headings {font-size:11.5px}
   .card-header b {font-size:15px}
   .room-card small {font-size:9px;letter-spacing:.02em}

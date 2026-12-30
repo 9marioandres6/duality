@@ -642,3 +642,15 @@ test('mixed cards keep member scores, filter by visibility and never expose a cl
   assert.equal(visible[0][1],mine.get('shared'))
   assert.equal(visible[1][1].listing,true)
 })
+
+test('player cards keep photo and score on a rename and share no private history',async t=>{
+  const {users:[a],send,read}=await setup(t,1)
+  const photo='data:image/jpeg;base64,/9j/2Q=='
+  const card=()=>read('sparkAvatars',a)
+  assert.deepEqual(await card(),{name:a,totalScore:0})
+  await send(a,'photo',{photo,initial:true})
+  await send(a,'rename',{name:'player_'+a})
+  assert.deepEqual(await card(),{name:'player_'+a,totalScore:0,photo})
+  await send(a,'photo',{photo:null})
+  assert.deepEqual(await card(),{name:'player_'+a,totalScore:0,photo:null})
+})

@@ -120,7 +120,7 @@ Room cards and lobbies show an avatar and color badge. A person icon is the
 fallback for humans. Each bot has its own vector portrait. Uploads are cropped to a
 128 × 128 JPEG in the browser. Only the thumbnail, a Google picture URL or
 an explicit removal is saved in `sparkAvatars`. Signed-in users with a user ID
-can read that avatar. Only the owner can update it. Listing avatars is blocked
+can read that avatar, the player name and the current career score. Only the owner can update it. Listing avatars is blocked
 and private profile documents remain owner-only. No Cloud Storage is required.
 
 Create Room shows the seat count (3–7), your color and Make Public.
@@ -131,11 +131,16 @@ permanently, including during rematches.
 
 Main mixes your rooms with public summaries in Playing Rooms, newest activity
 first. The three-dot filter offers All, Private (including solo), Public and
-Open to join. A member sees their own card once. Other players see only a
-summary and can pick an available color before the first start.
+Open to join. A member sees their own card once. Visitors see the same table with open seats and can pick an available color
+before the first start. Round and room scores are visible only to members.
+An extra line below each human name shows career points, including on solo
+cards. Older players sync that field on their next visit. A dash indicates
+a score that is unavailable.
 
 The separate `sparkPublic/{code}` index contains the settings, seat count,
-start flag and activity timestamp. Only joinable rooms have an `openAt`
+start flag and activity timestamp. New public rooms also publish human seat
+IDs and colors, bot colors and the round index. Older listings keep their
+original privacy settings. Only joinable rooms have an `openAt`
 timestamp. Both orderings use automatic single-field indexes. Queries are
 limited to five summaries per page and listeners stop when Main is hidden.
 Each public room activity also writes its summary, so active listings cost
@@ -187,8 +192,8 @@ honeycomb column parity when the left edge grows.
 ### Bot personalities and levels
 
 All bots in a new room start at the level of the human with the fewest
-career points. Online rooms share only the starting level, keeping exact
-career totals and solo game logs private. Existing rooms retain their recorded
+career points. The starting level is set from the private profile. Only the
+career total is shared on player cards. Solo game logs stay on the device. Existing rooms retain their recorded
 starting levels.
 
 | Career points | Opening level | Policy |
@@ -293,8 +298,8 @@ survives leaving, returning, refreshing and restarting. Each new round
 starts with manual control.
 
 The bottom row has Restart, automatic play, Total scores and Leave.
-Total scores ranks every player by the room total including the current
-round. In hidden games only completed rounds appear until the round ends.
+Total scores ranks players using earlier rounds only. It is hidden in the
+first round and disabled when the displayed round ends.
 Each adaptive bot also shows its current level.
 Tap Leave once to return home. If a move is still saving, the exit
 waits for it. After the game ends, the next

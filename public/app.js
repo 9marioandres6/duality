@@ -1,14 +1,14 @@
-import {initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=32'
-import {moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=32'
-import {setupAnalytics,observeRound,settings} from './analytics.js?v=32'
-import {personalities,levelsFor,startingLevel} from './bots.js?v=32'
-import {avatar} from './portraits.js?v=32'
-import {isSolo,openSoloStore} from './solo.js?v=32'
+import {initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=33'
+import {moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=33'
+import {setupAnalytics,observeRound,settings} from './analytics.js?v=33'
+import {personalities,levelsFor,startingLevel} from './bots.js?v=33'
+import {avatar} from './portraits.js?v=33'
+import {isSolo,openSoloStore} from './solo.js?v=33'
 
 let track=()=>{}, acceptNotice=()=>{}
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('brand') && location.search!=='?v=32') location.replace('/?v=32')
+if (!$('brand') && location.search!=='?v=33') location.replace('/?v=33')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#3478fa', Pink:'#ffaddf', Lime:'#aff16a'}
 
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''
@@ -61,18 +61,49 @@ function updatePhotoButtons() {
   $('google-photo').hidden=!googlePicture || googlePicture===photo
 }
 
+function displayPlayer(el,id,entry) {
+  showPhoto(el,entry.photo)
+  const label=el.nextElementSibling
+  if (!label?.classList.contains('player-label')) return
+  const points=id===uid?careerPoints():entry.totalScore
+  const score=label.querySelector('.career-score')
+  score.textContent=Number.isSafeInteger(points)?String(points):'—'
+  if (id!==uid && entry.name) label.querySelector('.card-name').textContent='@'+entry.name
+}
+
+// Older players only have a private score. Backfill their own display
+// data once when they return, without reading anyone else's profile.
+function syncOwnCard() {
+  const entry=portraits.get(uid)
+  if (!entry?.loaded || entry.checked || !profile || !receivedRooms || offline()) return
+  if (!directory?.hasHistory() && !profile.room && !entry.name) return
+  entry.checked=true
+  const {name,performance:{totalScore}}=profile
+  if (entry.name===name && entry.totalScore===totalScore) return
+  fs.setDoc(fs.doc(db,'sparkAvatars',uid),{name,totalScore},{merge:true}).catch(err=>{
+    entry.checked=false
+    console.warn('Player card sync pending',err.code)
+  })
+}
+
 function watchPhoto(id) {
   const current=session
   const entry={photo:null}
   portraits.set(id,entry)
-  entry.stop=fs.onSnapshot(fs.doc(db,'sparkAvatars',id),snap=>{
+  entry.stop=fs.onSnapshot(fs.doc(db,'sparkAvatars',id),{includeMetadataChanges:id===uid},snap=>{
     if(current!==session) return
-    entry.photo=snap.data()?.photo??null
-    if(id===uid && !snap.exists() && googlePicture) {
+    const data=snap.data()
+    entry.photo=data?.photo??null
+    entry.totalScore=data?.totalScore
+    entry.name=data?.name
+    entry.loaded=!snap.metadata?.fromCache
+    if(id===uid) syncOwnCard()
+    if(id===uid && data?.photo===undefined && googlePicture && !entry.initializing) {
+      entry.initializing=true
       sendCommand({action:'photo',initial:true,photo:googlePicture}).catch(err=>console.warn('Google photo unavailable',err.code))
     }
     for(const el of document.querySelectorAll('.portrait[data-user]')) {
-      if(el.dataset.user===encodeURIComponent(id)) showPhoto(el,entry.photo)
+      if(el.dataset.user===encodeURIComponent(id)) displayPlayer(el,id,entry)
     }
     if(id===uid) updatePhotoButtons()
   },err=>console.warn('Profile image unavailable',err.code))
@@ -84,7 +115,7 @@ function displayPortraits() {
   for (const el of document.querySelectorAll('.portrait[data-user]')) {
     const id=decodeURIComponent(el.dataset.user)
     visible.add(id)
-    showPhoto(el,(portraits.get(id)??watchPhoto(id)).photo)
+    displayPlayer(el,id,portraits.get(id)??watchPhoto(id))
   }
   for (const [id,entry] of portraits) {
     if (!visible.has(id)) {
@@ -364,7 +395,7 @@ function syncSolo() {
   const local=soloStore.checkpoint
   if ((profile.performance.solo[local.id]?.rounds??0)>=local.rounds) return
   const current=session
-  syncingSolo=settleSolo(fs,db,uid,local).catch(err=>{
+  syncingSolo=settleSolo(fs,db,uid,local,!!(directory?.hasHistory() || portraits.get(uid)?.name)).catch(err=>{
     if (current===session) console.warn('Career score sync pending',err.code)
   }).finally(()=>{
     if (current!==session) return
@@ -406,7 +437,6 @@ async function loadSolo(current) {
     })
     if (current!==session) return store.close()
     soloStore=store
-    syncSolo()
     const records=await store.list()
     if (current!==session) return
     for (const saved of records) {
@@ -712,6 +742,7 @@ function updatePoints() {
   }
   $('points').textContent=label
   if ($('career')) $('career').textContent=label
+  for (const el of document.querySelectorAll('.score-row.self .career-score')) el.textContent=total
 }
 
 // Each archived log is fetched and replayed once per session, never per bot move.
@@ -736,11 +767,14 @@ function watchRooms(current) {
     onPage(more) {
       receivedRooms=true
       moreRooms=more
+      syncOwnCard()
+      syncSolo()
       updateCards()
       updatePoints()
     },
     onError(err) {
       if (current!==session) return
+      syncSolo()
       console.warn('Room history unavailable',err)
       if (!code && $('rooms')) notice('Could not refresh room history. Please try again.')
     },
@@ -897,34 +931,58 @@ const boardLabel=({shape='square',size=defaultSize(shape),expanding})=>expanding
   (shape==='square'?'Infinite square':'Infinite honeycomb'):shape==='square'?`${size} × ${size}`:`Honeycomb ${size} × ${size}`
 const roomSettings=room=>`${boardLabel(room)} · ${goal(room.target)} · ${captureRule(room.captureMode)} · ${room.hidden?'Hidden scores':'Live scores'}${room.capacity>room.players.length?' · Adaptive bots':''}${directionRule(room)}`
 
+function cardRow({id,color,name,anonymousSeat=false,auto=false,open=false,points='—',total='—'}) {
+  const self=id===uid
+  const label=self?'You':name?'@'+name:(id || anonymousSeat)?'Player':
+    color?personalities[color].name:open?'Open seat':'Bot'
+  const face=open?'<span class="portrait empty-seat"></span>':
+    anonymousSeat?`<span class="portrait">${personIcon}</span>`:portrait(id,color)
+  return `<span class="score-row${self?' self':''}${open?' open':''}">
+    <span>${face}<span class="player-label">
+      <span><span class="card-name">${label}</span>${auto?' · auto':''}</span>
+      ${id?`<span class="career-score" title="Career points">—</span>`:''}
+    </span></span><span>${points}</span><b>${total}</b>
+  </span>`
+}
+
 function cardContents(entry) {
-  const {room,game,totals}=entry
-  const values=scores(game)
-  const hide=game.hidden && !game.over
-  const me=room.players.find(p=>p.uid===uid).color
-  const seats=cardSeats(game.seats,totals)
+  const {game,totals,listing}=entry
+  const room=listing?entry.doc:entry.room
   const hex=room.shape==='honeycomb'
   const shapeIcon=hex?'<path d="M6 3h12l5 9-5 9H6l-5-9Z"/>':'<rect x="3" y="3" width="18" height="18" rx="2"/>'
-  return `<span class="card-table">
-    <span class="score-row headings"><span>Player</span><span>Round ${room.round+1}</span><span>Total</span></span>
-    ${seats.map(color=>{
+  let rows
+  if (listing) {
+    const players=Object.entries(room.picks??{})
+    rows=Array.from({length:room.capacity},(_,index)=>{
+      if (index<room.seats) {
+        const [id,color]=players[index]??[]
+        return cardRow({id,color,anonymousSeat:!id})
+      }
+      return cardRow({open:!room.started,color:room.bots?.[index-room.seats]})
+    })
+  } else {
+    const values=scores(game)
+    const hide=game.hidden && !game.over
+    rows=cardSeats(game.seats,totals).map(color=>{
       const p=room.players.find(p=>p.color===color)
-      const label=(color===me?'You':p?'@'+p.name:personalities[color].name)+
-        (!game.over && game.auto.has(color)?' · auto':'')
-      const points=hide?'—':values[game.seats.indexOf(color)]
-      return `<span class="score-row${color===me?' self':''}">
-        <span>${portrait(p?.uid,color)}<span>${label}</span></span><span>${points}</span><b>${totals[color]}</b>
-      </span>`
-    }).join('')}
+      return cardRow({id:p?.uid,color,name:p?.name,auto:!game.over && game.auto.has(color),
+        points:hide?'—':values[game.seats.indexOf(color)],total:totals[color]})
+    })
+  }
+  const bots=listing?room.started && room.capacity>room.seats:game.bots.size
+  const round=room.started && room.round==null?'Round':'Round '+((room.round??0)+1)
+  return `<span class="card-table">
+    <span class="score-row headings"><span>Player</span><span>${round}</span><span>Total</span></span>
+    ${rows.join('')}
   </span>
   <span class="room-settings">
     <span class="card-size">
       <svg viewBox="0 0 24 24" role="img" aria-label="${hex?'Honeycomb':'Square'}" fill="none" stroke="currentColor" stroke-width="1.9">${shapeIcon}</svg>
-      ${room.expanding?'Infinite':`${room.size}×${room.size}`}
+      ${(listing?room.target>0:room.expanding)?'Infinite':`${room.size}×${room.size}`}
     </span>
     <span>${room.target?goal(room.target):'Full Board'}</span>
     <span>${room.captureMode==='choose'?'Move or Add':captureInfo[room.captureMode].label}</span>
-    ${game.bots.size?'<span>Adaptive bots</span>':''}
+    ${bots?'<span>Adaptive bots</span>':''}
   </span>`
 }
 
@@ -961,20 +1019,6 @@ document.addEventListener('visibilitychange',()=>{
   else refreshPublic()
 })
 
-function listingCard(id,doc,joinable) {
-  const spaces=doc.capacity-doc.seats
-  const status=doc.started?'Started':spaces===0?'Full':spaces===1?'1 seat open':spaces+' seats open'
-  const label=boardLabel({...doc,expanding:doc.target>0})
-  return `<span class="card-header"><b>Room ${id}</b><small>${status}</small></span>
-    <span class="listing-body">
-      <span><span class="public-caption">Public · ${doc.seats}/${doc.capacity} players</span>
-        <span>${label} · ${goal(doc.target)}</span>
-        <span>${captureRule(doc.captureMode)}${directionRule(doc)}</span>
-      </span>
-      ${joinable?'<span class="join-seat">Join</span>':''}
-    </span>`
-}
-
 function updateCards(changed) {
   const list=$('rooms')
   if (!list) return
@@ -995,7 +1039,7 @@ function updateCards(changed) {
   for(const el of [...list.children]) if(!ids.has(el.dataset.room)) el.remove()
   for(const [index,[id,entry]] of visible.entries()) {
     const {doc,listing}=entry
-    if (listing && doc.started && moreRooms && !rooms.has(id)) directory?.watchIfMember(id)
+    if (listing && doc.started && (!doc.picks || doc.picks[uid]) && moreRooms && !rooms.has(id)) directory?.watchIfMember(id)
     const joinable=listing && !doc.started && doc.seats<doc.capacity
     const kind=listing?(joinable?'join':'summary'):'member'
     let card=$('card-'+id)
@@ -1010,21 +1054,20 @@ function updateCards(changed) {
       card.className='room-card'
       card.dataset.room=id
       card.dataset.kind=kind
-      if (listing) {
-        card.classList.add('public-listing')
-        if (joinable) card.onclick=()=>preview(id,true)
-      } else {
-        card.innerHTML=`<span class="card-header"><b>${isSolo(id)?'Solo · '+id.slice(5):'Room '+id}</b><small></small></span>
-          <span class="stats"></span>`
-        if (isSolo(id)) card.title='Saved on this device'
-        if (doc.isPublic) card.insertAdjacentHTML('afterbegin','<span class="member-public">Public · Your room</span>')
-        card.onclick=()=>send('open',{code:id})
-      }
+      card.innerHTML=`<span class="card-header"><b>${isSolo(id)?'Solo · '+id.slice(5):'Room '+id}</b>
+        ${joinable?'<span class="join-seat">Join</span>':'<small></small>'}</span>
+        <span class="stats"></span>`
+      if (isSolo(id)) card.title='Saved on this device'
+      if (joinable) card.onclick=()=>preview(id,true)
+      else if (!listing) card.onclick=()=>send('open',{code:id})
       list.append(card)
     }
     if(list.children[index]!==card) list.insertBefore(card,list.children[index]??null)
     if (listing) {
-      card.innerHTML=listingCard(id,doc,joinable)
+      if (card.listing===doc) continue
+      card.listing=doc
+      if (!joinable) card.querySelector('small').textContent=doc.started?'Started':'Full'
+      card.querySelector('.stats').innerHTML=cardContents(entry)
       continue
     }
     if(changed && id!==changed && card.querySelector('.stats').children.length) continue
@@ -1046,13 +1089,14 @@ function networkControls() {
   if ($('make-public')) {
     $('make-public').disabled=offline()
     if (offline()) $('make-public').checked=false
-    $('public-hint').textContent=offline()?'Public rooms require an internet connection.':'Anyone can join before the game starts.'
+    $('public-hint').hidden=!offline()
   }
   refreshPublic()
 }
 window.addEventListener('offline',networkControls)
 window.addEventListener('online',()=>{
   networkControls()
+  syncOwnCard()
   syncSolo()
   for (const [id,entry] of rooms) if (!isSolo(id)) scheduleTurn(id,entry)
 })
@@ -1077,7 +1121,10 @@ function home(landing=false) {
       <input aria-label="Room code" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Enter room code" autocomplete="off">
       <button aria-label="Join room" title="Join room">→</button>
     </form>
-    ${landing?'':`<div class="rooms-heading">
+    ${landing?`<button id="browse" class="primary">
+      <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <path d="M8 5h13M8 12h13M8 19h13M3 5h.1M3 12h.1M3 19h.1"/>
+      </svg> Playing Rooms</button>`:`<div class="rooms-heading">
       <h2 id="room-title">${roomFilters[roomFilter]}</h2>
       <label class="room-filter">
         <svg width="6" height="24" viewBox="0 0 6 24" aria-hidden="true"><path d="M3 4v0m0 8v0m0 8v0" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>
@@ -1092,6 +1139,7 @@ function home(landing=false) {
       <button hidden id="load-more" aria-controls="rooms">Load 5 more</button>`}
   </section>`
   if ($('learn')) $('learn').onclick=showRules
+  if ($('browse')) $('browse').onclick=()=>home()
   if (!landing) {
     showIdentity()
     roomLimit=5
@@ -1230,7 +1278,7 @@ function configure(invite,options,previous,settings) {
       ${invite?`<p class="conditions">${settings.isPublic?'Public · ':''}${roomSettings(settings)}</p>`:`
         <div class="visibility-choice">
           <label class="toggle"><input id="make-public" type="checkbox" name="isPublic" aria-describedby="public-hint"> Make Public</label>
-          <p id="public-hint"></p>
+          <p id="public-hint" hidden>Public rooms require an internet connection.</p>
         </div>
         <details id="advanced">
           <summary>Advanced<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
@@ -1477,14 +1525,7 @@ function renderTotals() {
   const history=rooms.get(code).history
   const levels=levelsFor(game,history,room.round)
   const totals=roomTotals(history,room.round)
-  const visible=game.over || !game.hidden
-  if (visible && !game.cancelled) {
-    const live=scores(game)
-    game.seats.forEach((color,i)=>totals[color]+=live[i])
-  }
-  $('totals-note').textContent=visible
-    ? 'Includes round '+(room.round+1)+(game.over?'.':' in progress.')
-    : 'Completed rounds only. Current scores are hidden.'
+  $('totals-note').textContent=room.round===1?'Round 1 only.':'Rounds 1–'+room.round+' only.'
   $('ranking').innerHTML=cardSeats(game.seats,totals).map(color=>{
     const p=room.players.find(player=>player.color===color)
     const name=p?.uid===uid?'You':playerName(color)
@@ -1628,11 +1669,15 @@ function draw(animate=false,finishedNow=false) {
     </section>`
     $('leave').onclick=leaveRoom
     $('show-totals').onclick=()=>{
+      if (!room.round || game.over) return
       renderTotals()
       $('totals').showModal()
     }
   }
-  if ($('totals').open) renderTotals()
+  $('show-totals').hidden=room.round===0
+  $('show-totals').disabled=over
+  if (!room.round || over) $('totals').close()
+  else if ($('totals').open) renderTotals()
   $('turn-order').innerHTML=wheel(me,points,winners)
   play.querySelector('.conditions').innerHTML=`<span>${goal(room.target)}</span><span>${captureRule(room.captureMode)}${directionRule(room)}</span>`
   $('position').innerHTML=`${boardView(game,(i,position,coordinate)=>{

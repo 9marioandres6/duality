@@ -658,9 +658,38 @@ test('new rounds drop just one diamond every 5–10 normal moves',()=>{
   assert.deepEqual(powers,new Set(['again','clean','shift','shield','skip','grow','block']))
 })
 
+test('automatic end filling clears diamonds before the first frame and stops new drops',()=>{
+  for (const mode of ['gradual','gradual-hidden']) {
+    for (const g of [fixture(),infinite('honeycomb')]) {
+      enableMining(g,mode,210)
+      g.eliminated=new Set(g.seats.filter(c=>c!==g.seats[g.turn]))
+      g.board[11]=[g.seats[g.turn]]
+      g.diamonds.set(moves(g)[0].to,'clean')
+      g.diamonds.set(21,'grow')
+      g.nextDrop=1
+      const old=copyPosition(g)
+      old.diamondVersion=9
+      finishAlone(old,true)
+      assert.equal(old.power,'clean')
+      assert.equal(old.beforeFill.diamonds.size,2)
+      finishAlone(g,true)
+      assert.ok(g.over && g.filled>1)
+      assert.equal(g.diamonds.size,0)
+      const visible=copyPosition(g.beforeFill)
+      assert.equal(visible.diamonds.size,0)
+      while (finishStep(visible)) {
+        assert.equal(visible.diamonds.size,0)
+        assert.ok(!visible.lastMove.bonus)
+      }
+      assert.deepEqual(visible.board,g.board)
+      assert.deepEqual(scores(visible),scores(g))
+    }
+  }
+})
+
 test('at most two Mint diamonds spawn per round, even when left uncollected',()=>{
   // In the original seven-power stream seed 210 would drop a third Mint at 36.
-  for (const version of [8,9]) for (const shape of ['square','honeycomb']) {
+  for (const version of [8,9,10]) for (const shape of ['square','honeycomb']) {
     for (const target of [0,15]) for (const mode of ['gradual','gradual-hidden']) {
       const g=enableMining(start(['A','B','C'],false,()=>.33,target,'move','basic',true,shape,8),mode,210,version)
       const drops=[]
@@ -671,7 +700,7 @@ test('at most two Mint diamonds spawn per round, even when left uncollected',()=
       }
       assert.deepEqual(drops,version===8?[14,26,36]:[14,26])
       assert.equal(g.diamonds.size,5)
-      if (version===9) assert.equal(copyPosition(g).growthDrops,2)
+      if (version>=9) assert.equal(copyPosition(g).growthDrops,2)
     }
   }
 })

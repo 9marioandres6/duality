@@ -176,9 +176,10 @@ test('regional defaults, matching UI dictionaries and complete five-step lessons
   assert.equal(deviceLanguage(['en-GB'],'Europe/London'),'en')
   assert.equal(Object.keys(lessons).length,11)
   for (const copy of Object.values(lessons)) {
-    assert.equal(copy.length,7)
-    assert.ok(copy[1].includes('4 − 5 = −1'))
-    assert.ok(copy[1].indexOf('Minty')<copy[1].indexOf('Coral'))
+    assert.equal(copy.length,9)
+    assert.ok(copy[0].includes('*+*') && copy[0].includes('*−*'))
+    assert.ok(copy[3].includes('4 − 5 = −1'))
+    assert.ok(copy[3].indexOf('Minty')<copy[3].indexOf('Coral'))
   }
   for (const line of lines.trim().split('\n')) assert.ok(line.split('|').every(x=>x.trim()))
 })
@@ -187,7 +188,7 @@ test('solo diamond games use the new rules and reject obsolete batch settings',a
   const {send,state}=client()
   await assert.rejects(send('create',{color:'Blue',mining:'batch'}),/Invalid diamond settings/)
   const record=await send('create',{color:'Blue',mining:'gradual-hidden'})
-  assert.equal(record.doc.version,9)
+  assert.equal(record.doc.version,10)
   assert.equal(state().game.legacyDiamonds,false)
   assert.equal(replay({...record.doc,version:6}).game.legacyDiamonds,true)
 })

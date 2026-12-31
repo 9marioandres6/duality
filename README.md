@@ -171,7 +171,8 @@ including removal of the oldest message at 30. Each chat keeps the latest
 30 messages across rounds. The active board listens to the eligible channel
 while chat is available. The last read timestamp stays in browser storage
 per account, room and channel. A red dot flags newer incoming messages
-until the player sees the end of the chat.
+until the player sees the end of the chat. Player names use their token
+colors. Viewer colors are assigned from the same palette by room and user ID.
 
 The header menu opens a private feedback form. Guests and registered
 players can submit up to 1,000 characters every ten seconds per UID.
@@ -244,7 +245,7 @@ but cannot predict a hidden power or future drop during lookahead.
 
 One diamond appears on an available empty cell every five to ten normal
 moves. Target selections do not advance the counter. Existing rounds
-retain their original rules. New rounds and rematches use version 9.
+retain their original rules. New rounds and rematches use version 10.
 
 * Coral skips the next turn. The player's visible tokens dim.
 * Pink cleans any occupied cell, including a stack.
@@ -262,12 +263,13 @@ retain their original rules. New rounds and rematches use version 9.
 * Lime grants one more legal move.
 
 Extra actions share a turn. A skipped turn advances timers. Automatic
-filling pauses for actionable powers. The announcement stays anchored to
+filling clears all diamonds before the first automatic token and stops further drops. The announcement stays anchored to
 the cell for a two-second rise and one-second fade. Human players can act
 immediately. Bots use the normal delay for the current round, even with
 one legal target. Visible games include a diamond guide in the action bar.
 Powers visible is checked by default when Diamonds is enabled. The last
-move marker appears after two seconds without another move.
+move marker starts fading in after one second without another move. The
+marker, new move dots and new diamonds each fade in over one second.
 
 The server checks event shape and membership. As with normal moves,
 clients replay the log and ignore impossible actions. Hidden colors are

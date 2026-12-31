@@ -53,7 +53,7 @@ body:has(.landing) {
 #play:has(.landing) {position:relative;isolation:isolate;overflow:hidden;padding:78px 24px 90px}
 #play:has(.landing)::before {
   content:'';position:absolute;top:56%;left:50%;height:min(100%,198vw,1040px);aspect-ratio:941/1672;
-  transform:translate(-50%,-50%) rotate(-11deg) scale(1.2);background:url('landing.webp?v=40') center/contain no-repeat;
+  transform:translate(-50%,-50%) rotate(-11deg) scale(1.2);background:url('landing.webp?v=41') center/contain no-repeat;
   mask-image:linear-gradient(transparent,#000 6%,#000 94%,transparent),linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);
   mask-composite:intersect;z-index:-2;opacity:.84
 }
@@ -306,6 +306,14 @@ button.room-card:enabled:hover {background:linear-gradient(135deg,#30294a,#211f3
 .honeycomb .cell i {width:62.1%}
 .honeycomb .cell.full i:not(.under) {width:84%;height:84%;border-radius:0;clip-path:inherit}
 .honeycomb button:focus-visible:before {box-shadow:inset 0 0 0 4px var(--accent)}
+@keyframes cue-in {from {opacity:0}}
+@keyframes square-marker {from {box-shadow:inset 0 0 0 1.5px transparent}}
+@keyframes hex-marker {from {background-color:var(--line-color)}}
+@media(prefers-reduced-motion:no-preference) {
+  #position .dot::after,#position .source::after,#position .gem {animation:cue-in 1s ease-in-out var(--cue-delay,-1s)}
+  #position .square .last:not(.filtered) {animation:square-marker 1s ease-in-out var(--mark-delay,-1s)}
+  #position .honeycomb .last:not(.filtered) {animation:hex-marker 1s ease-in-out var(--mark-delay,-1s)}
+}
 @keyframes token-in {from {transform:scale(0)} to {transform:scale(1)}}
 @keyframes token-out {from {transform:scale(1)} to {transform:scale(0)}}
 @keyframes under-stack {0%,65% {opacity:1} to {opacity:0}}
@@ -342,8 +350,12 @@ button.room-card:enabled:hover {background:linear-gradient(135deg,#30294a,#211f3
   padding:17px 20px 10px;gap:8px}
 #rules h2 {margin:0;font-size:clamp(20px,5.7vw,25px);letter-spacing:-.035em}
 .steps {list-style:none;margin:10px 0 2px;padding:0;counter-reset:step;color:#e2ddf1;font-size:19px}
-.steps li {counter-increment:step;margin-bottom:20px}
-.steps li:not(:first-child)::before,.steps li:first-child p:first-child::before {
+.steps>li {counter-increment:step;margin-bottom:20px}
+.steps ul {list-style:disc;padding-inline-start:1.15em;margin:0 0 12px}
+.steps ul li+li {margin-top:6px}
+.steps ul li:first-child::marker {color:#68ecd0}
+.steps ul li:last-child::marker {color:#ff938c}
+.steps>li:not(:first-child)::before,.steps>li:first-child p:first-child::before {
   content:counter(step);display:inline-grid;place-items:center;margin-right:8px;vertical-align:1px;
   width:26px;height:26px;background:#bca6ff;color:#1c1436;font-weight:750;font-size:15px;border-radius:50%}
 .steps .coral {color:#ff938c}
@@ -361,8 +373,12 @@ button.room-card:enabled:hover {background:linear-gradient(135deg,#30294a,#211f3
 #rules #play-now {margin:0;min-height:50px;font-size:20px}
 #play-now:disabled:before {content:'';height:15px;width:15px;border-radius:50%;border:2px solid #30154740;border-top-color:currentColor;animation:spin .75s linear infinite}
 #rules #switch-room {font-size:15px;margin:0 0 10px;text-align:center}
-#score-example {container-type:inline-size;width:70%;margin:14px auto 18px;position:relative}
-#score-example img {display:block;width:100%;height:auto;border-radius:16px}
+/* Show the two parts of the same illustration around the scoring rule. */
+#score-wheel,#score-example {container-type:inline-size;width:70%;margin:14px auto 18px;position:relative;overflow:hidden;border-radius:16px}
+#score-wheel {aspect-ratio:1024/564;margin:4px auto 14px}
+#score-example {aspect-ratio:1024/972}
+#score-wheel img,#score-example img {display:block;width:100%;height:auto;position:absolute}
+#score-example img {bottom:0}
 #rules .steps .plus {color:#68ecd0}
 #rules .steps .minus {color:#ff938c}
 #rules #rules-goal {font-size:19px;line-height:1.5;color:#e8deff}
@@ -539,7 +555,6 @@ header:has(#room-number:not(:empty)) #actions {gap:3px}
   padding:8px 13px;color:#faf9ff;font-size:15px;background:#312d49;overflow-wrap:anywhere}
 #messages b {display:block;color:#77e9cf;font-size:12px}
 #messages .mine {align-self:end;background:#483777;border-radius:14px 14px 3px 14px}
-#messages .mine b {color:#decfff}
 #chat-form {display:flex;gap:8px;margin-top:10px}
 #message {flex:1;min-width:0;color:inherit;background:#0e0d1d;border:1px solid #8479a6;
   border-radius:14px;padding:10px 12px;font-size:16px}
@@ -601,8 +616,8 @@ header:has(#room-number:not(:empty)) #actions {gap:3px}
 #diamond-list b {display:block;color:color-mix(in srgb,var(--glow) 78%,white);margin-bottom:2px}
 #diamond-list span {color:#fff;font-size:15px;display:block}
 #diamond-list .gem {position:static;translate:none;width:100%}
-.gem {pointer-events:none;position:absolute;width:calc(57% + 1px);top:50%;left:50%;translate:-50% -50%;filter:drop-shadow(0 0 4px color-mix(in srgb,currentColor 38%,transparent))}
-.gem {color:var(--glow)}
+.gem {pointer-events:none;position:absolute;width:calc(57% + 3px);top:50%;left:50%;translate:-50% -50%;filter:drop-shadow(0 0 4px color-mix(in srgb,currentColor 38%,transparent))}
+.gem {color:var(--glow);--cue-delay:-1s}
 .board .selected i {outline:2px solid white}
 .cleared-token {position:absolute;translate:-50% -50%;aspect-ratio:1;pointer-events:none;z-index:2}
 .cleared-token i {display:none;position:absolute;inset:14%;width:72%}
@@ -656,7 +671,7 @@ html:not(:lang(en)) .room-card {overflow-wrap:anywhere}
 html:not(:lang(en)) .match .conditions {font-size:12px}
 html:not(:lang(en)) #register {font-size:13px}
 .your-label {display:none}
-html:not(:lang(en)) .your-label {position:absolute;display:grid;place-items:center;left:35%;top:31%;width:30%;height:4.8%;color:#d798ff;background:#19132e;font-size:4.6cqw;font-weight:700;border-radius:10px}
+html:not(:lang(en)) .your-label {position:absolute;display:grid;place-items:center;left:35%;top:84%;width:30%;height:14%;color:#d798ff;background:#19132e;font-size:4.6cqw;font-weight:700;border-radius:10px}
 #config .win .full-choice {font-size:14px;line-height:1.2;min-height:49px;display:grid;place-items:center;padding:2px;overflow-wrap:anywhere}
 #config .win {align-items:stretch}
 #config .win span {height:100%}

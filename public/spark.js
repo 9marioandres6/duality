@@ -1,5 +1,5 @@
-import {chooseBot,observeMove,levelsFor} from './bots.js?v=40'
-import {start, enableMining, miningModes, colors, captureModes, botLevels, trainedLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=40'
+import {chooseBot,observeMove,levelsFor} from './bots.js?v=41'
+import {start, enableMining, miningModes, colors, captureModes, botLevels, trainedLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=41'
 
 export const roomDefaults={shape:'square',capacity:3,captureMode:'add',botLevel:'basic',diagonals:true}
 export const targets=[6,9,12,15]
@@ -195,7 +195,7 @@ export function replay(doc) {
       const before=game.turn
       if (act(game,event.from,event.to,{capture:event.capture,autoFinish:false}) && doc.botVersion) {
         if (event.capture!=='clean' && event.capture!=='shift' && event.capture!=='block') observeMove(game,game.lastMove,before)
-        // A final fill can pause at a diamond. Reconstruct that same pause
+        // In older rounds a final fill can pause at a diamond. Reconstruct that same pause
         // before checking the following power action in a saved round.
         if (game.mining && game.eliminated.size===game.seats.length-1) {
           delete game.beforeFill
@@ -461,7 +461,7 @@ export function commands(fs,db,uid,historyFor=()=>[]) {
           tx.update(profile,{room:null,round:0})
           return {solo:doc}
         }
-        edit({started:true,version:doc.mining?9:6,playedAt:timestamp(),...(doc.isPublic?{live:true}:{})})
+        edit({started:true,version:doc.mining?10:6,playedAt:timestamp(),...(doc.isPublic?{live:true}:{})})
         promote(true)
         return
       }
@@ -604,7 +604,7 @@ export function commands(fs,db,uid,historyFor=()=>[]) {
       if (current.game.over) {
         if (!fs.local) promote()
         tx.set(archived(fs,db,code,round),{round,log:doc.log,version:doc.version??0})
-        edit({...names,playedAt:timestamp(),version:doc.mining?9:6,round:round+1,log:[back]})
+        edit({...names,playedAt:timestamp(),version:doc.mining?10:6,round:round+1,log:[back]})
         tx.update(profile,{room:code,round:round+1})
       } else {
         edit({...names,playedAt:timestamp(),log:[...doc.log,back]})

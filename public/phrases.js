@@ -185,7 +185,9 @@ Turn off analytics|Desactivar estadísticas|Desativar análise|Désactiver l’a
 `
 export const lessons={
 es:[
-'Busca tu posición en la rueda y fíjate en los dos jugadores que tienes al lado. En el tablero, cada ficha del jugador de tu *izquierda* suma 1 punto a tu puntaje. Cada ficha del jugador de tu *derecha* resta 1 punto.',
+'Mira la rueda de arriba con todos los jugadores, incluido tú. Fíjate en el *+* a tu izquierda y el *−* a tu derecha.',
+'Por cada ficha que coloque en el tablero el rival de tu *izquierda*, ganas un punto.',
+'Por cada ficha que coloque en el tablero el rival de tu *derecha*, pierdes un punto.',
 'En el ejemplo, *Minty* está a tu izquierda con 4 fichas. *Coral* está a tu derecha con 5. Tu puntaje es *4 − 5 = −1*.',
 'Por turnos, cada jugador coloca una ficha.',
 'Después de tu primera jugada, solo puedes colocar una ficha junto a una de las tuyas.',
@@ -193,7 +195,9 @@ es:[
 'Al comer una ficha se forma una pila. No puedes moverla ni usarla para hacer otra jugada.',
 'Tu objetivo es terminar con el mayor puntaje. Pero recuerda la regla número 1: ¡tus propias fichas no valen nada!'],
 pt:[
-'Encontre sua posição na roda e veja quem está ao seu lado. No tabuleiro, cada peça do jogador à sua *esquerda* soma 1 ponto. Cada peça do jogador à sua *direita* tira 1 ponto.',
+'Veja na roda acima todos os jogadores, inclusive você. Observe o *+* à sua esquerda e o *−* à sua direita.',
+'Para cada peça colocada no tabuleiro pelo adversário à sua *esquerda*, você ganha um ponto.',
+'Para cada peça colocada no tabuleiro pelo adversário à sua *direita*, você perde um ponto.',
 'No exemplo, *Minty* está à esquerda com 4 peças e *Coral* à direita com 5. Você tem *4 − 5 = −1* ponto.',
 'Cada jogador coloca uma peça por vez.',
 'Após a primeira jogada, só é possível colocar uma peça ao lado de outra sua.',
@@ -201,7 +205,9 @@ pt:[
 'Comer uma peça forma uma pilha. Não se pode mover a pilha nem usá-la em outra jogada.',
 'Seu objetivo é terminar com a maior pontuação. Mas lembre-se da regra 1: suas próprias peças não valem nada!'],
 fr:[
-'Repérez-vous sur la roue et regardez qui vous entoure. Sur le plateau, chaque jeton du joueur juste à votre *gauche* vous rapporte 1 point. Chaque jeton du joueur juste à votre *droite* vous enlève 1 point.',
+'Regardez la roue ci-dessus avec tous les joueurs, vous compris. Remarquez le *+* à votre gauche et le *−* à votre droite.',
+'Pour chaque jeton posé sur le plateau par votre adversaire de *gauche*, vous gagnez un point.',
+'Pour chaque jeton posé sur le plateau par votre adversaire de *droite*, vous perdez un point.',
 'Dans cet exemple, *Minty* à gauche a 4 jetons et *Coral* à droite en a 5. Votre score est de *4 − 5 = −1*.',
 'À tour de rôle, chaque joueur pose un jeton.',
 'Après votre premier coup, vous devez poser chaque jeton à côté de l’un des vôtres.',
@@ -209,7 +215,9 @@ fr:[
 'Manger un jeton forme une pile. Elle ne peut plus bouger ni servir à jouer.',
 'Finissez avec le meilleur score. Mais rappelez-vous la règle 1 : vos propres jetons ne valent rien !'],
 de:[
-'Finde dich auf dem Rad und sieh dir deine direkten Nachbarn an. Jeder Stein des Spielers *links* von dir auf dem Brett bringt dir 1 Punkt. Jeder Stein des Spielers *rechts* von dir kostet dich 1 Punkt.',
+'Schau dir das Rad oben an. Es zeigt alle Spieler, auch dich. Beachte das *+* links und das *−* rechts von dir.',
+'Für jeden Stein, den dein Gegner *links* von dir auf das Brett legt, gewinnst du einen Punkt.',
+'Für jeden Stein, den dein Gegner *rechts* von dir auf das Brett legt, verlierst du einen Punkt.',
 'Im Beispiel hat *Minty* links 4 Steine und *Coral* rechts 5. Dein Punktestand ist *4 − 5 = −1*.',
 'Ihr setzt abwechselnd je einen Stein.',
 'Nach deinem ersten Zug darfst du nur neben einen eigenen Stein setzen.',
@@ -217,7 +225,9 @@ de:[
 'Beim Schlagen entsteht ein Stapel. Er lässt sich weder bewegen noch für einen weiteren Zug nutzen.',
 'Erreiche am Ende die höchste Punktzahl. Denk an Regel 1: Deine eigenen Steine sind nichts wert!'],
 it:[
-'Trovati sulla ruota e guarda chi hai accanto. Sul tabellone ogni pedina del giocatore alla tua *sinistra* ti dà 1 punto. Ogni pedina di quello alla tua *destra* ti toglie 1 punto.',
+'Guarda la ruota qui sopra con tutti i giocatori, te compreso. Nota il *+* alla tua sinistra e il *−* alla tua destra.',
+'Per ogni pedina che il giocatore alla tua *sinistra* mette sul tabellone, guadagni un punto.',
+'Per ogni pedina che il giocatore alla tua *destra* mette sul tabellone, perdi un punto.',
 'Nell’esempio, *Minty* a sinistra ha 4 pedine e *Coral* a destra ne ha 5. Il tuo punteggio è *4 − 5 = −1*.',
 'A turno, ogni giocatore piazza una pedina.',
 'Dopo la prima mossa puoi piazzare una pedina solo accanto a una delle tue.',
@@ -225,7 +235,9 @@ it:[
 'Mangiando una pedina crei una pila. Non puoi spostarla né usarla per un’altra mossa.',
 'Finisci con il punteggio più alto. Ma ricorda la regola 1: le tue pedine non valgono niente!'],
 ru:[
-'Найдите себя на круге и посмотрите на двух соседей. Каждая фишка на поле игрока *слева* от вас приносит вам 1 очко. Каждая фишка игрока *справа* отнимает 1 очко.',
+'Посмотри на колесо выше. На нём все игроки, включая тебя. Обрати внимание на *+* слева и *−* справа от тебя.',
+'За каждую фишку, которую соперник *слева* от тебя ставит на поле, ты получаешь одно очко.',
+'За каждую фишку, которую соперник *справа* от тебя ставит на поле, ты теряешь одно очко.',
 'В примере у *Minty* слева 4 фишки, а у *Coral* справа 5. Ваш счёт *4 − 5 = −1*.',
 'Игроки по очереди ставят по одной фишке.',
 'После первого хода ставьте фишку только рядом со своей.',
@@ -233,7 +245,9 @@ ru:[
 'При захвате образуется стопка. Её нельзя двигать или использовать для следующего хода.',
 'Закончите игру с наибольшим счётом. Помните правило 1: ваши фишки не приносят вам очков!'],
 zh:[
-'在转盘上找到自己，看看紧挨着你的两位玩家。棋盘上，*左边*玩家的每枚棋子给你加 1 分，*右边*玩家的每枚棋子给你减 1 分。',
+'看看上方的转盘，所有玩家都在上面，包括你。注意你左侧的 *+* 和右侧的 *−*。',
+'你*左侧*的对手每在棋盘上放一枚棋子，你就得一分。',
+'你*右侧*的对手每在棋盘上放一枚棋子，你就失去一分。',
 '下图中，左边的 *Minty* 有 4 枚棋子，右边的 *Coral* 有 5 枚。你的得分是 *4 − 5 = −1*。',
 '玩家轮流放棋子，每次一枚。',
 '第一步之后，只能在自己的棋子旁边放棋子。',
@@ -241,7 +255,9 @@ zh:[
 '吃子后两枚棋子叠在一起。叠子不能移动，也不能用来继续落子。',
 '目标是在游戏结束时获得最高分。记住第 1 条规则：自己的棋子不为自己得分！'],
 ja:[
-'ホイールで自分の位置と両隣のプレイヤーを確認しましょう。盤上にある*左隣*の人のコマは1個につき1点プラス、*右隣*の人のコマは1個につき1点マイナスです。',
+'上のホイールには、あなたを含む全プレイヤーが表示されています。あなたの左の *+* と右の *−* に注目してください。',
+'あなたの*左隣*の相手が盤面にコマを1つ置くごとに、あなたは1点獲得します。',
+'あなたの*右隣*の相手が盤面にコマを1つ置くごとに、あなたは1点失います。',
 '例では左隣の *Minty* が4個、右隣の *Coral* が5個です。あなたの得点は *4 − 5 = −1* 点です。',
 '順番にコマを1個ずつ置きます。',
 '最初の手の後は、自分のコマの隣にだけ置けます。',
@@ -249,7 +265,9 @@ ja:[
 '取るとコマが重なります。重なったコマは動かせず、次の手の起点にもできません。',
 '最後に最高得点を取るのが目標です。ルール1を忘れずに。自分のコマは自分の得点にはなりません！'],
 ko:[
-'원판에서 내 위치와 양옆의 플레이어를 확인하세요. 보드에 있는 바로 *왼쪽* 플레이어의 말은 하나당 1점을 더하고, 바로 *오른쪽* 플레이어의 말은 하나당 1점을 뺍니다.',
+'위의 휠에는 나를 포함한 모든 플레이어가 표시됩니다. 내 왼쪽의 *+* 와 오른쪽의 *−* 를 확인하세요.',
+'내 *왼쪽* 상대가 보드에 말을 하나 놓을 때마다 1점을 얻습니다.',
+'내 *오른쪽* 상대가 보드에 말을 하나 놓을 때마다 1점을 잃습니다.',
 '예시에서 왼쪽 *Minty*의 말은 4개, 오른쪽 *Coral*의 말은 5개입니다. 내 점수는 *4 − 5 = −1*점입니다.',
 '차례대로 말을 하나씩 놓습니다.',
 '첫 수 이후에는 내 말 옆에만 놓을 수 있습니다.',
@@ -257,7 +275,9 @@ ko:[
 '잡으면 말이 쌓입니다. 쌓인 말은 움직이거나 다음 수에 사용할 수 없습니다.',
 '가장 높은 점수로 끝내는 것이 목표입니다. 규칙 1을 기억하세요. 내 말은 내게 점수를 주지 않습니다!'],
 hi:[
-'पहिए पर खुद को और अपने दोनों पड़ोसियों को देखें। बोर्ड पर आपके ठीक *बाएँ* खिलाड़ी की हर गोटी से आपको 1 अंक मिलता है। ठीक *दाएँ* खिलाड़ी की हर गोटी से आपका 1 अंक घटता है।',
+'ऊपर के पहिए पर अपने समेत सभी खिलाड़ियों को देखें। अपनी बाईं ओर *+* और दाईं ओर *−* पर ध्यान दें।',
+'आपके *बाईं ओर* का प्रतिद्वंद्वी बोर्ड पर जब भी एक गोटी रखता है, आपको एक अंक मिलता है।',
+'आपके *दाईं ओर* का प्रतिद्वंद्वी बोर्ड पर जब भी एक गोटी रखता है, आप एक अंक खोते हैं।',
 'उदाहरण में बाईं ओर *Minty* की 4 और दाईं ओर *Coral* की 5 गोटियाँ हैं। आपके अंक हैं *4 − 5 = −1*।',
 'हर खिलाड़ी बारी-बारी से एक गोटी रखता है।',
 'पहली चाल के बाद आप अपनी किसी गोटी के पास ही नई गोटी रख सकते हैं।',
@@ -265,7 +285,9 @@ hi:[
 'खाने पर गोटियों की ढेरी बनती है। इसे हिला नहीं सकते और न ही इससे नई चाल चल सकते हैं।',
 'अंत में सबसे अधिक अंक पाना आपका लक्ष्य है। नियम 1 याद रखें: अपनी गोटियों से आपको कोई अंक नहीं मिलता!'],
 id:[
-'Temukan posisi Anda di roda dan lihat kedua tetangga Anda. Setiap bidak pemain tepat di *kiri* Anda di papan menambah 1 poin. Setiap bidak pemain tepat di *kanan* mengurangi 1 poin.',
+'Lihat roda di atas yang menampilkan semua pemain, termasuk Anda. Perhatikan tanda *+* di kiri dan *−* di kanan Anda.',
+'Untuk setiap bidak yang diletakkan di papan oleh lawan di sebelah *kiri* Anda, Anda mendapat satu poin.',
+'Untuk setiap bidak yang diletakkan di papan oleh lawan di sebelah *kanan* Anda, Anda kehilangan satu poin.',
 'Di contoh ini, *Minty* di kiri punya 4 bidak dan *Coral* di kanan punya 5. Skor Anda *4 − 5 = −1*.',
 'Pemain bergiliran meletakkan satu bidak.',
 'Setelah langkah pertama, letakkan bidak di sebelah bidak Anda sendiri.',

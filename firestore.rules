@@ -272,7 +272,7 @@ service cloud.firestore {
         let i = old.players.size();
         let changed = r.diff(old).affectedKeys();
         return (me() == old.members[0] && changed.hasOnly(['started','version','playedAt','live'])
-              && (!('live' in r) || (old.get('isPublic',false) && r.live==true)) && r.playedAt == request.time && r.started == true && r.version == ('mining' in r ? 9 : 6))
+              && (!('live' in r) || (old.get('isPublic',false) && r.live==true)) && r.playedAt == request.time && r.started == true && r.version == ('mining' in r ? 10 : 6))
           || (changed.hasOnly(['players','members','picks'])
             && validPicks(r) && r.picks.diff(old.picks).affectedKeys().hasOnly([me()])
             && !(me() in old.members) && i < old.capacity
@@ -331,7 +331,7 @@ service cloud.firestore {
         let id = string(old.get('round',0));
         let history = /databases/$(database)/documents/sparkRooms/$(code)/rounds/$(id);
         return r.round == old.get('round',0)+1
-          && linked(r) && r.version == ('mining' in r ? 9 : 6)
+          && linked(r) && r.version == ('mining' in r ? 10 : 6)
           && (old.get('version',0)<4 || old.log.size()>=old.get('capacity',3))
           && r.playedAt == request.time
           && r.log == [{'uid':me(),'kind':'back','rules':7}]

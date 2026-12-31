@@ -134,7 +134,7 @@ function drawNumber(game,count) {
   game.gemSeed=(Math.imul(game.gemSeed,1664525)+1013904223)>>>0
   return Math.floor(game.gemSeed/4294967296*count)
 }
-export function enableMining(game,mode,seed,version=9) {
+export function enableMining(game,mode,seed,version=10) {
   if (!miningModes.includes(mode)) throw new RangeError('Invalid diamond settings.')
   // Pre-v7 rounds retain their original stream, drop schedule and targets.
   game.diamondVersion=version
@@ -284,6 +284,15 @@ export function onlyMove(game) {
   return null
 }
 
+// Once placements become automatic, the last player cannot choose
+// whether to take a power. Older logs still need their original drops.
+function stopFinalDrops(game) {
+  if (game.diamondVersion>=10) {
+    game.diamonds.clear()
+    game.nextDrop=Infinity
+  }
+}
+
 export function finishStep(game) {
   if (game.over || game.power || paused(game) || game.eliminated.size!==game.seats.length-1) return false
   const legal=options(game)
@@ -291,6 +300,7 @@ export function finishStep(game) {
     selectTurn(game)
     return false
   }
+  stopFinalDrops(game)
   applyMove(game,legal.find(m=>m.from===null) ?? legal[0])
   game.filled=(game.filled??0)+1
   return true
@@ -300,6 +310,7 @@ export function finishStep(game) {
 // exact same sequence from this snapshot without writing per-token events.
 export function finishAlone(game,remember=false) {
   if (game.over || game.power || paused(game) || game.eliminated.size!==game.seats.length-1) return
+  stopFinalDrops(game)
   if (remember) game.beforeFill=copyPosition(game)
   while (finishStep(game)) {}
 }

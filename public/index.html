@@ -3,9 +3,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Duality</title>
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=40">
-<link rel="stylesheet" href="style.css?v=40">
-<link rel="preload" href="landing.webp?v=40" as="image">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=41">
+<link rel="stylesheet" href="style.css?v=41">
+<link rel="preload" href="landing.webp?v=41" as="image">
 <body>
 <section id="app">
   <header>
@@ -211,13 +211,20 @@
       <button aria-label="Close">×</button>
     </form>
     <div id="instructions" tabindex="0">
+      <figure id="score-wheel">
+        <img width="1024" height="1536" src="scoring.webp?v=41" alt="You are violet, with Minty on your left and Coral on your right.">
+        <span class="your-label" aria-hidden="true">You</span>
+      </figure>
       <ol class="steps">
         <li>
-          <p>Find yourself on the wheel and see who is immediately to your left and right. On the board, each token belonging to the player on your <b class="plus">left</b> adds 1 point to your score. Each token belonging to the player on your <b class="minus">right</b> subtracts 1 point.</p>
+          <p>See the wheel above with all the players, including you. Note the <b class="plus">+</b> on your left and the <b class="minus">−</b> on your right.</p>
+          <ul>
+            <li>For each token placed on the board by the opponent to your <b class="plus">left</b>, you gain one point.</li>
+            <li>For each token placed on the board by the opponent to your <b class="minus">right</b>, you lose one point.</li>
+          </ul>
           <p>In the example below, <b class="mint">Minty</b> is on your left with 4 tokens. <b class="coral">Coral</b> is on your right with 5. Your score is <b>4 − 5 = −1</b>.</p>
           <figure id="score-example">
-            <span class="your-label" aria-hidden="true">You</span>
-            <img width="1024" height="1536" src="scoring.webp?v=40" alt="You are violet. Minty on your left has four tokens and Coral on your right has five. Your score is minus one.">
+            <img width="1024" height="1536" src="scoring.webp?v=41" alt="Minty has four tokens and Coral has five. Your score is minus one.">
           </figure>
           <dl class="score-guide">
             <dt>Player on your left</dt><dd class="plus">+1 per token</dd>
@@ -243,6 +250,6 @@
   </dialog>
 </section>
 <div id="notice" role="alert"></div>
-<script type="module" src="app.js?v=40"></script>
+<script type="module" src="app.js?v=41"></script>
 </body>
 </html>

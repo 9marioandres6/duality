@@ -1,6 +1,6 @@
 // Local dictionaries are available offline. Other languages use the browser's
 // on-device Translator API when supported. No content goes to a translation site.
-import {lines,lessons} from './phrases.js?v=40'
+import {lines,lessons} from './phrases.js?v=41'
 
 const codes='en es pt fr de it ru zh ja ko hi id'.split(' ')
 const extra='ar bg bn cs da el fa fi he hr hu kn lt mr ms nl no pl ro sk sl sv ta te th tr uk vi zh-Hant'.split(' ')
@@ -105,8 +105,8 @@ function visit(root) {
 }
 
 function renderLesson() {
-  const steps=document.querySelectorAll('.steps li')
-  const intro=steps[0].querySelectorAll('p')
+  const steps=document.querySelectorAll('.steps>li')
+  const intro=steps[0].querySelectorAll('p,ul>li')
   const targets=[...intro,...Array.from(steps).slice(1),document.querySelector('#rules-goal strong')]
   const copy=lessons[language]
   for (const [i,el] of targets.entries()) {
@@ -121,7 +121,7 @@ function renderLesson() {
     el.replaceChildren(...parts.map((part,j)=>{
       if (j%2===0) return part
       const bold=document.createElement('b')
-      bold.className=i===0?(j===1?'plus':'minus'):part==='Minty'?'mint':part==='Coral'?'coral':''
+      bold.className=i===0?(j===1?'plus':'minus'):i===1?'plus':i===2?'minus':part==='Minty'?'mint':part==='Coral'?'coral':''
       bold.textContent=part
       return bold
     }))

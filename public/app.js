@@ -1,16 +1,16 @@
-import {t,setupLanguage} from './language.js?v=40'
-import {followAudience,postChat,chatBadge,isCommentOwner,submitComment} from './community.js?v=40'
-import {initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=40'
-import {diamondColors, moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=40'
-import {setupAnalytics,observeRound,settings} from './analytics.js?v=40'
-import {personalities,levelsFor,startingLevel} from './bots.js?v=40'
-import {avatar} from './portraits.js?v=40'
-import {isSolo,openSoloStore} from './solo.js?v=40'
+import {t,setupLanguage} from './language.js?v=41'
+import {followAudience,postChat,chatBadge,isCommentOwner,submitComment} from './community.js?v=41'
+import {initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=41'
+import {diamondColors, moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=41'
+import {setupAnalytics,observeRound,settings} from './analytics.js?v=41'
+import {personalities,levelsFor,startingLevel} from './bots.js?v=41'
+import {avatar} from './portraits.js?v=41'
+import {isSolo,openSoloStore} from './solo.js?v=41'
 
 let track=()=>{}, acceptNotice=()=>{}
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('brand') && location.search!=='?v=40') location.replace('/?v=40')
+if (!$('brand') && location.search!=='?v=41') location.replace('/?v=41')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#3478fa', Pink:'#ffaddf', Lime:'#aff16a'}
 
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''
@@ -2037,6 +2037,15 @@ function followChat() {
   })
 }
 
+function chatColor(author) {
+  if (!watching) return room.players.find(p=>p.uid===author)?.color
+  // The random viewer ID and room code give every client the same
+  // assignment, even after a reload. No extra chat fields or writes.
+  let seed=0
+  for (const char of code+'/'+author) seed=(Math.imul(seed,31)+char.charCodeAt(0))>>>0
+  return colors[seed%colors.length]
+}
+
 function renderChat(first=false) {
   const log=$('messages')
   const messages=chatSession.data?.messages??[]
@@ -2046,6 +2055,7 @@ function renderChat(first=false) {
   for (const msg of messages) {
     const item=document.createElement('p')
     const author=document.createElement('b')
+    author.style.color=palette[chatColor(msg.uid)]??''
     author.textContent=msg.uid===uid?'You':'@'+msg.name
     item.classList.toggle('mine',msg.uid===uid)
     item.append(author,document.createTextNode(msg.text))
@@ -2162,7 +2172,8 @@ function animateTokens(view,move) {
   if (view.motionId!==id) {
     view.motionId=id
     view.motions=new Map()
-    view.markAt=0
+    view.fades=new Map()
+    view.markAt=-Infinity
     view.parentElement.querySelectorAll('.power-note,.cleared-token').forEach(node=>node.remove())
   }
   const now=performance.now()
@@ -2170,12 +2181,29 @@ function animateTokens(view,move) {
   // A redraw (for example when selecting a source) must not reset the
   // clock. Only mark the latest move, never a superseded destination.
   clearTimeout(view.markTimer)
-  if (move) view.markAt=now+2000
+  if (move) view.markAt=now+1000
   if (game.lastMove) {
     const target=cells[game.lastMove.to]
-    if (view.markAt>now) view.markTimer=setTimeout(()=>target.classList.add('last'),view.markAt-now)
-    else target.classList.add('last')
+    const mark=()=>{
+      const elapsed=performance.now()-view.markAt
+      if (elapsed<1000) target.style.setProperty('--mark-delay',-elapsed+'ms')
+      target.classList.add('last')
+    }
+    if (view.markAt>now) view.markTimer=setTimeout(mark,view.markAt-now)
+    else mark()
   }
+  // Only fade newly visible cues. Board coordinates survive expansion,
+  // and a source dot and a destination dot can occupy the same cell.
+  const fades=new Map()
+  for (const cue of view.querySelectorAll('.dot,.source,.gem')) {
+    const gem=cue.classList.contains('gem')
+    const cell=gem?cue.parentElement:cue
+    const key=(gem?'gem:':cue.classList.contains('source')?'source:':'dot:')+cell.dataset.coord
+    const start=view.fades.get(key)??now
+    fades.set(key,start)
+    if (now-start<1000) cue.style.setProperty('--cue-delay',(start-now)+'ms')
+  }
+  view.fades=fades
   if (move && move.used!=='block') {
     const {from,to}=move
     const target=cells[to].dataset.coord

@@ -48,7 +48,7 @@ test('new saves store and replay the actual bot choice, even if heuristics chang
   assert.equal(event.from,null)
   assert.ok(Number.isInteger(event.to))
   event.to=event.to===63?62:63
-  assert.deepEqual(replay(saved.doc).game.board[event.to],['Coral'])
+  assert.deepEqual(replay(saved.doc).game.board[event.to],['Mint'])
   assert.equal(replay(saved.doc).game.habits.Violet.turns,1)
   const reset=await send(saved,'restart')
   assert.equal(replay(reset.doc).game.habits,undefined)

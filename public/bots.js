@@ -1,4 +1,4 @@
-import {geometry,addedNeighborCount,moves,scores,simulate,simpleMove,botMove,botLevels} from './game.js?v=35'
+import {geometry,addedNeighborCount,moves,scores,simulate,simpleMove,botMove,botLevels} from './game.js?v=36'
 
 // The opening cap applies only when entering a new room. Later rounds
 // use each bot's cumulative room score and the full five-level range.
@@ -181,7 +181,29 @@ function captureDistance(game,cells,right) {
   }
 }
 
+// A power is a different decision from a capture. Clean the top color
+// that costs us points. Relocate a rival away from open space, or free
+// an ally. Hidden diamonds all get the same value.
+function rankPower(game,legal) {
+  const {board,seats,turn}=game
+  const left=seats[(turn+1)%seats.length],right=seats[(turn+seats.length-1)%seats.length]
+  const {neighbors}=geometry(game)
+  const space=neighbors.map(ns=>ns.filter(i=>!board[i].length).length)
+  return legal.map(move=>{
+    if (move.capture==='clean') {
+      const color=board[move.to].at(-1)
+      const value=color===right?40:color===left?-40:color===seats[turn]?-10:0
+      return {move,value:value+(board[move.to].length===2?1:0)}
+    }
+    const color=board[move.from][0]
+    const weight=color===right?-2:color===left || color===seats[turn]?1:0
+    const delta=space[move.to]-space[move.from]
+    return {move,value:delta*weight+(game.diamonds.has(move.to)?16:0)}
+  }).sort((a,b)=>b.value-a.value)
+}
+
 function rank(game,legal,random,tuning,forecast=false) {
+  if (game.power==='clean' || game.power==='shift') return rankPower(game,legal)
   const {board,seats,turn,botLevel,target}=game
   const n=seats.length,me=seats[turn],left=(turn+1)%n,right=(turn+n-1)%n
   const style=personalities[me]??{}
@@ -269,6 +291,7 @@ function rank(game,legal,random,tuning,forecast=false) {
     }
     if (forecast) value+=(appetite-0.5)*(victim?20:enemy*3)
     else value+=(random()-0.5)*((basic?22:botLevel==='medium'?13:2)+variance*2)
+    if (game.diamonds?.has(move.to)) value+=20
     // A direct win takes precedence even for the most adventurous personality.
     if (ends) value=outcome(simulate(game,move),turn)
     return {move,value}
@@ -293,6 +316,7 @@ function endgame(game,depth,budget) {
 }
 
 export function chooseBot(game,random=Math.random,tuning=weights) {
+  if (game.power==='clean' || game.power==='shift') return rankPower(game,moves(game))[0]?.move??null
   if (game.botLevel==='novice') return botMove({...game,botLevel:'medium'},random)
   const legal=moves(game)
   if (!legal.length) return null

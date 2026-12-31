@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {onlyMove, simulate, copyPosition, finishStep, finishAlone, start, geometry, boardSizes, moves, boardActions, act, scoringNeighbors, scores, winnerColors, randomMove, botMove, leaveSeat, selectTurn} from './public/game.js'
+import {enableMining,onlyMove, simulate, copyPosition, finishStep, finishAlone, start, geometry, boardSizes, moves, boardActions, act, scoringNeighbors, scores, winnerColors, randomMove, botMove, leaveSeat, selectTurn} from './public/game.js'
 
 function fixture() {
   return {...start(['A','B','C'],false),seats:['A','B','C'],turn:0}
@@ -567,5 +567,71 @@ test('one step at a time reproduces the settled result, including a Points finis
     assert.deepEqual(visible.lastMove,g.lastMove)
     assert.deepEqual(scores(visible),scores(g))
     if (g.target) assert.equal(Math.max(...scores(g)),15)
+  }
+})
+
+test('a full opening circle drops eight distinct diamonds, and gradual drops wait 3–6 plays',()=>{
+  for (const mode of ['batch','batch-hidden','gradual','gradual-hidden']) {
+    const g=enableMining(fixture(),mode,241)
+    const seed=g.gemSeed
+    const next=g.nextDrop
+    assert.ok(next>=3 && next<=6)
+    for (const i of [0,7,63,1,6,62].slice(0,next)) {
+      assert.equal(g.diamonds.size,0)
+      assert.ok(act(g,null,i))
+    }
+    assert.notEqual(g.gemSeed,seed)
+    assert.equal(g.diamonds.size,mode.startsWith('batch')?8:1)
+    for (const i of g.diamonds.keys()) assert.equal(g.board[i].length,0)
+    if (mode.startsWith('gradual')) assert.ok(g.nextDrop-next>=3 && g.nextDrop-next<=6)
+  }
+})
+
+test('powers are single use, a stack can be cleaned but never moved, relocation preserves color',()=>{
+  for (const power of ['again','clean','shift']) {
+    const g=enableMining(fixture(),'batch',123)
+    g.board[0]=['A']
+    g.board[10]=['C','B']
+    g.board[48]=['B']
+    g.board[30]=['C']
+    g.diamonds.set(1,power)
+    const copy=simulate(g,{from:null,to:1})
+    assert.equal(g.diamonds.size,1)
+    assert.equal(copy.diamonds.size,0)
+    assert.equal(copy.power,power)
+    assert.ok(act(g,null,1))
+    assert.equal(g.turn,0)
+    if (power==='clean') {
+      assert.equal(act(g,null,15,{capture:'clean'}),false)
+      assert.ok(act(g,null,10,{capture:'clean'}))
+      assert.deepEqual(g.board[10],[])
+    } else if (power==='shift') {
+      assert.equal(act(g,10,63,{capture:'shift'}),false)
+      assert.equal(act(g,30,0,{capture:'shift'}),false)
+      assert.ok(act(g,30,63,{capture:'shift'}))
+      assert.deepEqual(g.board[63],['C'])
+      assert.deepEqual(g.board[30],[])
+    } else assert.ok(act(g,null,2))
+    assert.equal(g.turn,1)
+    assert.equal(g.power,undefined)
+    assert.equal(act(g,null,0,{capture:'clean'}),false)
+  }
+})
+
+test('diamonds stay at the same coordinates when the board grows and relocated tokens can collect them',()=>{
+  for (const shape of ['square','honeycomb']) {
+    const g=enableMining({...start(['A','B','C'],false,()=>0,9,'add','basic',true,shape),seats:['A','B','C'],turn:0},'batch',123)
+    g.board[11]=['A']
+    g.board[22]=['B']
+    g.diamonds.set(1,'shift')
+    g.diamonds.set(44,'clean')
+    const label=geometry(g).cells[44].label
+    assert.ok(act(g,null,1))
+    assert.equal(g.bounds.y0,-1)
+    const to=geometry(g).cells.findIndex(c=>c.label===label)
+    assert.equal(g.diamonds.get(to),'clean')
+    assert.ok(act(g,g.board.findIndex(c=>c[0]==='B'),to,{capture:'shift'}))
+    assert.equal(g.power,'clean')
+    assert.equal(g.diamonds.size,0)
   }
 })

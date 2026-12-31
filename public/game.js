@@ -95,7 +95,7 @@ export function moves(game) {
 export function boardActions(legal,selected=null) {
   const sources=new Set(), destinations=new Map()
   for (const move of legal) {
-    if (move.capture==='move') {
+    if (move.capture==='move' || move.capture==='shift') {
       sources.add(move.from)
       if (move.from===selected) destinations.set(move.to,move)
     } else if (selected===null && !destinations.has(move.to)) {
@@ -106,14 +106,62 @@ export function boardActions(legal,selected=null) {
   return {sources,destinations}
 }
 
-// Every token stays on the board, including the bottom half of a capture.
+// A diamond layout is derived from a separate, replayable random stream.
+// The action log only needs the power's target (and source when moving).
+export const miningModes=['batch','batch-hidden','gradual','gradual-hidden']
+const powers=['again','clean','shift']
+function drawNumber(game,count) {
+  game.gemSeed=(Math.imul(game.gemSeed,1664525)+1013904223)>>>0
+  return Math.floor(game.gemSeed/4294967296*count)
+}
+export function enableMining(game,mode,seed) {
+  if (!miningModes.includes(mode)) throw new RangeError('Invalid diamond settings.')
+  game.mining=mode
+  game.gemSeed=(seed^0x67a5d947)>>>0
+  game.diamonds=new Map()
+  game.placed=new Set()
+  game.placements=0
+  game.nextDrop=mode.startsWith('gradual')?3+drawNumber(game,4):game.seats.length
+  return game
+}
+function dropDiamonds(game) {
+  if (game.placements<game.nextDrop) return
+  const gradual=game.mining.startsWith('gradual')
+  const available=[]
+  game.board.forEach((cell,i)=>{
+    if (!cell.length && !game.diamonds.has(i)) available.push(i)
+  })
+  const total=gradual?1:Math.round(game.size*game.size/8)
+  for (let i=0;i<total && available.length;i++) {
+    const index=drawNumber(game,available.length)
+    game.diamonds.set(available[index],powers[drawNumber(game,powers.length)])
+    available[index]=available.at(-1)
+    available.pop()
+  }
+  game.nextDrop=gradual?game.placements+3+drawNumber(game,4):Infinity
+}
+
+function powerMoves(game) {
+  const empty=[],singles=[],result=[]
+  game.board.forEach((cell,i)=>{
+    if (game.power==='clean') {
+      if (cell.length) result.push({from:null,to:i,capture:'clean'})
+    } else if (cell.length===1) singles.push(i)
+    else if (!cell.length) empty.push(i)
+  })
+  for (const from of singles) for (const to of empty) result.push({from,to,capture:'shift'})
+  return result
+}
+
+// The bottom half of a capture still counts as having placed a token.
 // A buried first token must never grant a second opening move.
 function options(game) {
   const {board,seats,turn,over,eliminated,captureMode,legacyMoves,legacyStacks,oldPlacement}=game
   const {neighbors,cells}=geometry(game)
   const color = seats[turn]
   if (over || eliminated.has(color)) return []
-  const first = !legacyMoves && !board.some(cell=>cell.includes(color))
+  if (game.power==='clean' || game.power==='shift') return powerMoves(game)
+  const first = !legacyMoves && !(game.placed?.has(color) || board.some(cell=>cell.includes(color)))
   const reopen = legacyMoves && !board.some(cell=>cell[cell.length-1]===color)
   const result = []
   board.forEach((cell,to) => {
@@ -166,7 +214,7 @@ export function onlyMove(game) {
 }
 
 export function finishStep(game) {
-  if (game.over || paused(game) || game.eliminated.size!==game.seats.length-1) return false
+  if (game.over || game.power || paused(game) || game.eliminated.size!==game.seats.length-1) return false
   const legal=options(game)
   if (!legal.length) {
     selectTurn(game)
@@ -180,7 +228,7 @@ export function finishStep(game) {
 // Settle the result atomically. During live play the client can walk the
 // exact same sequence from this snapshot without writing per-token events.
 export function finishAlone(game,remember=false) {
-  if (game.over || paused(game) || game.eliminated.size!==game.seats.length-1) return
+  if (game.over || game.power || paused(game) || game.eliminated.size!==game.seats.length-1) return
   if (remember) game.beforeFill=copyPosition(game)
   while (finishStep(game)) {}
 }
@@ -199,6 +247,7 @@ function extend(game) {
   game.board.forEach((cell,i)=>{if (cell.length) board[index(i)]=cell})
   game.bounds={cols:width,rows:height,x0:x0-left,y0:y0-top}
   game.board=board
+  if (game.diamonds) game.diamonds=new Map([...game.diamonds].map(([i,p])=>[index(i),p]))
   game.lastMove.to=index(to)
   if (from!==null) game.lastMove.from=index(from)
 }
@@ -211,18 +260,44 @@ function putToken(board,color,{from,to,capture}) {
 function applyMove(game,move) {
   game.turns=(game.turns??0)+1
   const {from,to}=move
-  putToken(game.board,game.seats[game.turn],move)
-  game.lastMove={from,to,color:game.seats[game.turn]}
-  if (game.bounds) extend(game)
+  const color=game.seats[game.turn]
+  game.lastMove={from,to,color}
+  if (move.capture==='clean') game.board[to]=[]
+  else if (move.capture==='shift') {
+    game.board[to]=game.board[from]
+    game.board[from]=[]
+  } else putToken(game.board,color,move)
+  if (game.mining) {
+    game.power=game.diamonds.get(to)
+    if (game.power) {
+      game.diamonds.delete(to)
+      game.lastMove.bonus=game.power
+    }
+    if (move.capture!=='clean' && move.capture!=='shift') {
+      game.placed.add(color)
+      game.placements++
+    }
+  }
+  if (game.bounds && move.capture!=='clean') extend(game)
   game.passed = []
   // New rounds end immediately, even with a capture still available.
   if (!game.legacyEnd) {
     game.over = game.board.every(cell=>cell.length>0) ||
       (game.target>0 && scores(game).some(n=>n>=game.target))
-    if (!game.over) {
-      game.turn = (game.turn+1)%game.seats.length
-      if (!game.legacyMoves) selectTurn(game)
+    if (game.over) {
+      if (game.mining) {delete game.power;delete game.lastMove.bonus}
+      return
     }
+    if (game.mining) {
+      dropDiamonds(game)
+      if (game.power) {
+        if (options(game).length) return
+        delete game.power
+        delete game.lastMove.bonus
+      }
+    }
+    game.turn = (game.turn+1)%game.seats.length
+    if (!game.legacyMoves) selectTurn(game)
     return
   }
   // Replay old logs through their original final move for historical scores.
@@ -361,7 +436,8 @@ export function leaveSeat(game,color) {
 // putToken replaces whole stacks and extend replaces the bounds, so both
 // can be shared until the next move. Elimination mutates its set in place.
 export function copyPosition(game) {
-  return {...game,board:game.board.slice(),eliminated:new Set(game.eliminated)}
+  return {...game,board:game.board.slice(),eliminated:new Set(game.eliminated),
+    ...(game.mining?{diamonds:new Map(game.diamonds),placed:new Set(game.placed)}:{})}
 }
 
 export function simulate(game,move) {

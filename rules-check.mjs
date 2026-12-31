@@ -228,7 +228,7 @@ try {
   assert.equal(valid.zigzag,true)
   await send('eve','leave',{code:original})
   for (const invalid of [{players:[{...valid.players[0],level:4}]},{players:[{...valid.players[0],level:5}]},
-    {expanding:true},{expanding:true,size:6,target:6},{botVersion:2},{captureMode:'other'},{botLevel:'expert'},{diagonals:'no'},{shape:'disk'},
+    {mining:'unknown'},{expanding:true},{expanding:true,size:6,target:6},{botVersion:2},{captureMode:'other'},{botLevel:'expert'},{diagonals:'no'},{shape:'disk'},
     {size:4},{size:12},{diagonals:true},{zigzag:false},{shape:'square',size:4}]) {
     const batch=fs.writeBatch(db.eve)
     batch.set(fixed,{...valid,...invalid})
@@ -481,13 +481,23 @@ try {
     feed.more()
     await expectListings(seats,false)
   } finally {feed.stop()}
-  const publicSolo=await send(visitor,'create',{color:'Pink',isPublic:true})
+  const publicSolo=await send(visitor,'create',{color:'Pink',isPublic:true,mining:'batch-hidden'})
   await send(visitor,'start',{code:publicSolo,localIfAlone:true})
   assert.equal((await published(publicSolo)).live,true)
   await assertFails(fs.getDoc(channel(visitor,'players',publicSolo)))
   await arrive(third,publicSolo)
   const withBots=(await fs.getDoc(fs.doc(db[third],'sparkRooms',publicSolo))).data()
   assert.equal(replay(withBots).game.bots.size,2)
+  assert.equal(withBots.mining,'batch-hidden')
+  const miningRef=fs.doc(db[visitor],'sparkRooms',publicSolo)
+  await assertFails(fs.updateDoc(miningRef,{mining:'gradual'}))
+  // The rules check the log format and membership. Replay also verifies
+  // that the power was earned, and that its source/target are legal.
+  for (const event of [{from:null,to:4,capture:'clean'},{from:4,to:5,capture:'shift'}]) {
+    const log=(await fs.getDoc(miningRef)).data().log
+    await fs.updateDoc(miningRef,{playedAt:fs.serverTimestamp(),log:[...log,{uid:visitor,rules:7,kind:'move',...event}]})
+    assert.equal(replay((await fs.getDoc(miningRef)).data()).game.turns,undefined)
+  }
   const ownerEmail='mario.chalita@mi.unc.edu.ar'
   const inbox=(email,verified)=>env.authenticatedContext('moderator',{email,email_verified:verified}).firestore()
   const owner=inbox(ownerEmail,true)
@@ -502,13 +512,16 @@ try {
     await assertFails(fs.getDoc(commentRef(client)))
     await assertFails(fs.getDocs(commentsPage(client)))
     await assertFails(fs.updateDoc(commentRef(client),{unread:false}))
+    await assertFails(fs.deleteDoc(commentRef(client)))
   }
   await assertFails(fs.getDocs(fs.collection(owner,'sparkComments')))
   await assertFails(fs.updateDoc(first.ref,{text:'Rewritten'}))
-  await assertFails(fs.deleteDoc(first.ref))
+
   assert.equal((await unread()).size,1)
   await fs.updateDoc(first.ref,{unread:false})
   assert.equal((await unread()).size,0)
+  await fs.deleteDoc(first.ref)
+  assert.equal((await fs.getDoc(first.ref)).exists(),false)
   await assertFails(submitComment(fs,db.alice,'alice','alice','   '))
   await assertFails(submitComment(fs,db.alice,'alice','alice','x'.repeat(1001)))
   await assertFails(submitComment(fs,db.alice,'alice','fake','Hello'))

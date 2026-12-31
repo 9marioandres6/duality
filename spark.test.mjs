@@ -232,7 +232,7 @@ test('quick play starts a guest with two basic bots and keeps the same game afte
   assert.equal(room.size,8)
   assert.equal(game.board.length,64)
   assert.equal(game.seats[game.turn],'Violet')
-  assert.equal(game.seats[(game.turn+1)%3],'Coral')
+  assert.equal(game.seats[(game.turn+1)%3],'Mint')
   assert.deepEqual([...game.bots],['Coral','Mint'])
   await assert.rejects(send('guest','quick'),/Already in a room/)
   await send('guest','move',{code,revision:0,round:0,from:null,to:27})

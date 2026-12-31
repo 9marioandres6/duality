@@ -37,7 +37,7 @@ service cloud.firestore {
           && last.at==request.time && last.id==id;
       }
       allow create: if signed() && !commentOwner() && validComment(request.resource.data);
-      allow get: if commentOwner();
+      allow get,delete: if commentOwner();
       allow list: if commentOwner() && request.query.limit<=20;
       allow update: if commentOwner() && request.resource.data.unread==false
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['unread']);
@@ -251,7 +251,9 @@ service cloud.firestore {
       }
       function createRoom(r) {
         return code.matches('^[0-9]{6}$')
-          && r.keys().hasOnly(['players','capacity','members','seed','hidden','log','started','picks','target','captureMode','botLevel','diagonals','shape','size','zigzag','version','playedAt','botVersion','expanding','isPublic','publicRoster'])
+          && r.keys().hasOnly(['players','capacity','members','seed','hidden','log','started','picks','target','captureMode','botLevel','diagonals','shape','size','zigzag','version','playedAt','botVersion','expanding','isPublic','publicRoster','mining'])
+          && (!('mining' in r) || (!r.started && r.botVersion==1
+            && r.mining in ['batch','batch-hidden','gradual','gradual-hidden']))
           && (!('publicRoster' in r) || (r.publicRoster == true && r.isPublic == true))
           && (!('isPublic' in r) || (r.isPublic == true && !r.started && r.botVersion == 1 && listed(r)))
           && (!('expanding' in r) || (r.expanding == true && r.size == 10 && r.target > 0 && r.botVersion == 1))
@@ -299,9 +301,9 @@ service cloud.firestore {
           && (!r.get('expanding',false) || r.log.size()>0 ||
             (event.to>=10 && event.to<90 && event.to%10!=0 && event.to%10!=9))
           && cell(event.to,count) && (event.from == null
-            ? !('capture' in event)
-            : (cell(event.from,count) && capture in ['move','add']
-              && (mode == 'choose' ? 'capture' in event : capture == mode)));
+            ? (!('capture' in event) || ('mining' in r && capture=='clean'))
+            : (cell(event.from,count) && (('mining' in r && capture=='shift' && event.from!=event.to)
+              || (capture in ['move','add'] && (mode == 'choose' ? 'capture' in event : capture == mode)))));
       }
       function linked(r) {
         let p = getAfter(profile()).data;

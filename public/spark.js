@@ -1,5 +1,5 @@
-import {chooseBot,observeMove,levelsFor} from './bots.js?v=35'
-import {start, colors, captureModes, botLevels, trainedLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=35'
+import {chooseBot,observeMove,levelsFor} from './bots.js?v=36'
+import {start, enableMining, miningModes, colors, captureModes, botLevels, trainedLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=36'
 
 export const roomDefaults={shape:'square',capacity:3,captureMode:'add',botLevel:'basic',diagonals:true}
 export const targets=[6,9,12,15]
@@ -68,9 +68,9 @@ function roomSeed(quick,color,intro) {
     const pair=opponents(seed,[color]).slice(0,2)
     if (intro && (pair[0]!=='Coral' || pair[1]!=='Mint')) continue
     const {seats,turn}=start([color,...pair],false,stream(seed))
-    if (seats[turn]===color && (!intro || seats[(turn+1)%3]==='Coral')) return seed
+    if (seats[turn]===color && (!intro || seats[(turn+1)%3]==='Mint')) return seed
   }
-  return 121 // Known tutorial opening if no sampled seed matches.
+  return 392 // Known tutorial opening if no sampled seed matches.
 }
 
 export function archived(fs,db,code,round) {
@@ -111,17 +111,18 @@ export function replay(doc) {
     ? botLevels[Math.min(...players.map(p=>p.level??3))-1]
     : doc.botLevel??'basic'
   const expanding=doc.expanding===true && target>0
-  const room = {players, expanding, target, captureMode, botLevel, diagonals, shape, size, capacity:capacity ?? roles.filter(r=>r!=='Off').length, hidden, revision:log.length, round}
+  const room = {players, ...(doc.mining?{mining:doc.mining}:{}), expanding, target, captureMode, botLevel, diagonals, shape, size, capacity:capacity ?? roles.filter(r=>r!=='Off').length, hidden, revision:log.length, round}
   if (roles ? players.length < humans.length : !doc.started) return {room,game:null}
 
   const random = stream(seed+round)
   const spare = doc.botVersion===1 ? opponents(seed,humans) : colors.filter(c=>!humans.includes(c))
   const bots = new Set(roles ? colors.filter((c,i)=>roles[i]==='Random') :
     spare.slice(0,capacity-humans.length))
-  const newBoard=rng=>({
-    ...start([...humans,...bots],hidden,rng,target,captureMode,botLevel,diagonals,shape,size,expanding),
-    bots,away:new Set()
-  })
+  const newBoard=rng=>{
+    const board=start([...humans,...bots],hidden,rng,target,captureMode,botLevel,diagonals,shape,size,expanding)
+    if (doc.mining) enableMining(board,doc.mining,seed+round)
+    return {...board,bots,away:new Set()}
+  }
   let game=newBoard(random)
   game.legacyMoves=doc.version!==6
   game.legacyEnd=!(doc.version>=5)
@@ -193,7 +194,14 @@ export function replay(doc) {
     else if (bot || (event.kind==='move' && color===turn && !automatic(game))) {
       const before=game.turn
       if (act(game,event.from,event.to,{capture:event.capture,autoFinish:false}) && doc.botVersion) {
-        observeMove(game,game.lastMove,before)
+        if (event.capture!=='clean' && event.capture!=='shift') observeMove(game,game.lastMove,before)
+        // A final fill can pause at a diamond. Reconstruct that same pause
+        // before checking the following power action in a saved round.
+        if (game.mining && game.eliminated.size===game.seats.length-1) {
+          delete game.beforeFill
+          game.filled=0
+          finishAlone(game,true)
+        }
       }
     }
   }
@@ -201,7 +209,7 @@ export function replay(doc) {
   delete game.legacyEnd
   delete game.legacyMoves
   // Replay recorded moves first so pre-upgrade results never change.
-  finishAlone(game,true)
+  if (!game.mining) finishAlone(game,true)
   return {room,game}
 }
 
@@ -509,7 +517,7 @@ export function commands(fs,db,uid,historyFor=()=>[]) {
         const {from,to,capture}=data
         requireThat(room.revision===data.revision && !automatic(game) &&
           game.seats[game.turn]===color && act(game,from,to,{capture}),'Turn changed. Try again.')
-        append({kind:'move',from,to,...(from===null ? {} : {capture:capture??'move'})})
+        append({kind:'move',from,to,...(from===null && !capture ? {} : {capture:capture??'move'})})
         return
       }
       const user=(await tx.get(profile)).data()
@@ -531,6 +539,10 @@ export function commands(fs,db,uid,historyFor=()=>[]) {
           requireThat(captureModes.includes(captureMode),'Choose Move, Add or Choose for captures.')
           requireThat(trainedLevels.includes(botLevel),'Choose a bot intelligence level.')
           const board=shape==='honeycomb'?{shape,size,zigzag:true,diagonals:false}:{shape,size,diagonals}
+          if (data.mining!==undefined) {
+            requireThat(miningModes.includes(data.mining),'Invalid diamond settings.')
+            board.mining=data.mining
+          }
           if (target>0) Object.assign(board,{size:10,expanding:true})
           // A quick match starts in the same write, so nobody can join its bot seats.
           const status=quick?{started:true,version:6,playedAt:timestamp()}:{started:false}

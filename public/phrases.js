@@ -80,5 +80,149 @@ Play again|Juega de nuevo|Jogue de novo|Rejouez|Noch ein Zug|Gioca ancora|Ещё
 Clean box|Vacía una casilla|Limpe uma casa|Videz une case|Feld leeren|Svuota casella|Очистите клетку|清空一格|マスを空ける|칸 비우기|खाना खाली करें|Kosongkan petak
 Move token|Mueve una ficha|Mova uma peça|Déplacez un jeton|Stein versetzen|Sposta pedina|Переместите фишку|移动棋子|コマを移動|말 옮기기|गोटी चलें|Geser bidak
 Choose an empty cell|Elige una casilla vacía|Escolha uma casa vazia|Choisissez une case vide|Leeres Feld wählen|Scegli una casella libera|Выберите пустую клетку|选择空格|空きマスを選択|빈칸 선택|खाली खाना चुनें|Pilih petak kosong
+You|Tú|Você|Vous|Du|Tu|Вы|你|あなた|나|आप|Anda
+Room|Sala|Sala|Salle|Raum|Stanza|Комната|房间|ルーム|방|कमरा|Ruang
+Room code|Código de sala|Código da sala|Code de salle|Raumcode|Codice stanza|Код комнаты|房间码|ルームコード|방 코드|कमरे का कोड|Kode ruang
+Public room code|Código de sala pública|Código da sala pública|Code public|Öffentlicher Code|Codice pubblico|Код открытой комнаты|公开房间码|公開ルームコード|공개 방 코드|सार्वजनिक कोड|Kode ruang publik
+Copy code|Copiar código|Copiar código|Copier|Kopieren|Copia|Скопировать|复制|コピー|복사|कॉपी करें|Salin
+Start game|Iniciar partida|Iniciar jogo|Commencer|Spiel starten|Inizia|Начать|开始游戏|ゲーム開始|게임 시작|खेल शुरू करें|Mulai
+Leave room|Salir de la sala|Sair da sala|Quitter la salle|Raum verlassen|Esci|Выйти|离开房间|退出|나가기|बाहर जाएँ|Keluar
+Host|Anfitrión|Anfitrião|Hôte|Gastgeber|Ospite|Ведущий|房主|ホスト|방장|मेज़बान|Tuan rumah
+Open seat|Lugar libre|Vaga livre|Place libre|Frei|Posto libero|Свободно|空位|空席|빈자리|खाली जगह|Tersedia
+Start alone to play bots on this device.|Empieza solo para jugar contra bots en este dispositivo.|Comece sozinho para jogar com bots neste dispositivo.|Commencez seul pour jouer contre des robots sur cet appareil.|Starte allein, um hier gegen Bots zu spielen.|Inizia da solo contro i bot su questo dispositivo.|Начните в одиночку против ботов на устройстве.|单人开始可在此设备上与机器人对战。|一人で始めると端末でボットと対戦します。|혼자 시작하면 기기에서 봇과 대전합니다.|अकेले शुरू करने पर इसी डिवाइस पर बॉट खेलेंगे।|Mulai sendiri untuk melawan bot di perangkat ini.
+Your game stays public when you play with bots.|La partida sigue siendo pública si juegas con bots.|O jogo continua público com bots.|La partie reste publique avec des robots.|Mit Bots bleibt das Spiel öffentlich.|La partita con i bot resta pubblica.|Игра с ботами остаётся открытой.|与机器人对战时仍公开。|ボット戦でも公開されます。|봇과 플레이해도 공개됩니다.|बॉट के साथ भी खेल सार्वजनिक रहेगा।|Gim tetap publik saat melawan bot.
+Waiting for|Esperando a|Aguardando|En attente de|Warten auf|In attesa di|Ожидание|等待|待機中|대기 중|प्रतीक्षा|Menunggu
+All|Todas|Todas|Toutes|Alle|Tutte|Все|全部|すべて|전체|सभी|Semua
+Private|Privadas|Privadas|Privées|Privat|Private|Закрытые|私人|非公開|비공개|निजी|Pribadi
+Public|Públicas|Públicas|Publiques|Öffentlich|Pubbliche|Открытые|公开|公開|공개|सार्वजनिक|Publik
+Open to join|Con lugares libres|Com vagas|Places libres|Freie Plätze|Posti liberi|Есть места|可加入|参加可能|참여 가능|खाली जगह|Bisa diikuti
+Private Rooms|Salas privadas|Salas privadas|Salles privées|Private Räume|Stanze private|Закрытые комнаты|私人房间|非公開ルーム|비공개 방|निजी कमरे|Ruang pribadi
+Public Rooms|Salas públicas|Salas públicas|Salles publiques|Öffentliche Räume|Stanze pubbliche|Открытые комнаты|公开房间|公開ルーム|공개 방|सार्वजनिक कमरे|Ruang publik
+No rooms yet.|Aún no hay salas.|Ainda não há salas.|Aucune salle.|Noch keine Räume.|Nessuna stanza.|Комнат пока нет.|暂无房间|ルームはありません|아직 방이 없습니다|अभी कोई कमरा नहीं।|Belum ada ruang.
+Load 5 more|Ver 5 más|Ver mais 5|Voir 5 de plus|5 weitere|Altre 5|Ещё 5|再加载5个|さらに5件|5개 더|5 और|5 lagi
+Join|Entrar|Entrar|Rejoindre|Beitreten|Entra|Войти|加入|参加|참가|जुड़ें|Gabung
+Watch|Ver|Assistir|Regarder|Zusehen|Guarda|Смотреть|观战|観戦|관전|देखें|Tonton
+Watching|Espectador|Assistindo|Spectateur|Zuschauer|Spettatore|Зритель|观战中|観戦中|관전 중|दर्शक|Menonton
+Player|Jugador|Jogador|Joueur|Spieler|Giocatore|Игрок|玩家|プレイヤー|플레이어|खिलाड़ी|Pemain
+Total|Total|Total|Total|Gesamt|Totale|Итого|总分|合計|합계|कुल|Total
+Total scores|Puntajes totales|Pontuação total|Scores cumulés|Gesamtpunkte|Punti totali|Сумма очков|总分|合計得点|총점|कुल अंक|Skor total
+Round|Ronda|Rodada|Manche|Runde|Turno|Раунд|回合|ラウンド|라운드|दौर|Ronde
+Finished|Finalizada|Finalizado|Terminée|Beendet|Terminata|Завершено|已结束|終了|종료|समाप्त|Selesai
+Paused|En pausa|Pausado|En pause|Pausiert|In pausa|Пауза|暂停|一時停止|일시 정지|रुका हुआ|Dijeda
+In play|En juego|Em jogo|En cours|Läuft|In corso|В игре|进行中|対戦中|진행 중|जारी|Berlangsung
+Started|Iniciada|Iniciado|Commencée|Gestartet|Iniziata|Начато|已开始|開始済み|시작됨|शुरू|Dimulai
+Rematch|Revancha|Revanche|Revanche|Revanche|Rivincita|Реванш|再战|再戦|재대결|फिर खेलें|Main ulang
+wins!|gana!|venceu!|gagne !|gewinnt!|vince!|побеждает!|获胜！|の勝ち！|승리!|जीते!|menang!
+Infinite|Infinito|Infinito|Infini|Endlos|Infinita|Бескрайнее|无限|無限|무한|अनंत|Tanpa batas
+Live scores|Puntajes visibles|Placar ao vivo|Scores visibles|Live-Punkte|Punti visibili|Очки видны|实时得分|得点表示|점수 표시|लाइव अंक|Skor langsung
+Hidden scores|Puntajes ocultos|Placar oculto|Scores cachés|Punkte verborgen|Punti nascosti|Очки скрыты|隐藏分数|得点非表示|점수 숨김|छिपे अंक|Skor tersembunyi
+Adaptive bots|Bots adaptativos|Bots adaptativos|Robots adaptatifs|Adaptive Bots|Bot adattivi|Адаптивные боты|自适应机器人|適応型ボット|적응형 봇|अनुकूली बॉट|Bot adaptif
+Sides only|Solo lados|Só lados|Côtés seuls|Nur Seiten|Solo lati|Без диагоналей|仅相邻边|縦横のみ|상하좌우|केवल किनारे|Hanya sisi
+Move to capture|Mover para capturar|Mover para capturar|Déplacer pour capturer|Ziehen zum Schlagen|Muovi per catturare|Захват сдвигом|移动吃子|移動して取る|이동해 잡기|चलकर पकड़ें|Geser untuk menangkap
+Add to capture|Añadir para capturar|Adicionar para capturar|Ajouter pour capturer|Setzen zum Schlagen|Aggiungi per catturare|Захват добавлением|添加吃子|追加して取る|추가해 잡기|जोड़कर पकड़ें|Tambah untuk menangkap
+Move or Add|Mover o añadir|Mover ou adicionar|Déplacer ou ajouter|Ziehen oder setzen|Muovi o aggiungi|Сдвиг или добавление|移动或添加|移動か追加|이동 또는 추가|चलें या जोड़ें|Geser atau tambah
+Restart|Reiniciar|Reiniciar|Recommencer|Neustart|Ricomincia|Заново|重新开始|やり直す|다시 시작|फिर शुरू करें|Mulai ulang
+Leave|Salir|Sair|Quitter|Verlassen|Esci|Выйти|离开|退出|나가기|बाहर जाएँ|Keluar
+Accept|Aceptar|Aceitar|Accepter|Annehmen|Accetta|Принять|接受|承認|수락|स्वीकार करें|Terima
+Decline|Rechazar|Recusar|Refuser|Ablehnen|Rifiuta|Отклонить|拒绝|拒否|거절|अस्वीकार करें|Tolak
+Agree|Aceptar|Aceitar|Accepter|Zustimmen|Accetta|Согласен|同意|同意|동의|सहमत|Setuju
+Close|Cerrar|Fechar|Fermer|Schließen|Chiudi|Закрыть|关闭|閉じる|닫기|बंद करें|Tutup
+Back|Volver|Voltar|Retour|Zurück|Indietro|Назад|返回|戻る|뒤로|पीछे|Kembali
+Retry|Reintentar|Tentar de novo|Réessayer|Erneut versuchen|Riprova|Повторить|重试|再試行|다시 시도|फिर प्रयास करें|Coba lagi
+Message|Mensaje|Mensagem|Message|Nachricht|Messaggio|Сообщение|消息|メッセージ|메시지|संदेश|Pesan
+Send|Enviar|Enviar|Envoyer|Senden|Invia|Отправить|发送|送信|보내기|भेजें|Kirim
+Player chat|Chat de jugadores|Chat de jogadores|Chat des joueurs|Spielerchat|Chat giocatori|Чат игроков|玩家聊天|プレイヤーチャット|플레이어 채팅|खिलाड़ी चैट|Obrolan pemain
+Viewer chat|Chat de espectadores|Chat de espectadores|Chat des spectateurs|Zuschauerchat|Chat spettatori|Чат зрителей|观众聊天|観戦チャット|관전 채팅|दर्शक चैट|Obrolan penonton
+No messages yet.|Aún no hay mensajes.|Sem mensagens.|Aucun message.|Keine Nachrichten.|Nessun messaggio.|Нет сообщений.|暂无消息|メッセージなし|메시지 없음|कोई संदेश नहीं।|Belum ada pesan.
+Automatic play|Juego automático|Jogo automático|Jeu automatique|Automatisch spielen|Gioco automatico|Автоигра|自动游戏|自動プレイ|자동 플레이|स्वचालित खेल|Main otomatis
 `
-export const lessons={}
+export const lessons={
+es:[
+'Busca tu posición en la rueda y fíjate en los dos jugadores que tienes al lado. En el tablero, cada ficha del jugador de tu *izquierda* suma 1 punto a tu puntaje. Cada ficha del jugador de tu *derecha* resta 1 punto.',
+'En el ejemplo, *Minty* está a tu izquierda con 4 fichas. *Coral* está a tu derecha con 5. Tu puntaje es *4 − 5 = −1*.',
+'Por turnos, cada jugador coloca una ficha.',
+'Después de tu primera jugada, solo puedes colocar una ficha junto a una de las tuyas.',
+'Si la ficha de un rival está junto a la tuya, puedes comerla.',
+'Al comer una ficha se forma una pila. No puedes moverla ni usarla para hacer otra jugada.',
+'Tu objetivo es terminar con el mayor puntaje. Pero recuerda la regla número 1: ¡tus propias fichas no valen nada!'],
+pt:[
+'Encontre sua posição na roda e veja quem está ao seu lado. No tabuleiro, cada peça do jogador à sua *esquerda* soma 1 ponto. Cada peça do jogador à sua *direita* tira 1 ponto.',
+'No exemplo, *Minty* está à esquerda com 4 peças e *Coral* à direita com 5. Você tem *4 − 5 = −1* ponto.',
+'Cada jogador coloca uma peça por vez.',
+'Após a primeira jogada, só é possível colocar uma peça ao lado de outra sua.',
+'Se uma peça adversária estiver ao lado da sua, você pode comê-la.',
+'Comer uma peça forma uma pilha. Não se pode mover a pilha nem usá-la em outra jogada.',
+'Seu objetivo é terminar com a maior pontuação. Mas lembre-se da regra 1: suas próprias peças não valem nada!'],
+fr:[
+'Repérez-vous sur la roue et regardez qui vous entoure. Sur le plateau, chaque jeton du joueur juste à votre *gauche* vous rapporte 1 point. Chaque jeton du joueur juste à votre *droite* vous enlève 1 point.',
+'Dans cet exemple, *Minty* à gauche a 4 jetons et *Coral* à droite en a 5. Votre score est de *4 − 5 = −1*.',
+'À tour de rôle, chaque joueur pose un jeton.',
+'Après votre premier coup, vous devez poser chaque jeton à côté de l’un des vôtres.',
+'Vous pouvez manger un jeton adverse voisin du vôtre.',
+'Manger un jeton forme une pile. Elle ne peut plus bouger ni servir à jouer.',
+'Finissez avec le meilleur score. Mais rappelez-vous la règle 1 : vos propres jetons ne valent rien !'],
+de:[
+'Finde dich auf dem Rad und sieh dir deine direkten Nachbarn an. Jeder Stein des Spielers *links* von dir auf dem Brett bringt dir 1 Punkt. Jeder Stein des Spielers *rechts* von dir kostet dich 1 Punkt.',
+'Im Beispiel hat *Minty* links 4 Steine und *Coral* rechts 5. Dein Punktestand ist *4 − 5 = −1*.',
+'Ihr setzt abwechselnd je einen Stein.',
+'Nach deinem ersten Zug darfst du nur neben einen eigenen Stein setzen.',
+'Du kannst einen gegnerischen Stein neben deinem schlagen.',
+'Beim Schlagen entsteht ein Stapel. Er lässt sich weder bewegen noch für einen weiteren Zug nutzen.',
+'Erreiche am Ende die höchste Punktzahl. Denk an Regel 1: Deine eigenen Steine sind nichts wert!'],
+it:[
+'Trovati sulla ruota e guarda chi hai accanto. Sul tabellone ogni pedina del giocatore alla tua *sinistra* ti dà 1 punto. Ogni pedina di quello alla tua *destra* ti toglie 1 punto.',
+'Nell’esempio, *Minty* a sinistra ha 4 pedine e *Coral* a destra ne ha 5. Il tuo punteggio è *4 − 5 = −1*.',
+'A turno, ogni giocatore piazza una pedina.',
+'Dopo la prima mossa puoi piazzare una pedina solo accanto a una delle tue.',
+'Puoi mangiare una pedina avversaria accanto alla tua.',
+'Mangiando una pedina crei una pila. Non puoi spostarla né usarla per un’altra mossa.',
+'Finisci con il punteggio più alto. Ma ricorda la regola 1: le tue pedine non valgono niente!'],
+ru:[
+'Найдите себя на круге и посмотрите на двух соседей. Каждая фишка на поле игрока *слева* от вас приносит вам 1 очко. Каждая фишка игрока *справа* отнимает 1 очко.',
+'В примере у *Minty* слева 4 фишки, а у *Coral* справа 5. Ваш счёт *4 − 5 = −1*.',
+'Игроки по очереди ставят по одной фишке.',
+'После первого хода ставьте фишку только рядом со своей.',
+'Можно съесть фишку соперника рядом с вашей.',
+'При захвате образуется стопка. Её нельзя двигать или использовать для следующего хода.',
+'Закончите игру с наибольшим счётом. Помните правило 1: ваши фишки не приносят вам очков!'],
+zh:[
+'在转盘上找到自己，看看紧挨着你的两位玩家。棋盘上，*左边*玩家的每枚棋子给你加 1 分，*右边*玩家的每枚棋子给你减 1 分。',
+'下图中，左边的 *Minty* 有 4 枚棋子，右边的 *Coral* 有 5 枚。你的得分是 *4 − 5 = −1*。',
+'玩家轮流放棋子，每次一枚。',
+'第一步之后，只能在自己的棋子旁边放棋子。',
+'可以吃掉紧邻自己棋子的对方棋子。',
+'吃子后两枚棋子叠在一起。叠子不能移动，也不能用来继续落子。',
+'目标是在游戏结束时获得最高分。记住第 1 条规则：自己的棋子不为自己得分！'],
+ja:[
+'ホイールで自分の位置と両隣のプレイヤーを確認しましょう。盤上にある*左隣*の人のコマは1個につき1点プラス、*右隣*の人のコマは1個につき1点マイナスです。',
+'例では左隣の *Minty* が4個、右隣の *Coral* が5個です。あなたの得点は *4 − 5 = −1* 点です。',
+'順番にコマを1個ずつ置きます。',
+'最初の手の後は、自分のコマの隣にだけ置けます。',
+'自分のコマの隣にある相手のコマを取れます。',
+'取るとコマが重なります。重なったコマは動かせず、次の手の起点にもできません。',
+'最後に最高得点を取るのが目標です。ルール1を忘れずに。自分のコマは自分の得点にはなりません！'],
+ko:[
+'원판에서 내 위치와 양옆의 플레이어를 확인하세요. 보드에 있는 바로 *왼쪽* 플레이어의 말은 하나당 1점을 더하고, 바로 *오른쪽* 플레이어의 말은 하나당 1점을 뺍니다.',
+'예시에서 왼쪽 *Minty*의 말은 4개, 오른쪽 *Coral*의 말은 5개입니다. 내 점수는 *4 − 5 = −1*점입니다.',
+'차례대로 말을 하나씩 놓습니다.',
+'첫 수 이후에는 내 말 옆에만 놓을 수 있습니다.',
+'내 말 옆에 있는 상대 말을 잡을 수 있습니다.',
+'잡으면 말이 쌓입니다. 쌓인 말은 움직이거나 다음 수에 사용할 수 없습니다.',
+'가장 높은 점수로 끝내는 것이 목표입니다. 규칙 1을 기억하세요. 내 말은 내게 점수를 주지 않습니다!'],
+hi:[
+'पहिए पर खुद को और अपने दोनों पड़ोसियों को देखें। बोर्ड पर आपके ठीक *बाएँ* खिलाड़ी की हर गोटी से आपको 1 अंक मिलता है। ठीक *दाएँ* खिलाड़ी की हर गोटी से आपका 1 अंक घटता है।',
+'उदाहरण में बाईं ओर *Minty* की 4 और दाईं ओर *Coral* की 5 गोटियाँ हैं। आपके अंक हैं *4 − 5 = −1*।',
+'हर खिलाड़ी बारी-बारी से एक गोटी रखता है।',
+'पहली चाल के बाद आप अपनी किसी गोटी के पास ही नई गोटी रख सकते हैं।',
+'अपनी गोटी के पास की विरोधी गोटी को आप खा सकते हैं।',
+'खाने पर गोटियों की ढेरी बनती है। इसे हिला नहीं सकते और न ही इससे नई चाल चल सकते हैं।',
+'अंत में सबसे अधिक अंक पाना आपका लक्ष्य है। नियम 1 याद रखें: अपनी गोटियों से आपको कोई अंक नहीं मिलता!'],
+id:[
+'Temukan posisi Anda di roda dan lihat kedua tetangga Anda. Setiap bidak pemain tepat di *kiri* Anda di papan menambah 1 poin. Setiap bidak pemain tepat di *kanan* mengurangi 1 poin.',
+'Di contoh ini, *Minty* di kiri punya 4 bidak dan *Coral* di kanan punya 5. Skor Anda *4 − 5 = −1*.',
+'Pemain bergiliran meletakkan satu bidak.',
+'Setelah langkah pertama, letakkan bidak di sebelah bidak Anda sendiri.',
+'Anda bisa memakan bidak lawan di sebelah bidak Anda.',
+'Bidak yang dimakan membentuk tumpukan. Tumpukan tidak dapat dipindahkan atau digunakan untuk langkah berikutnya.',
+'Raih skor tertinggi di akhir permainan. Ingat aturan 1: bidak sendiri tidak memberi Anda poin!']
+}

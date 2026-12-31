@@ -495,7 +495,10 @@ try {
   // that the power was earned, and that its source/target are legal.
   for (const event of [{from:null,to:4,capture:'clean'},{from:4,to:5,capture:'shift'}]) {
     const log=(await fs.getDoc(miningRef)).data().log
-    await fs.updateDoc(miningRef,{playedAt:fs.serverTimestamp(),log:[...log,{uid:visitor,rules:7,kind:'move',...event}]})
+    const batch=fs.writeBatch(db[visitor])
+    batch.update(miningRef,{playedAt:fs.serverTimestamp(),log:[...log,{uid:visitor,rules:7,kind:'move',...event}]})
+    batch.update(summary(publicSolo),{playedAt:fs.serverTimestamp()})
+    await batch.commit()
     assert.equal(replay((await fs.getDoc(miningRef)).data()).game.turns,undefined)
   }
   const ownerEmail='mario.chalita@mi.unc.edu.ar'

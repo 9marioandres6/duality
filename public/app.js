@@ -1,16 +1,16 @@
-import {t,setupLanguage} from './language.js?v=37'
-import {followAudience,postChat,chatBadge,isCommentOwner,submitComment} from './community.js?v=37'
-import {initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=37'
-import {moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=37'
-import {setupAnalytics,observeRound,settings} from './analytics.js?v=37'
-import {personalities,levelsFor,startingLevel} from './bots.js?v=37'
-import {avatar} from './portraits.js?v=37'
-import {isSolo,openSoloStore} from './solo.js?v=37'
+import {t,setupLanguage} from './language.js?v=38'
+import {followAudience,postChat,chatBadge,isCommentOwner,submitComment} from './community.js?v=38'
+import {initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=38'
+import {diamondColors, moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=38'
+import {setupAnalytics,observeRound,settings} from './analytics.js?v=38'
+import {personalities,levelsFor,startingLevel} from './bots.js?v=38'
+import {avatar} from './portraits.js?v=38'
+import {isSolo,openSoloStore} from './solo.js?v=38'
 
 let track=()=>{}, acceptNotice=()=>{}
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('brand') && location.search!=='?v=37') location.replace('/?v=37')
+if (!$('brand') && location.search!=='?v=38') location.replace('/?v=38')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#3478fa', Pink:'#ffaddf', Lime:'#aff16a'}
 
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''
@@ -1648,14 +1648,7 @@ function configure(invite,options,previous,settings) {
         </fieldset>
         <label class="toggle"><input type="checkbox" name="hide"> Hide scores until the end</label>
         <label class="toggle"><input type="checkbox" name="mining" aria-controls="diamond-options"> Diamonds</label>
-        <div id="diamond-options" hidden>
-          <fieldset><legend>Powers</legend>
-            <div class="counts">
-              <label><input type="radio" name="powers" value="" checked><span>Visible</span></label>
-              <label><input type="radio" name="powers" value="-hidden"><span>Hidden</span></label>
-            </div>
-          </fieldset>
-        </div>
+        <label class="toggle" id="diamond-options" hidden><input type="checkbox" name="powers" checked> Powers visible</label>
         </details>`}
       <button class="primary">${invite?'Join room':'Create Room'}</button>
       <p class="agreement" id="room-notice">${playNotice}</p>
@@ -1680,7 +1673,7 @@ function configure(invite,options,previous,settings) {
       send('join',{code:invite,color,publicOnly:settings.isPublic===true})
     }
     else send('create',{solo:offline(),isPublic:!offline() && fields.isPublic.checked,capacity:Number(fields.count.value),hidden:fields.hide.checked,color,
-      ...(fields.mining.checked?{mining:'gradual'+fields.powers.value}:{}),
+      ...(fields.mining.checked?{mining:fields.powers.checked?'gradual':'gradual-hidden'}:{}),
       shape:fields.shape.value,size:Number(fields.size.value),
       diagonals:fields.diagonals.checked,captureMode:fields.captureMode.value,target:Number(fields.target.value)})
   }
@@ -1856,6 +1849,7 @@ function boardCamera(view,initial) {
   const clamp=(value,min,max)=>Math.max(min,Math.min(max,value))
   function paint() {
     board.style.transform=`translate(${100*(left-x)/layout.width}%,${100*(top-y)/layout.height}%)`
+    positionNotes(view)
   }
   function glide(toX,toY) {
     cancelAnimationFrame(frame)
@@ -1922,7 +1916,12 @@ function boardCamera(view,initial) {
     top=state.bounds.y0
     right=left+(layout.cols-initial.cols)*layout.stride
     bottom=top+layout.rows-initial.rows
+    if (!previous && !state.target) {
+      x=(left+right)/2
+      y=(top+bottom)/2
+    }
     paint()
+    if (!state.target || state.lastMove?.bonus==='grow') return
     if (!previous || (previous.cols===layout.cols && previous.rows===layout.rows) ||
         !state.lastMove || (drag && discardClick)) return
     const cell=layout.cells[state.lastMove.to]
@@ -1933,12 +1932,25 @@ function boardCamera(view,initial) {
 }
 
 function positionBoard(view,me) {
-  if (!game.bounds) return
+  const scroll=game.bounds && (game.target || game.bounds.cols>10)
+  view.classList.toggle('ten-wide',game.diamondVersion>=8 && !scroll && (game.bounds?.cols??game.size)===10)
+  if (!scroll) {
+    if (view.pan) {
+      view.removeEventListener('click',view.blockDragClick,true)
+      view.onpointerdown=view.onpointermove=view.onpointerup=view.onpointerleave=null
+      view.onpointercancel=view.onlostpointercapture=view.pan=null
+      view.classList.remove('growing')
+      view.style.aspectRatio=''
+      delete view.dataset.round
+    }
+    positionNotes(view)
+    return
+  }
   const key=[code,room.round,room.restartAt].join('/')
   if (view.dataset.round!==key) {
     if (view.blockDragClick) view.removeEventListener('click',view.blockDragClick,true)
     view.dataset.round=key
-    view.pan=boardCamera(view,geometry(room))
+    view.pan=boardCamera(view,geometry({...room,size:10}))
   }
   view.pan(game,me)
 }
@@ -2101,10 +2113,12 @@ function watchGame(id) {
   })
 }
 
-const powerLabel={again:'Play again',clean:'Clean box',shift:'Move token',shield:'Shield'}
+const powerLabel={again:'Play again',clean:'Clean box',shift:'Move token',shield:'Shield',
+  grow:'Expand board',block:'Block token',skip:'Lose a turn'}
+const glow=power=>palette[diamondColors[power]]
 function diamond(power,hidden) {
   if (!power) return ''
-  return `<svg class="gem ${hidden?'gray':power}" viewBox="0 0 32 28" aria-hidden="true">
+  return `<svg class="gem ${hidden?'gray':power}" style="--glow:${hidden?'#9fa5ba':glow(power)}" viewBox="0 0 32 28" aria-hidden="true">
     <path fill="currentColor" d="M7 1h18l6 8-15 18L1 9Z"/>
     <path fill="#fff" opacity=".64" d="M1 9l6-8h6L9 9Zm8 0 7-8 7 8Z"/>
     <path fill="#fff" opacity=".28" d="M1 9h8l7 18Zm15-8h9l6 8h-8Z"/>
@@ -2113,12 +2127,32 @@ function diamond(power,hidden) {
 }
 
 const shieldIcon=`<svg class="ward" viewBox="0 0 24 26" aria-hidden="true">
-  <path fill="#113842" stroke="#93ffec" stroke-width="2" d="M12 2 22 5v7q0 7-10 12Q2 19 2 12V5Z"/>
-  <path fill="#63edd5" d="m12 6 6 2v4q0 4-6 7Z"/>
+  <path fill="#654a12" stroke="#fff2ae" stroke-width="2" d="M12 2 22 5v7q0 7-10 12Q2 19 2 12V5Z"/>
+  <path fill="#ffcf55" d="m12 6 6 2v4q0 4-6 7Z"/>
 </svg>`
 
 // Effects live outside the clipped cells. A player can act after one
 // second without the next board render cutting off the three-second label.
+const crossIcon=`<svg class="cross" viewBox="0 0 24 24" aria-hidden="true">
+  <path stroke="#210e24" stroke-width="5" stroke-linecap="round" d="M5 5l14 14M5 19 19 5"/>
+  <path stroke="#fff" stroke-width="2.4" stroke-linecap="round" d="M5 5l14 14M5 19 19 5"/>
+</svg>`
+
+// Follow the same world cell through pans and new rows, even when the
+// player acts during the animation and the board buttons are replaced.
+function positionNotes(view) {
+  const area=view.parentElement
+  for (const note of area.querySelectorAll('.power-note')) {
+    const cell=view.querySelector(`[data-coord="${note.dataset.coord}"]`)
+    if (!cell) {note.remove();continue}
+    const frame=area.getBoundingClientRect(),box=cell.getBoundingClientRect()
+    const x=box.left+box.width/2-frame.left,y=box.top+box.height/2-frame.top
+    note.hidden=x<0 || x>frame.width || y<0 || y>frame.height
+    const half=note.offsetWidth/2
+    note.style.left=Math.max(half,Math.min(frame.width-half,x))+'px'
+    note.style.top=y+'px'
+  }
+}
 let revealKey='',revealUntil=0,revealTimer
 function showPower(power,move,earned) {
   const area=play.querySelector('.board-area'),frame=area.getBoundingClientRect()
@@ -2130,22 +2164,17 @@ function showPower(power,move,earned) {
   const effect=document.createElement('span')
   effect.className='power-fx '+power+(earned?' unlock':' use')
   effect.setAttribute('aria-hidden','true')
+  effect.style.setProperty('--glow',glow(power))
   Object.assign(effect.style,{left:x+'px',top:y+'px',width:box.height+'px'})
   if (earned) {
     const note=document.createElement('span')
     note.className='power-note '+power
     note.setAttribute('role','status')
     note.textContent=t(powerLabel[power])+(move.unavailable?' · '+t('No targets'):'')
+    note.dataset.coord=target.dataset.coord
+    note.style.setProperty('--glow',glow(power))
     area.append(note)
-    const half=note.offsetWidth/2
-    const left=Math.max(half,Math.min(frame.width-half,x))
-    const top=box.top-frame.top
-    note.style.left=left+'px'
-    note.style.top=top+'px'
-    // Drift above the grid before players can select a destination.
-    const dock=x<frame.width/2?half:frame.width-half
-    note.style.setProperty('--lift',(-top-24)+'px')
-    note.style.setProperty('--drift',(dock-left)+'px')
+    positionNotes($('position'))
     setTimeout(()=>note.remove(),3000)
   } else if (power==='shift') {
     const source=cells[move.from].getBoundingClientRect()
@@ -2234,15 +2263,16 @@ function draw(animate=false,finishedNow=false) {
     const state=source?(i===selected?'source selected':'source'):
       move?.capture==='move' || move?.capture==='shift'?'dot target':move?'dot':''
     const gem=game.diamonds?.get(i)
-    const action=move?.capture==='clean'?' clean box':move?.capture==='shift'?' move token here':source?' select to move':move?.capture==='add'?' add to capture':
+    const action=move?.capture==='block'?' '+t('Block token'):move?.capture==='clean'?' clean box':move?.capture==='shift'?' move token here':source?' select to move':move?.capture==='add'?' add to capture':
       move?.capture==='move'?' move to capture':move?' place token':''
     const last=lastMove?.to===i
     const top=cell[cell.length-1]
     const protectedToken=!over && cell.length===1 && game.shields?.has(top)
+    const crossed=!over && (game.skips?.has(top) || game.blocks?.has(i))
     const eliminated=!over && game.eliminated.has(top)
-    const label=`${coordinate} ${top||(gem?'diamond':'empty')}${protectedToken?' '+t('Shield'):''}${cell.length===2?' full':''}${action}${last?' last move':''}`
-    return `<button ${position} class="cell ${state}${cell.length===2?' full':''}${eliminated?' eliminated':''}${last?' last':''}${last&&animate?' pulse':''}" aria-label="${label}"
-      ${source?`aria-pressed="${selected===i}"`:move?'':'disabled'}>${token(top)}${protectedToken?shieldIcon:''}${diamond(gem,game.mining?.endsWith('-hidden'))}</button>`
+    const label=`${coordinate} ${top||(gem?'diamond':'empty')}${crossed?' '+t(game.skips.has(top)?'Lose a turn':'Block token'):''}${protectedToken?' '+t('Shield'):''}${cell.length===2?' full':''}${action}${last?' last move':''}`
+    return `<button ${position} data-coord="${coordinate}" class="cell ${state}${cell.length===2?' full':''}${eliminated?' eliminated':''}${last?' last':''}${last&&animate?' pulse':''}" aria-label="${label}"
+      ${source?`aria-pressed="${selected===i}"`:move?'':'disabled'}>${token(top)}${crossed?crossIcon:''}${protectedToken?shieldIcon:''}${diamond(gem,game.mining?.endsWith('-hidden'))}</button>`
   })}
   ${game.vote && !watching?restartVote(game.vote):waiting?`<div class="waiting" role="status"><small>Paused</small>Waiting for ${waitingFor(game).map(playerName).join(', ')}</div>`:''}`
   positionBoard($('position'),me)
@@ -2260,7 +2290,11 @@ function draw(animate=false,finishedNow=false) {
   }
   const hint=$('power-action')
   hint.hidden=!game.power || !!delay || watching || auto || waiting || seats[turn]!==me
-  if (!hint.hidden) hint.textContent=selected!==null?(game.legacyDiamonds?'Choose an empty cell':'Choose an adjacent token'):powerLabel[game.power]
+  if (!hint.hidden) {
+    const prompt=game.legacyDiamonds?'Choose an empty cell':
+      game.diamondVersion===7?'Choose an adjacent token':'Choose an adjacent cell'
+    hint.textContent=selected!==null?prompt:powerLabel[game.power]
+  }
   play.querySelectorAll('.board button').forEach((btn,i)=>btn.onclick=()=>{
     if (watching || busy) return
     const move=destinations.get(i)

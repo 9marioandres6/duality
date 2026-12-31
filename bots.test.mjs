@@ -228,13 +228,13 @@ test('introductory bots use the original simple and one-ply policies',async()=>{
   }
 })
 
-for (const version of [6,7]) test('all bot levels replay diamond actions in version '+version,()=>{
+for (const version of [6,7,8]) test('all bot levels replay diamond actions in version '+version,()=>{
   const powers=new Set()
   for (const [i,botLevel] of botLevels.entries()) {
     const saved={...doc,botVersion:1,botLevel,seed:100+i,shape:i%2?'honeycomb':'square',
-      version,mining:i%2?'gradual-hidden':version===7?'gradual':'batch',log:[{rules:7,uid:'a',kind:'auto',enabled:true}]}
+      version,mining:i%2?'gradual-hidden':version>=7?'gradual':'batch',log:[{rules:7,uid:'a',kind:'auto',enabled:true}]}
     let state=replay(saved).game
-    while (!state.over && saved.log.length<180) {
+    while (!state.over && saved.log.length<(version===8?500:180)) {
       if (state.lastMove?.bonus) powers.add(state.lastMove.bonus)
       const move=chooseBot(state,()=>.42)
       assert.ok(move)
@@ -243,7 +243,9 @@ for (const version of [6,7]) test('all bot levels replay diamond actions in vers
       const restored=replay(saved).game
       assert.deepEqual(restored.board,state.board)
       assert.deepEqual(restored.diamonds,state.diamonds)
-      assert.deepEqual(restored.shields,state.shields)
+      for (const key of ['shields','shieldTurns','blocks','skips','bounds']) {
+        assert.deepEqual(restored[key],state[key])
+      }
       assert.equal(restored.power,state.power)
       assert.equal(restored.turn,state.turn)
       assert.equal(restored.over,state.over)
@@ -252,5 +254,26 @@ for (const version of [6,7]) test('all bot levels replay diamond actions in vers
     assert.ok(state.over)
     assert.equal(scores(state).reduce((a,b)=>a+b),0)
   }
-  assert.deepEqual(powers,new Set(version===6?['again','clean','shift']:['again','clean','shift','shield']))
+  const expected=['again','clean','shift']
+  if (version>=7) expected.push('shield')
+  if (version>=8) expected.push('grow','block','skip')
+  assert.deepEqual(powers,new Set(expected))
+})
+
+test('bot forecasts cannot distinguish gray diamond powers',()=>{
+  const g=replay({...doc,version:8,botVersion:1,mining:'gradual-hidden'}).game
+  const [a,b,c]=g.seats
+  g.board[0]=[a]
+  g.board[7]=[b]
+  g.board[63]=[c]
+  g.turn=0
+  const choices=[]
+  for (const power of ['skip','shield','shift','grow','again','clean','block']) {
+    g.diamonds.set(1,power)
+    const move=chooseBot(g,()=>0.5)
+    assert.ok(move)
+    assert.equal(g.diamonds.get(1),power)
+    choices.push(move)
+  }
+  for (const move of choices) assert.deepEqual(move,choices[0])
 })

@@ -87,7 +87,7 @@ The room screens use `#/join/123456`, `#/lobby/123456`, `#/play/123456` and
 the signed-in player's own seat or open a live game as a viewer. Access is
 enforced by Firestore. Closing a policy restores the underlying screen.
 A room keeps one history entry across rounds. Back, the Duality logo and
-Leave return to Main. The Ko-fi link and its donation notice are temporarily hidden.
+Leave return to Main. The heart opens the creator's public Mercado Pago link in a separate tab.
 
 Firebase signs new visitors in anonymously. Their session belongs to that
 browser until they use Sign Up to link a new Google identity. Linking keeps
@@ -237,26 +237,31 @@ honeycomb column parity when the left edge grows.
 
 Diamonds are opt-in under Advanced. The room stores a single immutable
 `mining` mode. Its seed and round determine the layout and powers across
-all devices. Hidden mode masks every gem in gray. Either mode lets the bots
-see the cells with diamonds and gives them no information about their powers
-when ranking candidate placements.
+all devices. Hidden mode masks every gem in gray. Bots can see diamond locations
+but cannot predict a hidden power or future drop during lookahead.
 
-Starting with round format 7, one diamond appears on an available empty
-cell after each interval of five to ten normal moves. Clean and Move token
-actions do not advance the counter. Existing rounds keep their original
-drop schedule and moves for replay. Rematches use the new rules.
+One diamond appears on an available empty cell every five to ten normal
+moves. Target selections do not advance the counter. Existing rounds
+retain their original rules. Rematches use the seven colors (version 8).
 
-* Play again grants another legal move.
-* Clean box removes any occupied cell, including stacks.
-* Move token moves a single token of any color onto an adjacent single
-  token of a different color, forming a stack. Board adjacency settings apply.
-* Shield protects that seat's tokens against Move, Add and Move token
-  captures until its next successful move. Cleaning is separate from capture.
+* Coral skips the next turn. Crosses mark the player's visible tokens.
+* Pink cleans any occupied cell, including a stack.
+* Gold protects the player's tokens from captures through the next two
+  turns. Cleaning and blocking are separate from capture.
+* Mint adds one ring. Full Board fits up to ten cells per side and pans
+  beyond ten. Repeat Mint drops become rarer as a finite board grows,
+  with relative probability 1 / (1 + rings already added) squared.
+* Blue moves a free single token of any color to a neighboring empty cell
+  or onto a different, unprotected single to make a stack. A diamond at
+  the destination goes to the player using Blue.
+* Violet blocks one opposing single from moving or enabling new placements
+  and captures for that owner's next two turns. The token still scores.
+* Lime grants one more legal move.
 
-An unusable power has no effect. A winning move ends the game immediately.
-Automatic end-of-board filling pauses for actionable powers. The label
-rises clear of the board within one second, when controls become available,
-and begins its one-second fade after two seconds.
+Extra actions share a turn. A skipped turn advances timers. Automatic
+filling pauses for actionable powers. The announcement stays anchored to
+the cell for a two-second rise and one-second fade. Actions unlock after
+one second. Powers visible is checked by default when Diamonds is enabled.
 
 The server checks event shape and membership. As with normal moves,
 clients replay the log and ignore impossible actions. Hidden colors are

@@ -109,7 +109,20 @@ export function boardActions(legal,selected=null) {
 // A diamond layout is derived from a separate, replayable random stream.
 // The action log only needs the power's target (and source when moving).
 export const miningModes=['batch','batch-hidden','gradual','gradual-hidden']
-const powers=['again','clean','shift','shield']
+// The first three / four entries also define the v6 / v7 draw order.
+export const diamondColors={again:'Lime',clean:'Pink',shift:'Blue',shield:'Gold',skip:'Coral',block:'Violet',grow:'Mint'}
+const powers=Object.keys(diamondColors)
+function drawPower(game) {
+  if (game.diamondVersion<8) return powers[drawNumber(game,game.legacyDiamonds?3:4)]
+  const power=powers[drawNumber(game,powers.length)]
+  // On a finite board each extra ring creates more opportunities for
+  // another ring. Taper repeat growth so Full Board games can still end.
+  if (power==='grow' && !game.target && game.bounds) {
+    const rings=(game.bounds.cols-game.size)/2
+    if (drawNumber(game,(1+rings)**2)>0) return powers[drawNumber(game,powers.length-1)]
+  }
+  return power
+}
 function dropInterval(game) {
   return game.legacyDiamonds?3+drawNumber(game,4):5+drawNumber(game,6)
 }
@@ -117,17 +130,23 @@ function drawNumber(game,count) {
   game.gemSeed=(Math.imul(game.gemSeed,1664525)+1013904223)>>>0
   return Math.floor(game.gemSeed/4294967296*count)
 }
-export function enableMining(game,mode,seed,legacy=false) {
+export function enableMining(game,mode,seed,version=8) {
   if (!miningModes.includes(mode)) throw new RangeError('Invalid diamond settings.')
   // Pre-v7 rounds retain their original stream, drop schedule and targets.
-  game.legacyDiamonds=legacy
+  game.diamondVersion=version
+  game.legacyDiamonds=version<7
+  if (version>=8) {
+    game.blocks=new Map()
+    game.skips=new Set()
+    game.shieldTurns=new Map()
+  }
   game.shields=new Set()
   game.mining=mode
   game.gemSeed=(seed^0x67a5d947)>>>0
   game.diamonds=new Map()
   game.placed=new Set()
   game.placements=0
-  game.nextDrop=legacy && mode.startsWith('batch')?game.seats.length:dropInterval(game)
+  game.nextDrop=game.legacyDiamonds && mode.startsWith('batch')?game.seats.length:dropInterval(game)
   return game
 }
 function dropDiamonds(game) {
@@ -140,7 +159,7 @@ function dropDiamonds(game) {
   const total=gradual?1:Math.round(game.size*game.size/8)
   for (let i=0;i<total && available.length;i++) {
     const index=drawNumber(game,available.length)
-    game.diamonds.set(available[index],powers[drawNumber(game,game.legacyDiamonds?3:powers.length)])
+    game.diamonds.set(available[index],drawPower(game))
     available[index]=available.at(-1)
     available.pop()
   }
@@ -152,14 +171,19 @@ function powerMoves(game) {
   game.board.forEach((cell,i)=>{
     if (game.power==='clean') {
       if (cell.length) result.push({from:null,to:i,capture:'clean'})
-    } else if (cell.length===1) singles.push(i)
-    else if (!cell.length) empty.push(i)
+    } else if (game.power==='block') {
+      if (cell.length===1 && cell[0]!==game.seats[game.turn] && !game.blocks.has(i)) {
+        result.push({from:null,to:i,capture:'block'})
+      }
+    } else if (cell.length===1 && !game.blocks?.has(i)) singles.push(i)
+    else if (!cell.length && game.legacyDiamonds) empty.push(i)
   })
   const {neighbors}=geometry(game)
   for (const from of singles) {
     for (const to of game.legacyDiamonds?empty:neighbors[from]) {
       const target=game.board[to]
-      if (game.legacyDiamonds || (target.length===1 && target[0]!==game.board[from][0] && !game.shields?.has(target[0]))) {
+      if (game.legacyDiamonds || (game.diamondVersion>=8 && !target.length) ||
+          (target.length===1 && target[0]!==game.board[from][0] && !game.shields?.has(target[0]))) {
         result.push({from,to,capture:'shift'})
       }
     }
@@ -174,19 +198,19 @@ function options(game) {
   const {neighbors,cells}=geometry(game)
   const color = seats[turn]
   if (over || eliminated.has(color)) return []
-  if (game.power==='clean' || game.power==='shift') return powerMoves(game)
+  if (game.power==='clean' || game.power==='shift' || game.power==='block') return powerMoves(game)
   const first = !legacyMoves && !(game.placed?.has(color) || board.some(cell=>cell.includes(color)))
   const reopen = legacyMoves && !board.some(cell=>cell[cell.length-1]===color)
   const result = []
   board.forEach((cell,to) => {
     if (!cell.length) {
-      if (first && game.bounds && cells[to].border) return
+      if (first && game.target && game.bounds && cells[to].border) return
       const place = first ? neighbors[to].every(i=>!board[i].length) : reopen ||
-        neighbors[to].some(i=>(legacyStacks || board[i].length===1) && board[i][board[i].length-1]===color)
+        neighbors[to].some(i=>!game.blocks?.has(i) && (legacyStacks || board[i].length===1) && board[i][board[i].length-1]===color)
       if (place) result.push({from:null,to})
     } else if (cell.length === 1 && cell[0] !== color && !game.shields?.has(cell[0])) {
       for (const from of neighbors[to]) {
-        if (board[from].length !== 1 || board[from][0]!==color) continue
+        if (game.blocks?.has(from) || board[from].length !== 1 || board[from][0]!==color) continue
         if (captureMode==='move' || captureMode==='choose') result.push({from,to,capture:'move'})
         if (captureMode==='add' || captureMode==='choose') result.push({from,to,capture:'add'})
       }
@@ -198,16 +222,39 @@ function options(game) {
   return result
 }
 
-// Keep the original seating circle for scoring, even after a player is out.
+// A turn ends after the whole power chain. Skipped turns count as well.
+// Store remaining turns per owner so extra actions never shorten a round.
+function endSeatTurn(game,color) {
+  if (!game.shieldTurns) return
+  const remaining=game.shieldTurns.get(color)
+  if (remaining>1) game.shieldTurns.set(color,remaining-1)
+  else {
+    game.shields.delete(color)
+    game.shieldTurns.delete(color)
+  }
+  for (const [index,count] of game.blocks) {
+    if (game.board[index][0]!==color) continue
+    if (count>1) game.blocks.set(index,count-1)
+    else game.blocks.delete(index)
+  }
+}
+
+// Keep the original seating circle for scoring. If every seat is
+// temporarily stuck, a maximum of two complete passes clears all timers.
 export function selectTurn(game) {
-  for (let i=0; i<game.seats.length; i++) {
-    if (options(game).length) return
-    // A temporarily protected target can become available again.
-    if (!game.shields?.size || !options({...game,shields:null}).length) {
-      const color=game.seats[game.turn]
-      game.eliminated.add(color)
-      game.shields?.delete(color)
+  const limit=game.seats.length*(game.blocks?3:1)
+  for (let i=0;i<limit;i++) {
+    const color=game.seats[game.turn]
+    if (!game.skips?.delete(color)) {
+      if (options(game).length) return
+      const temporary=game.shields?.size || game.blocks?.size
+      if (!temporary || !options({...game,shields:null,blocks:null}).length) {
+        game.eliminated.add(color)
+        game.shields?.delete(color)
+      }
     }
+    endSeatTurn(game,color)
+    if (game.blocks && game.eliminated.size===game.seats.length) break
     game.turn=(game.turn+1)%game.seats.length
   }
   game.over=true
@@ -254,12 +301,12 @@ export function finishAlone(game,remember=false) {
 
 // Indices in a logged action belong to the board just before that action.
 // Remap occupied cells and the last move together, leaving the log untouched.
-function extend(game) {
-  const {cols,rows,x0,y0}=game.bounds
+function extend(game,ring=false) {
+  const {cols,rows,x0,y0}=game.bounds??{cols:game.size,rows:game.size,x0:0,y0:0}
   const {to,from}=game.lastMove
   const col=to%cols,row=Math.floor(to/cols)
-  const left=Number(col===0),top=Number(row===0)
-  const width=cols+left+Number(col===cols-1),height=rows+top+Number(row===rows-1)
+  const left=Number(ring || col===0),top=Number(ring || row===0)
+  const width=cols+left+Number(ring || col===cols-1),height=rows+top+Number(ring || row===rows-1)
   if (width===cols && height===rows) return
   const index=i=>(Math.floor(i/cols)+top)*width+(i%cols)+left
   const board=Array.from({length:width*height},()=>[])
@@ -267,6 +314,7 @@ function extend(game) {
   game.bounds={cols:width,rows:height,x0:x0-left,y0:y0-top}
   game.board=board
   if (game.diamonds) game.diamonds=new Map([...game.diamonds].map(([i,p])=>[index(i),p]))
+  if (game.blocks) game.blocks=new Map([...game.blocks].map(([i,n])=>[index(i),n]))
   game.lastMove.to=index(to)
   if (from!==null) game.lastMove.from=index(from)
 }
@@ -281,9 +329,13 @@ function applyMove(game,move) {
   const {from,to}=move
   const color=game.seats[game.turn]
   game.lastMove={from,to,color}
-  game.shields?.delete(color)
+  if (!game.shieldTurns) game.shields?.delete(color)
   if (game.power) game.lastMove.used=game.power
-  if (move.capture==='clean') {
+  // A covered or removed piece takes its individual block with it.
+  game.blocks?.delete(to)
+  if (move.capture==='block') {
+    game.blocks.set(to,2)
+  } else if (move.capture==='clean') {
     game.lastMove.removed=game.board[to]
     game.board[to]=[]
   } else if (move.capture==='shift') {
@@ -296,12 +348,13 @@ function applyMove(game,move) {
       game.diamonds.delete(to)
       game.lastMove.bonus=game.power
     }
-    if (move.capture!=='clean' && move.capture!=='shift') {
+    if (move.capture!=='clean' && move.capture!=='shift' && move.capture!=='block') {
       game.placed.add(color)
       game.placements++
     }
   }
-  if (game.bounds && move.capture!=='clean') extend(game)
+  if (game.power==='grow') extend(game,true)
+  else if (game.target && game.bounds && move.capture!=='clean' && move.capture!=='block') extend(game)
   game.passed = []
   // New rounds end immediately, even with a capture still available.
   if (!game.legacyEnd) {
@@ -313,15 +366,21 @@ function applyMove(game,move) {
     }
     if (game.mining) {
       dropDiamonds(game)
-      if (game.power==='shield') {
-        game.shields.add(color)
+      const bonus=game.power
+      if (bonus==='shield' || bonus==='grow' || bonus==='skip') {
         delete game.power
-      } else if (game.power) {
+      } else if (bonus) {
         if (options(game).length) return
         delete game.power
         if (game.legacyDiamonds) delete game.lastMove.bonus
         else game.lastMove.unavailable=true
       }
+      endSeatTurn(game,color)
+      if (bonus==='shield') {
+        game.shields.add(color)
+        game.shieldTurns?.set(color,2)
+      }
+      if (bonus==='skip') game.skips.add(color)
     }
     game.turn = (game.turn+1)%game.seats.length
     if (!game.legacyMoves) selectTurn(game)
@@ -365,7 +424,7 @@ export function randomMove(game, random = Math.random) {
 // A border placement creates the missing neighbors immediately. Count
 // them as open even before simulating the move and remapping its index.
 export function addedNeighborCount(game,neighbors) {
-  if (!game.bounds) return 0
+  if (!game.bounds || !game.target) return 0
   const degree=game.shape==='honeycomb'?6:game.diagonals?8:4
   return degree-neighbors.length
 }
@@ -464,7 +523,8 @@ export function leaveSeat(game,color) {
 // can be shared until the next move. Elimination mutates its set in place.
 export function copyPosition(game) {
   return {...game,board:game.board.slice(),eliminated:new Set(game.eliminated),
-    ...(game.mining?{diamonds:new Map(game.diamonds),placed:new Set(game.placed),shields:new Set(game.shields)}:{})}
+    ...(game.mining?{diamonds:new Map(game.diamonds),placed:new Set(game.placed),shields:new Set(game.shields)}:{}),
+    ...(game.blocks?{blocks:new Map(game.blocks),skips:new Set(game.skips),shieldTurns:new Map(game.shieldTurns)}:{})}
 }
 
 export function simulate(game,move) {

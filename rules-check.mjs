@@ -488,13 +488,13 @@ try {
   await arrive(third,publicSolo)
   const withBots=(await fs.getDoc(fs.doc(db[third],'sparkRooms',publicSolo))).data()
   assert.equal(replay(withBots).game.bots.size,2)
-  assert.equal(withBots.version,7)
+  assert.equal(withBots.version,8)
   assert.equal(withBots.mining,'gradual-hidden')
   const miningRef=fs.doc(db[visitor],'sparkRooms',publicSolo)
   await assertFails(fs.updateDoc(miningRef,{mining:'gradual'}))
   // The rules check the log format and membership. Replay also verifies
   // that the power was earned, and that its source/target are legal.
-  for (const event of [{from:null,to:4,capture:'clean'},{from:4,to:5,capture:'shift'}]) {
+  for (const event of [{from:null,to:4,capture:'block'},{from:null,to:4,capture:'clean'},{from:4,to:5,capture:'shift'}]) {
     const log=(await fs.getDoc(miningRef)).data().log
     const batch=fs.writeBatch(db[visitor])
     batch.update(miningRef,{playedAt:fs.serverTimestamp(),log:[...log,{uid:visitor,rules:7,kind:'move',...event}]})

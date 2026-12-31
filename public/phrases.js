@@ -1,6 +1,12 @@
 // English | Spanish | Portuguese | French | German | Italian | Russian | Chinese | Japanese | Korean | Hindi | Indonesian
 export const lines=`
 Filter rooms|Filtrar salas|Filtrar salas|Filtrer les salles|Räume filtern|Filtra stanze|Фильтр комнат|筛选房间|ルームを絞り込む|방 필터|कमरे फ़िल्टर करें|Filter ruang
+Lose a turn|Pierdes un turno|Perca uma vez|Passez un tour|Einmal aussetzen|Salta un turno|Пропуск хода|跳过一回合|1回休み|한 턴 쉬기|एक बारी छोड़ें|Lewati satu giliran
+Block token|Bloquear ficha|Bloquear peça|Bloquer un pion|Stein blockieren|Blocca pedina|Заблокировать фишку|封锁棋子|コマを封じる|말 차단|गोटी रोकें|Blokir bidak
+Expand board|Ampliar tablero|Ampliar tabuleiro|Agrandir le plateau|Spielfeld erweitern|Espandi tabellone|Расширить поле|扩大棋盘|盤面を拡大|보드 확장|बोर्ड बढ़ाएँ|Perluas papan
+Powers visible|Poderes visibles|Poderes visíveis|Pouvoirs visibles|Kräfte sichtbar|Poteri visibili|Показывать силы|显示能力|効果を表示|능력 표시|शक्तियाँ दिखाएँ|Tampilkan kekuatan
+Choose an adjacent cell|Elige una casilla adyacente|Escolha uma casa adjacente|Choisissez une case adjacente|Benachbartes Feld wählen|Scegli una casella adiacente|Выберите соседнюю клетку|选择相邻格子|隣のマスを選択|인접한 칸 선택|पास का खाना चुनें|Pilih petak yang bersebelahan
+Support Duality on Mercado Pago|Apoya a Duality con Mercado Pago|Apoie o Duality pelo Mercado Pago|Soutenir Duality via Mercado Pago|Duality über Mercado Pago unterstützen|Sostieni Duality con Mercado Pago|Поддержать Duality через Mercado Pago|通过 Mercado Pago 支持 Duality|Mercado Pago で Duality を支援|Mercado Pago로 Duality 후원|Mercado Pago पर Duality का समर्थन करें|Dukung Duality melalui Mercado Pago
 Shield|Escudo|Escudo|Bouclier|Schild|Scudo|Щит|护盾|シールド|보호막|ढाल|Perisai
 Language|Idioma|Idioma|Langue|Sprache|Lingua|Язык|语言|言語|언어|भाषा|Bahasa
 Automatic|Automático|Automático|Automatique|Automatisch|Automatico|Автоматически|自动|自動|자동|स्वचालित|Otomatis

@@ -3,7 +3,7 @@
 import {lines,lessons} from './phrases.js?v=36'
 
 const codes='en es pt fr de it ru zh ja ko hi id'.split(' ')
-const extra='ar bg bn cs da el fa fi he hr hu kn lt mr ms nl no pl ro sk sl sv ta te th tr uk vi'.split(' ')
+const extra='ar bg bn cs da el fa fi he hr hu kn lt mr ms nl no pl ro sk sl sv ta te th tr uk vi zh-Hant'.split(' ')
 const languages=[...codes,...extra]
 const catalog=new Map(lines.trim().split('\n').map(row=>{
   const values=row.split('|')
@@ -46,6 +46,11 @@ const lookup=s=>catalog.get(s)?.[codes.indexOf(language)] || translated.get(s) |
 export function t(s) {
   if (language==='en') return s
   if (catalog.has(s) || translated.has(s)) return lookup(s)
+  if (s==='Full Board') return lookup('Full board')
+  if (s==='Points') return lookup('points')
+  if (s.startsWith('Infinite ')) return lookup('Infinite')+' · '+lookup(s.endsWith('square')?'Square':'Honeycomb')
+  if (s.endsWith(' wants to play again.')) return s.split(' ')[0]+' '+lookup('wants to play again.')
+  if (s.startsWith('Round ') && s.endsWith(' complete')) return lookup('Round')+' '+s.split(' ')[1]+' ✓'
   if (s.includes(' · ')) return s.split(' · ').map(t).join(' · ')
   const m=s.match(/^(Room|Round|First to|Honeycomb|Waiting for) (.+)$/)
   if (m) return lookup(m[1])+' '+m[2]
@@ -129,7 +134,7 @@ export function setupLanguage() {
   let saved='auto',generation=0
   try {saved=localStorage.getItem(preference)||'auto'} catch {}
   function option(code) {
-    const name=new Intl.DisplayNames([code],{type:'language'}).of(code)
+    const name=Intl.DisplayNames?new Intl.DisplayNames([code],{type:'language'}).of(code):code
     select.add(new Option(name[0].toLocaleUpperCase(code)+name.slice(1),code))
   }
   for (const code of codes) option(code)
@@ -144,13 +149,14 @@ export function setupLanguage() {
   })
   function apply(code,engine=null) {
     observer.disconnect()
-    translator?.destroy?.()
+    if (engine!==translator) translator?.destroy?.()
     translator=engine
     translated.clear()
     tasks.clear()
     language=code
     document.documentElement.lang=code
     select.options[0].textContent=t('Automatic')
+    if (!codes.includes(code)) select.value=code===automatic && saved==='auto'?'auto':code
     renderLesson()
     visit(document.body)
     observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:attrs})
@@ -159,8 +165,8 @@ export function setupLanguage() {
     const id=++generation
     const code=value==='auto'?automatic:value
     const native=codes.includes(code)
-    if (native || !globalThis.Translator) apply(native?code:'en')
-    if (globalThis.Translator && code!=='en') {
+    apply(native?code:'en')
+    if (globalThis.Translator?.availability && code!=='en') {
       const config={sourceLanguage:'en',targetLanguage:code}
       const start=()=>Translator.create(config).then(engine=>{
         if (id===generation) apply(code,engine)
@@ -174,22 +180,27 @@ export function setupLanguage() {
         if (id!==generation || native) return
         apply('en')
         select.value='en'
-        document.getElementById('notice').textContent='Language unavailable on this device.'
+        try {localStorage.removeItem(preference)} catch {}
+        const notice=document.getElementById('notice')
+        const message='Language unavailable on this device.'
+        notice.textContent=message
+        setTimeout(()=>{if (notice.textContent===message) notice.textContent=''},4000)
       })
     }
   }
   select.value=codes.includes(saved)?saved:'auto'
   select.onchange=()=>{
-    try {localStorage.setItem(preference,select.value)} catch {}
+    saved=select.value
+    try {localStorage.setItem(preference,saved)} catch {}
     selectLanguage(select.value,true)
     document.getElementById('more').click()
   }
   selectLanguage(languages.includes(saved)?saved:'auto')
-  if (globalThis.Translator) for (const code of extra) {
+  if (globalThis.Translator?.availability) for (const code of extra) {
     Translator.availability({sourceLanguage:'en',targetLanguage:code}).then(status=>{
       if (status==='unavailable') return
       option(code)
-      if (code===saved && generation===1) select.value=code
+      if (code===saved && generation===1 && language===code) select.value=code
     }).catch(()=>{})
   }
 }

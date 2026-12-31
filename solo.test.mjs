@@ -78,7 +78,7 @@ test('local and online rooms are sorted together by activity',()=>{
 
 test('all versioned shell assets are available to the offline worker',async()=>{
   const worker=await readFile('public/sw.js','utf8')
-  const sources=await Promise.all(['index.html','app.js','solo.js','spark.js','style.css'].map(path=>readFile('public/'+path,'utf8')))
+  const sources=await Promise.all(['index.html','app.js','solo.js','spark.js','style.css','language.js'].map(path=>readFile('public/'+path,'utf8')))
   const version=worker.match(/\?v=(\d+)/)[1]
   for (const [,file,release] of sources.join('\n').matchAll(/([\w.]+)\?v=(\d+)/g)) {
     assert.ok(worker.includes("'"+file+"'"),file)
@@ -163,4 +163,22 @@ test('a public lobby handed to the offline engine stays private',async()=>{
   const {send}=client()
   const saved=await send('create',{color:'Coral',isPublic:true})
   assert.equal(saved.doc.isPublic,undefined)
+})
+
+test('regional defaults, matching UI dictionaries and complete five-step lessons',async()=>{
+  const {deviceLanguage}=await import('./public/language.js')
+  const {lessons,lines}=await import('./public/phrases.js')
+  assert.equal(deviceLanguage(['en-US'],'America/Argentina/Buenos_Aires'),'es')
+  assert.equal(deviceLanguage(['pt-BR'],'UTC'),'pt')
+  assert.equal(deviceLanguage(['en-US'],'Asia/Tokyo'),'ja')
+  assert.equal(deviceLanguage(['zh-Hant-TW'],'Asia/Taipei'),'zh')
+  assert.equal(deviceLanguage(['ko-KR'],'Asia/Seoul'),'ko')
+  assert.equal(deviceLanguage(['en-GB'],'Europe/London'),'en')
+  assert.equal(Object.keys(lessons).length,11)
+  for (const copy of Object.values(lessons)) {
+    assert.equal(copy.length,7)
+    assert.ok(copy[1].includes('4 − 5 = −1'))
+    assert.ok(copy[1].indexOf('Minty')<copy[1].indexOf('Coral'))
+  }
+  for (const line of lines.trim().split('\n')) assert.ok(line.split('|').every(x=>x.trim()))
 })

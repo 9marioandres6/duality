@@ -227,3 +227,29 @@ test('introductory bots use the original simple and one-ply policies',async()=>{
     act(game,move.from,move.to,move)
   }
 })
+
+test('all bot levels use their diamond actions and replay restores the same game',()=>{
+  const powers=new Set()
+  for (const [i,botLevel] of botLevels.entries()) {
+    const saved={...doc,botVersion:1,botLevel,seed:100+i,shape:i%2?'honeycomb':'square',
+      mining:i%2?'gradual-hidden':'batch',log:[{rules:7,uid:'a',kind:'auto',enabled:true}]}
+    let state=replay(saved).game
+    while (!state.over && saved.log.length<180) {
+      if (state.power) powers.add(state.power)
+      const move=chooseBot(state,()=>.42)
+      assert.ok(move)
+      assert.ok(act(state,move.from,move.to,{capture:move.capture}))
+      saved.log.push({uid:'a',kind:'bot',rules:7,...move})
+      const restored=replay(saved).game
+      assert.deepEqual(restored.board,state.board)
+      assert.deepEqual(restored.diamonds,state.diamonds)
+      assert.equal(restored.power,state.power)
+      assert.equal(restored.turn,state.turn)
+      assert.equal(restored.over,state.over)
+      state=restored
+    }
+    assert.ok(state.over)
+    assert.equal(scores(state).reduce((a,b)=>a+b),0)
+  }
+  assert.deepEqual(powers,new Set(['again','clean','shift']))
+})

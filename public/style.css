@@ -341,7 +341,7 @@ button.room-card:enabled:hover {background:linear-gradient(135deg,#30294a,#211f3
 #rules #play-now {margin:0;min-height:50px;font-size:20px}
 #play-now:disabled:before {content:'';height:15px;width:15px;border-radius:50%;border:2px solid #30154740;border-top-color:currentColor;animation:spin .75s linear infinite}
 #rules #switch-room {font-size:15px;margin:0 0 10px;text-align:center}
-#score-example {width:100%;margin:14px auto 18px;position:relative}
+#score-example {container-type:inline-size;width:100%;margin:14px auto 18px;position:relative}
 #score-example img {display:block;width:100%;height:auto;border-radius:16px}
 #rules .steps .plus {color:#68ecd0}
 #rules .steps .minus {color:#ff938c}
@@ -567,7 +567,6 @@ header:has(#room-number:not(:empty)) #actions {gap:3px}
 .gem.shift {color:#39c6ff}
 .gem.gray {color:#9fa5ba}
 .board .dot:has(.gem)::after {background:white;opacity:1;box-shadow:0 0 0 2px #19152f}
-#power-action {margin-top:10px;color:#d7c2ff;font-weight:650}
 .power-note {position:absolute;z-index:3;pointer-events:none;padding:6px 12px;
   color:#fff;font-size:15px;font-weight:700;white-space:nowrap;border:1px solid #f7ecff88;
   background:#352356ed;box-shadow:0 0 18px #a475ff6b;border-radius:18px;
@@ -575,7 +574,7 @@ header:has(#room-number:not(:empty)) #actions {gap:3px}
 @keyframes power-rise {
   from {transform:translateY(12px);opacity:0}
   8% {opacity:1}
-  66.67% {transform:translateY(-20px);opacity:1}
+  66.67% {transform:translateY(-20px);opacity:1;filter:blur(0)}
   to {transform:translateY(-43px);opacity:0;filter:blur(3px)}
 }
 @media(prefers-reduced-motion:reduce) {.power-note {animation:none}}
@@ -589,3 +588,11 @@ html:not(:lang(en)) .counts label {min-width:0}
 html:not(:lang(en)) .room-card {overflow-wrap:anywhere}
 html:not(:lang(en)) .match .conditions {font-size:12px}
 html:not(:lang(en)) #register {font-size:13px}
+.your-label {display:none}
+html:not(:lang(en)) .your-label {position:absolute;display:grid;place-items:center;left:35%;top:31%;width:30%;height:4.8%;color:#d798ff;background:#19132e;font-size:4.6cqw;font-weight:700;border-radius:10px}
+#config .win .full-choice {font-size:14px;line-height:1.2;min-height:49px;display:grid;place-items:center;padding:2px;overflow-wrap:anywhere}
+#config .win {align-items:stretch}
+#config .win span {height:100%}
+#config .win small {font-size:12px}
+#power-action {position:absolute;left:50%;transform:translateX(-50%);margin:0;background:#211e38;border-radius:14px;padding:2px 10px;z-index:1;font-size:13px;line-height:16px;white-space:nowrap;pointer-events:none}
+.table:has(#power-action:not([hidden])) .match-actions {margin-top:22px}

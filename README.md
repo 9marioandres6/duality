@@ -57,13 +57,25 @@ Manual deployment of rules
 requires an authorized project account. Test online play with two Google
 accounts and a bot in the same room.
 
+## Languages
+
+The header menu offers automatic language selection and a saved override.
+Automatic mode uses the device's region, preferred languages and time zone.
+It makes no IP lookup or geolocation request. The main interface and
+five-step lesson ship with English, Spanish, Portuguese, French, German,
+Italian, Russian, Chinese, Japanese, Korean, Hindi and Indonesian.
+Additional languages and text outside the dictionaries depend on the
+browser's on-device Translator API. The browser may need to download
+a language pack when selected. Unsupported text falls back to English.
+Player messages and comments are excluded from translation.
+
 ## Getting started
 
 The landing page appears once per player per tab, unless a room is already
 open. Guests can create a room, enter a code or select How to play. Play now
 starts an 8 × 8 square game with two adaptive bots. The first round follows
 the scoring example when there are no previous rooms, with Violet moving
-first, Coral on the left and Minty on the right. Later quick starts vary the
+first, Minty on the left and Coral on the right. Later quick starts vary the
 player and bot colors. Create and Join shuffle available colors. Live lobby
 updates preserve a selection while it remains available. Rules stays open until the board is ready.
 
@@ -164,9 +176,10 @@ players can submit up to 1,000 characters every ten seconds per UID.
 Each submission in `sparkComments` includes the sender's UID, player name,
 text, server timestamp and unread flag. A batch updates the sender's
 `sparkCommentLimits` document at the same time. Firestore requires the
-owner's verified email for inbox reads and marking comments read. The
+owner's verified email for reading, marking read and deleting comments. The
 owner listens for one unread result, then loads ten comments at a time
-in the inbox. Read status syncs across the owner's devices.
+in the inbox. Read status syncs across the owner's devices. The × button
+asks for confirmation before permanently deleting a comment.
 
 The separate `sparkPublic/{code}` index contains the settings, seat count,
 start flag and activity timestamp. New public rooms also publish human seat
@@ -219,6 +232,28 @@ The room flag `expanding: true` opts into these rules. Old Points logs keep
 their original fixed boards. Each recorded index uses the dimensions just
 before that action. Replay reconstructs the bounds and keeps the original
 honeycomb column parity when the left edge grows.
+
+### Diamonds
+
+Diamonds are opt-in under Advanced. The room stores a single immutable
+`mining` mode. Its seed and round determine the layout and powers across
+all devices. Hidden mode masks every gem in gray. Either mode lets the bots
+see the cells with diamonds and gives them no information about their powers
+when ranking candidate placements.
+
+* All at once places approximately one diamond per eight board cells on
+  empty cells after the opening circuit. An 8 × 8 board gets eight.
+* One by one places the next diamond after three to six normal moves.
+  Cleaning and relocating tokens do not advance this counter.
+
+Landing on a diamond consumes it. The active seat either takes another
+legal turn, clears any occupied cell including a stack, or selects any
+single token and moves it to an empty cell without changing its color.
+A new landing can trigger another diamond. A winning move ends the game
+immediately. Automatic end-of-board filling pauses for earned powers.
+The server checks event shape and membership. As with normal moves,
+clients replay the log and ignore impossible actions. Hidden colors are
+a presentation choice and the seed is visible to game clients.
 
 ### Bot personalities and levels
 

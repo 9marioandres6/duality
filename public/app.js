@@ -15,6 +15,8 @@ const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc5
 
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''
 const play = $('play')
+// Preserve the English template for new room forms after a language switch.
+const playNotice=$('play-notice').innerHTML
 setupLanguage()
 let uid, profile, db, fs, cloudCommand, anonymous
 let soloStore,localStart,offlineMode=false
@@ -325,7 +327,7 @@ function updateCommentForm() {
   $('comment-send').disabled=posting || !text.trim() || offline()
 }
 function openComments() {
-  $('comments-title').textContent=$('feedback').textContent
+  $('comments-title').textContent=owner?'Read comments':'Leave a comment'
   $('comment-form').hidden=owner
   $('inbox').hidden=!owner
   $('comment-status').textContent=offline()?'Connect to the internet to use comments.':''
@@ -371,7 +373,7 @@ function menu(open) {
 }
 $('more').onclick=()=>menu($('menu').hidden)
 document.addEventListener('click',e=>{
-  if (!e.target.closest('#more')) menu(false)
+  if (!e.target.closest('#more,.language-picker')) menu(false)
 })
 document.addEventListener('keydown',e=>{
   if (e.key==='Escape' && !$('menu').hidden) {
@@ -1573,7 +1575,7 @@ function configure(invite,options,previous,settings) {
         </legend>
           <div class="counts win">
             ${targets.map(n=>`<label><input type="radio" name="target" value="${n}"><span>${n} <small>points</small></span></label>`).join('')}
-            <label><input type="radio" name="target" value="0" checked><span>Full <small>Board</small></span></label>
+            <label><input type="radio" name="target" value="0" checked><span class="full-choice">Full Board</span></label>
           </div>
         </fieldset>
         <fieldset><legend>Board shape</legend>
@@ -1614,7 +1616,7 @@ function configure(invite,options,previous,settings) {
         </div>
         </details>`}
       <button class="primary">${invite?'Join room':'Create Room'}</button>
-      <p class="agreement" id="room-notice">${$('play-notice').innerHTML}</p>
+      <p class="agreement" id="room-notice">${playNotice}</p>
     </form></section>`
   renderAgreement()
   displayPortraits()
@@ -2078,9 +2080,10 @@ function announcePower(key,delay) {
   const note=document.createElement('span')
   note.className='power-note'
   note.setAttribute('role','status')
-  note.textContent=t(powerLabel[game.power])
   area.append(note)
   const box=cell.getBoundingClientRect(),frame=area.getBoundingClientRect()
+  // Use the localized width even before the page observer runs.
+  note.textContent=t(powerLabel[game.power])
   const half=note.offsetWidth/2
   note.style.left=Math.max(half,Math.min(frame.width-half,box.left+box.width/2-frame.left))+'px'
   note.style.top=Math.max(32,box.top-frame.top)+'px'
@@ -2088,7 +2091,10 @@ function announcePower(key,delay) {
   clearTimeout(revealTimer)
   revealTimer=setTimeout(()=>{
     note.remove()
-    if (key===revealKey && area.isConnected) draw()
+    if (key===revealKey && area.isConnected) {
+      revealUntil=0
+      draw()
+    }
   },delay)
 }
 

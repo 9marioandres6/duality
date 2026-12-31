@@ -167,7 +167,7 @@ test('a public lobby handed to the offline engine stays private',async()=>{
 
 test('regional defaults, matching UI dictionaries and complete five-step lessons',async()=>{
   const {deviceLanguage}=await import('./public/language.js')
-  const {lessons,lines,diamondNames}=await import('./public/phrases.js')
+  const {lessons,lines}=await import('./public/phrases.js')
   assert.equal(deviceLanguage(['en-US'],'America/Argentina/Buenos_Aires'),'es')
   assert.equal(deviceLanguage(['pt-BR'],'UTC'),'pt')
   assert.equal(deviceLanguage(['en-US'],'Asia/Tokyo'),'ja')
@@ -180,8 +180,6 @@ test('regional defaults, matching UI dictionaries and complete five-step lessons
     assert.ok(copy[1].includes('4 − 5 = −1'))
     assert.ok(copy[1].indexOf('Minty')<copy[1].indexOf('Coral'))
   }
-  assert.equal(Object.keys(diamondNames).length,7)
-  for (const names of Object.values(diamondNames)) assert.equal(names.filter(Boolean).length,12)
   for (const line of lines.trim().split('\n')) assert.ok(line.split('|').every(x=>x.trim()))
 })
 
@@ -189,7 +187,7 @@ test('solo diamond games use the new rules and reject obsolete batch settings',a
   const {send,state}=client()
   await assert.rejects(send('create',{color:'Blue',mining:'batch'}),/Invalid diamond settings/)
   const record=await send('create',{color:'Blue',mining:'gradual-hidden'})
-  assert.equal(record.doc.version,8)
+  assert.equal(record.doc.version,9)
   assert.equal(state().game.legacyDiamonds,false)
   assert.equal(replay({...record.doc,version:6}).game.legacyDiamonds,true)
 })

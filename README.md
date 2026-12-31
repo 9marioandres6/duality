@@ -87,7 +87,9 @@ The room screens use `#/join/123456`, `#/lobby/123456`, `#/play/123456` and
 the signed-in player's own seat or open a live game as a viewer. Access is
 enforced by Firestore. Closing a policy restores the underlying screen.
 A room keeps one history entry across rounds. Back, the Duality logo and
-Leave return to Main. The heart opens the creator's public Mercado Pago link in a separate tab.
+Leave return to Main. The heart offers Mercado Pago and Binance Pay. The inline QR encodes the
+same public Binance Pay link as the button. Verify both together when
+changing the recipient. Payment takes place on the provider’s site or app.
 
 Firebase signs new visitors in anonymously. Their session belongs to that
 browser until they use Sign Up to link a new Google identity. Linking keeps
@@ -242,13 +244,14 @@ but cannot predict a hidden power or future drop during lookahead.
 
 One diamond appears on an available empty cell every five to ten normal
 moves. Target selections do not advance the counter. Existing rounds
-retain their original rules. Rematches use the seven colors (version 8).
+retain their original rules. New rounds and rematches use version 9.
 
 * Coral skips the next turn. The player's visible tokens dim.
 * Pink cleans any occupied cell, including a stack.
 * Gold protects the player's tokens from captures through the next two
   turns. A white ring marks protection. Cleaning and blocking are separate from capture.
-* Mint adds one ring. Full Board fits up to ten cells per side and pans
+* Mint adds one ring. At most two Mint diamonds can appear per round,
+  including any left on the board. Full Board fits up to ten cells per side and pans
   beyond ten. Repeat Mint drops become rarer as a finite board grows,
   with relative probability 1 / (1 + rings already added) squared.
 * Blue moves a free single token of any color to a neighboring empty cell
@@ -263,7 +266,8 @@ filling pauses for actionable powers. The announcement stays anchored to
 the cell for a two-second rise and one-second fade. Human players can act
 immediately. Bots use the normal delay for the current round, even with
 one legal target. Visible games include a diamond guide in the action bar.
-Powers visible is checked by default when Diamonds is enabled.
+Powers visible is checked by default when Diamonds is enabled. The last
+move marker appears after two seconds without another move.
 
 The server checks event shape and membership. As with normal moves,
 clients replay the log and ignore impossible actions. Hidden colors are

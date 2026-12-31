@@ -228,13 +228,13 @@ test('introductory bots use the original simple and one-ply policies',async()=>{
   }
 })
 
-for (const version of [6,7,8]) test('all bot levels replay diamond actions in version '+version,()=>{
+for (const version of [6,7,8,9]) test('all bot levels replay diamond actions in version '+version,()=>{
   const powers=new Set()
   for (const [i,botLevel] of botLevels.entries()) {
     const saved={...doc,botVersion:1,botLevel,seed:100+i,shape:i%2?'honeycomb':'square',
       version,mining:i%2?'gradual-hidden':version>=7?'gradual':'batch',log:[{rules:7,uid:'a',kind:'auto',enabled:true}]}
     let state=replay(saved).game
-    while (!state.over && saved.log.length<(version===8?500:180)) {
+    while (!state.over && saved.log.length<(version>=8?500:180)) {
       if (state.lastMove?.bonus) powers.add(state.lastMove.bonus)
       const move=chooseBot(state,()=>.42)
       assert.ok(move)
@@ -243,7 +243,7 @@ for (const version of [6,7,8]) test('all bot levels replay diamond actions in ve
       const restored=replay(saved).game
       assert.deepEqual(restored.board,state.board)
       assert.deepEqual(restored.diamonds,state.diamonds)
-      for (const key of ['shields','shieldTurns','blocks','skips','bounds']) {
+      for (const key of ['shields','shieldTurns','growthDrops','blocks','skips','bounds']) {
         assert.deepEqual(restored[key],state[key])
       }
       assert.equal(restored.power,state.power)

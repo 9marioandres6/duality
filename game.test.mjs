@@ -658,6 +658,24 @@ test('new rounds drop just one diamond every 5–10 normal moves',()=>{
   assert.deepEqual(powers,new Set(['again','clean','shift','shield','skip','grow','block']))
 })
 
+test('at most two Mint diamonds spawn per round, even when left uncollected',()=>{
+  // In the original seven-power stream seed 210 would drop a third Mint at 36.
+  for (const version of [8,9]) for (const shape of ['square','honeycomb']) {
+    for (const target of [0,15]) for (const mode of ['gradual','gradual-hidden']) {
+      const g=enableMining(start(['A','B','C'],false,()=>.33,target,'move','basic',true,shape,8),mode,210,version)
+      const drops=[]
+      for (let turn=1;turn<=36;turn++) {
+        const move=moves(g).find(m=>m.from===null && !g.diamonds.has(m.to))
+        assert.ok(act(g,null,move.to))
+        if ([...g.diamonds.values()].filter(p=>p==='grow').length>drops.length) drops.push(turn)
+      }
+      assert.deepEqual(drops,version===8?[14,26,36]:[14,26])
+      assert.equal(g.diamonds.size,5)
+      if (version===9) assert.equal(copyPosition(g).growthDrops,2)
+    }
+  }
+})
+
 test('v7 replay: Shield protects every single token until the next successful move by that player',()=>{
   for (const mode of ['move','add','choose']) {
     const g=enableMining(fixture(),'gradual',101,7)

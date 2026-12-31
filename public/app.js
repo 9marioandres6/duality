@@ -1,16 +1,16 @@
-import {t,setupLanguage,diamondName} from './language.js?v=39'
-import {followAudience,postChat,chatBadge,isCommentOwner,submitComment} from './community.js?v=39'
-import {initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=39'
-import {diamondColors, moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=39'
-import {setupAnalytics,observeRound,settings} from './analytics.js?v=39'
-import {personalities,levelsFor,startingLevel} from './bots.js?v=39'
-import {avatar} from './portraits.js?v=39'
-import {isSolo,openSoloStore} from './solo.js?v=39'
+import {t,setupLanguage} from './language.js?v=40'
+import {followAudience,postChat,chatBadge,isCommentOwner,submitComment} from './community.js?v=40'
+import {initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=40'
+import {diamondColors, moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=40'
+import {setupAnalytics,observeRound,settings} from './analytics.js?v=40'
+import {personalities,levelsFor,startingLevel} from './bots.js?v=40'
+import {avatar} from './portraits.js?v=40'
+import {isSolo,openSoloStore} from './solo.js?v=40'
 
 let track=()=>{}, acceptNotice=()=>{}
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('brand') && location.search!=='?v=39') location.replace('/?v=39')
+if (!$('brand') && location.search!=='?v=40') location.replace('/?v=40')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#3478fa', Pink:'#ffaddf', Lime:'#aff16a'}
 
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''
@@ -371,6 +371,7 @@ function menu(open) {
   $('menu').hidden=!open
   $('more').setAttribute('aria-expanded',String(open))
 }
+$('donate').onclick=()=>$('support').showModal()
 $('more').onclick=()=>menu($('menu').hidden)
 document.addEventListener('click',e=>{
   if (!e.target.closest('#more,.language-picker')) menu(false)
@@ -2129,6 +2130,7 @@ function diamond(power,hidden) {
 // The saved round format determines the powers and legal destinations.
 function showDiamondHelp() {
   const old=game.diamondVersion<8
+  const titles={...powerLabel,shift:'Move one token',clean:'Clear one cell',block:'Block one token'}
   const descriptions={
     skip:'Miss your next turn.',
     clean:'Clear any cell, including a stack.',
@@ -2148,7 +2150,7 @@ function showDiamondHelp() {
   }
   $('diamond-list').innerHTML=Object.entries(descriptions).map(([power,description])=>
     `<li style="--glow:${glow(power)}">${diamond(power,false)}
-      <div><b>${diamondName(diamondColors[power])}</b><span>${description}</span></div></li>`).join('')
+      <div><b>${titles[power]}</b><span>${description}</span></div></li>`).join('')
   $('diamond-help').showModal()
   $('diamond-list').scrollTop=0
 }
@@ -2160,10 +2162,20 @@ function animateTokens(view,move) {
   if (view.motionId!==id) {
     view.motionId=id
     view.motions=new Map()
-    view.parentElement.querySelectorAll('.power-note,.power-fx').forEach(node=>node.remove())
+    view.markAt=0
+    view.parentElement.querySelectorAll('.power-note,.cleared-token').forEach(node=>node.remove())
   }
   const now=performance.now()
   const cells=view.querySelector('.board').children
+  // A redraw (for example when selecting a source) must not reset the
+  // clock. Only mark the latest move, never a superseded destination.
+  clearTimeout(view.markTimer)
+  if (move) view.markAt=now+2000
+  if (game.lastMove) {
+    const target=cells[game.lastMove.to]
+    if (view.markAt>now) view.markTimer=setTimeout(()=>target.classList.add('last'),view.markAt-now)
+    else target.classList.add('last')
+  }
   if (move && move.used!=='block') {
     const {from,to}=move
     const target=cells[to].dataset.coord
@@ -2230,11 +2242,6 @@ function showPower(power,move,earned) {
   const box=target.getBoundingClientRect()
   const x=box.left+box.width/2-frame.left,y=box.top+box.height/2-frame.top
   if (x<0 || x>frame.width || y<0 || y>frame.height) return
-  const effect=document.createElement('span')
-  effect.className='power-fx '+power+(earned?' unlock':' use')
-  effect.setAttribute('aria-hidden','true')
-  effect.style.setProperty('--glow',glow(power))
-  Object.assign(effect.style,{left:x+'px',top:y+'px',width:box.height+'px'})
   if (earned) {
     const note=document.createElement('span')
     note.className='power-note '+power
@@ -2249,11 +2256,15 @@ function showPower(power,move,earned) {
     })
     setTimeout(()=>note.remove(),3200)
   } else if (power==='clean') {
+    const effect=document.createElement('span')
+    effect.className='cleared-token'
+    effect.setAttribute('aria-hidden','true')
+    Object.assign(effect.style,{left:x+'px',top:y+'px',width:box.height+'px'})
     effect.innerHTML=token(move.removed.at(-1))
     if (move.removed.length===2) effect.classList.add('stack')
+    area.append(effect)
+    setTimeout(()=>effect.remove(),680)
   }
-  area.append(effect)
-  setTimeout(()=>effect.remove(),1150)
 }
 
 function draw(animate=false,finishedNow=false) {
@@ -2338,14 +2349,14 @@ function draw(animate=false,finishedNow=false) {
     const blocked=!over && (game.skips?.has(top) || game.blocks?.has(i))
     const eliminated=!over && game.eliminated.has(top)
     const label=`${coordinate} ${top||(gem?'diamond':'empty')}${blocked?' '+t(game.skips.has(top)?'Lose a turn':'Block token'):''}${protectedToken?' '+t('Shield'):''}${cell.length===2?' full':''}${action}${last?' last move':''}`
-    return `<button ${position} data-coord="${coordinate}" class="cell ${state}${cell.length===2?' full':''}${eliminated?' eliminated':''}${last?' last':''}${blocked?' blocked':''}${protectedToken?' protected':''}" aria-label="${label}"
+    return `<button ${position} data-coord="${coordinate}" class="cell ${state}${cell.length===2?' full':''}${eliminated?' eliminated':''}${blocked?' blocked':''}${protectedToken?' protected':''}" aria-label="${label}"
       ${source?`aria-pressed="${selected===i}"`:move?'':'disabled'}>${token(top)}${diamond(gem,game.mining?.endsWith('-hidden'))}</button>`
   })}
   ${game.vote && !watching?restartVote(game.vote):waiting?`<div class="waiting" role="status"><small>Paused</small>Waiting for ${waitingFor(game).map(playerName).join(', ')}</div>`:''}`
   positionBoard($('position'),me)
   animateTokens($('position'),animate && lastMove)
   if (animate) {
-    if (lastMove?.used) showPower(lastMove.used,lastMove,false)
+    if (lastMove?.used==='clean') showPower(lastMove.used,lastMove,false)
     if (lastMove?.bonus) showPower(lastMove.bonus,lastMove,true)
   }
   const hint=$('power-action')

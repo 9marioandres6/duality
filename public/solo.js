@@ -1,5 +1,5 @@
 // One local record per game. The prefix keeps device-only IDs out of invite codes.
-import {commands, replay, finalScores, RoomError} from './spark.js?v=39'
+import {commands, replay, finalScores, RoomError} from './spark.js?v=40'
 
 export const isSolo=id=>typeof id==='string' && /^solo-[0-9]{6}$/.test(id)
 
@@ -20,7 +20,7 @@ export async function soloTurn(uid,name,saved,data) {
     runTransaction:(_,work)=>work({
       get:key=>({data:()=>key==='sparkProfiles'?profile:doc}),
       set:(key,value)=>{
-        if (key==='sparkRooms') doc={...value,started:true,version:value.mining?8:6,playedAt:Date.now()}
+        if (key==='sparkRooms') doc={...value,started:true,version:value.mining?9:6,playedAt:Date.now()}
         else if (key==='archive') {
           const result=finalScores(replay(doc).game)
           history=[...history,{round:value.round,version:value.version,result}]

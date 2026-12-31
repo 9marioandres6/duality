@@ -114,13 +114,17 @@ export const diamondColors={again:'Lime',clean:'Pink',shift:'Blue',shield:'Gold'
 const powers=Object.keys(diamondColors)
 function drawPower(game) {
   if (game.diamondVersion<8) return powers[drawNumber(game,game.legacyDiamonds?3:4)]
-  const power=powers[drawNumber(game,powers.length)]
+  // Grow is last. Count drops, including unclaimed diamonds, so a
+  // player cannot stockpile more than two expansions in a round.
+  const count=game.growthDrops>=2?powers.length-1:powers.length
+  const power=powers[drawNumber(game,count)]
   // On a finite board each extra ring creates more opportunities for
   // another ring. Taper repeat growth so Full Board games can still end.
   if (power==='grow' && !game.target && game.bounds) {
     const rings=(game.bounds.cols-game.size)/2
     if (drawNumber(game,(1+rings)**2)>0) return powers[drawNumber(game,powers.length-1)]
   }
+  if (power==='grow' && game.diamondVersion>=9) game.growthDrops++
   return power
 }
 function dropInterval(game) {
@@ -130,10 +134,11 @@ function drawNumber(game,count) {
   game.gemSeed=(Math.imul(game.gemSeed,1664525)+1013904223)>>>0
   return Math.floor(game.gemSeed/4294967296*count)
 }
-export function enableMining(game,mode,seed,version=8) {
+export function enableMining(game,mode,seed,version=9) {
   if (!miningModes.includes(mode)) throw new RangeError('Invalid diamond settings.')
   // Pre-v7 rounds retain their original stream, drop schedule and targets.
   game.diamondVersion=version
+  if (version>=9) game.growthDrops=0
   game.legacyDiamonds=version<7
   if (version>=8) {
     game.blocks=new Map()

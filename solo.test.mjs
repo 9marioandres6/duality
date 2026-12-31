@@ -182,3 +182,12 @@ test('regional defaults, matching UI dictionaries and complete five-step lessons
   }
   for (const line of lines.trim().split('\n')) assert.ok(line.split('|').every(x=>x.trim()))
 })
+
+test('solo diamond games use the new rules and reject obsolete batch settings',async()=>{
+  const {send,state}=client()
+  await assert.rejects(send('create',{color:'Blue',mining:'batch'}),/Invalid diamond settings/)
+  const record=await send('create',{color:'Blue',mining:'gradual-hidden'})
+  assert.equal(record.doc.version,7)
+  assert.equal(state().game.legacyDiamonds,false)
+  assert.equal(replay({...record.doc,version:6}).game.legacyDiamonds,true)
+})

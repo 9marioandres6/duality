@@ -570,9 +570,9 @@ test('one step at a time reproduces the settled result, including a Points finis
   }
 })
 
-test('a full opening circle drops eight distinct diamonds, and gradual drops wait 3–6 plays',()=>{
+test('legacy replay: a full opening circle drops eight distinct diamonds, and gradual drops wait 3–6 plays',()=>{
   for (const mode of ['batch','batch-hidden','gradual','gradual-hidden']) {
-    const g=enableMining(fixture(),mode,241)
+    const g=enableMining(fixture(),mode,241,true)
     const seed=g.gemSeed
     const next=g.nextDrop
     assert.ok(next>=3 && next<=6)
@@ -587,9 +587,9 @@ test('a full opening circle drops eight distinct diamonds, and gradual drops wai
   }
 })
 
-test('powers are single use, a stack can be cleaned but never moved, relocation preserves color',()=>{
+test('legacy replay: powers are single use, a stack can be cleaned but never moved, relocation preserves color',()=>{
   for (const power of ['again','clean','shift']) {
-    const g=enableMining(fixture(),'batch',123)
+    const g=enableMining(fixture(),'batch',123,true)
     g.board[0]=['A']
     g.board[10]=['C','B']
     g.board[48]=['B']
@@ -618,9 +618,9 @@ test('powers are single use, a stack can be cleaned but never moved, relocation 
   }
 })
 
-test('diamonds stay at the same coordinates when the board grows and relocated tokens can collect them',()=>{
+test('legacy replay: diamonds stay at the same coordinates when the board grows and relocated tokens can collect them',()=>{
   for (const shape of ['square','honeycomb']) {
-    const g=enableMining({...start(['A','B','C'],false,()=>0,9,'add','basic',true,shape),seats:['A','B','C'],turn:0},'batch',123)
+    const g=enableMining({...start(['A','B','C'],false,()=>0,9,'add','basic',true,shape),seats:['A','B','C'],turn:0},'batch',123,true)
     g.board[11]=['A']
     g.board[22]=['B']
     g.diamonds.set(1,'shift')
@@ -634,4 +634,109 @@ test('diamonds stay at the same coordinates when the board grows and relocated t
     assert.equal(g.power,'clean')
     assert.equal(g.diamonds.size,0)
   }
+})
+
+test('new rounds drop just one diamond every 5–10 normal moves',()=>{
+  const intervals=new Set(),powers=new Set()
+  for (let i=0;i<80;i++) {
+    const g=enableMining(fixture(),i%2?'gradual':'gradual-hidden',7919*i)
+    for (let turn=1;turn<=20;turn++) {
+      const before=g.diamonds.size,due=g.nextDrop
+      const move=moves(g).find(m=>m.from===null && !g.diamonds.has(m.to))
+      assert.ok(act(g,null,move.to))
+      assert.equal(g.diamonds.size,before+Number(turn===due))
+      if (turn===due) {
+        intervals.add(g.nextDrop-turn)
+        for (const [cell,power] of g.diamonds) {
+          powers.add(power)
+          assert.deepEqual(g.board[cell],[])
+        }
+      }
+    }
+  }
+  assert.deepEqual(intervals,new Set([5,6,7,8,9,10]))
+  assert.deepEqual(powers,new Set(['again','clean','shift','shield']))
+})
+
+test('Shield protects every single token until the next successful move by that player',()=>{
+  for (const mode of ['move','add','choose']) {
+    const g=enableMining(fixture(),'gradual',101)
+    g.captureMode=mode
+    g.board[0]=['A']
+    g.board[9]=['B']
+    g.board[63]=['C']
+    g.diamonds.set(1,'shield')
+    assert.ok(act(g,null,1))
+    assert.equal(g.lastMove.bonus,'shield')
+    assert.equal(g.power,undefined)
+    assert.equal(g.turn,1)
+    assert.ok(g.shields.has('A'))
+    for (const target of [0,1]) {
+      assert.ok(!moves(g).some(m=>m.to===target))
+      assert.ok(!moves({...g,power:'shift'}).some(m=>m.to===target))
+      assert.ok(moves({...g,power:'clean'}).some(m=>m.to===target))
+    }
+    assert.ok(act(g,null,10))
+    assert.ok(act(g,null,62))
+    assert.equal(g.turn,0)
+    assert.ok(!act(g,null,63))
+    assert.ok(g.shields.has('A'))
+    assert.ok(!simulate(g,{from:null,to:2}).shields.has('A'))
+    assert.ok(g.shields.has('A'))
+    assert.ok(act(g,null,2))
+    assert.ok(!g.shields.has('A'))
+    assert.ok(moves(g).some(m=>m.to===0))
+  }
+})
+
+test('shielded targets only temporarily skip a blocked player',()=>{
+  const g=enableMining(fixture(),'gradual',1)
+  g.board[0]=['A']
+  g.board[1]=['B']
+  g.board[8]=g.board[9]=['C','B']
+  g.board[62]=['C']
+  g.shields.add('B')
+  selectTurn(g)
+  assert.equal(g.turn,1)
+  assert.ok(!g.eliminated.has('A'))
+  assert.ok(act(g,null,2))
+  assert.ok(act(g,null,63))
+  assert.equal(g.turn,0)
+  assert.deepEqual(onlyMove(g),{from:0,to:1,capture:'move'})
+})
+
+test('Move token uses the source color and board adjacency, even in Add rooms',()=>{
+  for (const [shape,diagonals] of [['square',true],['square',false],['honeycomb',false]]) {
+    const g=enableMining({...fixture(),shape,diagonals,captureMode:'add'},'gradual-hidden',8)
+    g.board[0]=['A']
+    g.board[27]=['B']
+    g.board[28]=g.board[36]=g.board[63]=['C']
+    g.board[26]=['B']
+    g.board[19]=['B','C']
+    g.diamonds.set(1,'shift')
+    assert.ok(act(g,null,1))
+    const legal=moves(g)
+    const {destinations,sources}=boardActions(legal,27)
+    assert.ok(sources.has(28) && destinations.has(28))
+    assert.equal(destinations.has(36),geometry(g).neighbors[27].includes(36))
+    for (const to of [19,26,35,63]) assert.ok(!act(g,27,to,{capture:'shift'}))
+    assert.ok(!act(g,19,27,{capture:'shift'}))
+    assert.ok(act(g,27,28,{capture:'shift'}))
+    assert.equal(g.lastMove.used,'shift')
+    assert.deepEqual(g.board[28],['C','B'])
+    assert.deepEqual(g.board[27],[])
+    assert.equal(g.placements,1)
+    assert.equal(g.turn,1)
+  }
+})
+
+test('an unusable Move token reports no targets and hands off the turn',()=>{
+  const g=enableMining(fixture(),'gradual',11)
+  g.board[0]=['A']
+  g.diamonds.set(1,'shift')
+  assert.ok(act(g,null,1))
+  assert.equal(g.turn,1)
+  assert.equal(g.power,undefined)
+  assert.equal(g.lastMove.bonus,'shift')
+  assert.ok(g.lastMove.unavailable)
 })

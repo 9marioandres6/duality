@@ -1,4 +1,4 @@
-import {geometry,addedNeighborCount,moves,scores,simulate,simpleMove,botMove,botLevels} from './game.js?v=36'
+import {geometry,addedNeighborCount,moves,scores,simulate,simpleMove,botMove,botLevels} from './game.js?v=37'
 
 // The opening cap applies only when entering a new room. Later rounds
 // use each bot's cumulative room score and the full five-level range.
@@ -196,6 +196,13 @@ function rankPower(game,legal) {
       return {move,value:value+(board[move.to].length===2?1:0)}
     }
     const color=board[move.from][0]
+    if (!game.legacyDiamonds) {
+      // Stacking hides the target's score and immobilizes the source.
+      const target=board[move.to][0]
+      const gain=target===right?40:target===left?-40:0
+      const trap=color===right?8:color===left?-8:color===seats[turn]?-12:0
+      return {move,value:gain+trap}
+    }
     const weight=color===right?-2:color===left || color===seats[turn]?1:0
     const delta=space[move.to]-space[move.from]
     return {move,value:delta*weight+(game.diamonds.has(move.to)?16:0)}

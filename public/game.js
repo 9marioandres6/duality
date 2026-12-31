@@ -109,24 +109,30 @@ export function boardActions(legal,selected=null) {
 // A diamond layout is derived from a separate, replayable random stream.
 // The action log only needs the power's target (and source when moving).
 export const miningModes=['batch','batch-hidden','gradual','gradual-hidden']
-const powers=['again','clean','shift']
+const powers=['again','clean','shift','shield']
+function dropInterval(game) {
+  return game.legacyDiamonds?3+drawNumber(game,4):5+drawNumber(game,6)
+}
 function drawNumber(game,count) {
   game.gemSeed=(Math.imul(game.gemSeed,1664525)+1013904223)>>>0
   return Math.floor(game.gemSeed/4294967296*count)
 }
-export function enableMining(game,mode,seed) {
+export function enableMining(game,mode,seed,legacy=false) {
   if (!miningModes.includes(mode)) throw new RangeError('Invalid diamond settings.')
+  // Pre-v7 rounds retain their original stream, drop schedule and targets.
+  game.legacyDiamonds=legacy
+  game.shields=new Set()
   game.mining=mode
   game.gemSeed=(seed^0x67a5d947)>>>0
   game.diamonds=new Map()
   game.placed=new Set()
   game.placements=0
-  game.nextDrop=mode.startsWith('gradual')?3+drawNumber(game,4):game.seats.length
+  game.nextDrop=legacy && mode.startsWith('batch')?game.seats.length:dropInterval(game)
   return game
 }
 function dropDiamonds(game) {
   if (game.placements<game.nextDrop) return
-  const gradual=game.mining.startsWith('gradual')
+  const gradual=!game.legacyDiamonds || game.mining.startsWith('gradual')
   const available=[]
   game.board.forEach((cell,i)=>{
     if (!cell.length && !game.diamonds.has(i)) available.push(i)
@@ -134,11 +140,11 @@ function dropDiamonds(game) {
   const total=gradual?1:Math.round(game.size*game.size/8)
   for (let i=0;i<total && available.length;i++) {
     const index=drawNumber(game,available.length)
-    game.diamonds.set(available[index],powers[drawNumber(game,powers.length)])
+    game.diamonds.set(available[index],powers[drawNumber(game,game.legacyDiamonds?3:powers.length)])
     available[index]=available.at(-1)
     available.pop()
   }
-  game.nextDrop=gradual?game.placements+3+drawNumber(game,4):Infinity
+  game.nextDrop=gradual?game.placements+dropInterval(game):Infinity
 }
 
 function powerMoves(game) {
@@ -149,7 +155,15 @@ function powerMoves(game) {
     } else if (cell.length===1) singles.push(i)
     else if (!cell.length) empty.push(i)
   })
-  for (const from of singles) for (const to of empty) result.push({from,to,capture:'shift'})
+  const {neighbors}=geometry(game)
+  for (const from of singles) {
+    for (const to of game.legacyDiamonds?empty:neighbors[from]) {
+      const target=game.board[to]
+      if (game.legacyDiamonds || (target.length===1 && target[0]!==game.board[from][0] && !game.shields?.has(target[0]))) {
+        result.push({from,to,capture:'shift'})
+      }
+    }
+  }
   return result
 }
 
@@ -170,7 +184,7 @@ function options(game) {
       const place = first ? neighbors[to].every(i=>!board[i].length) : reopen ||
         neighbors[to].some(i=>(legacyStacks || board[i].length===1) && board[i][board[i].length-1]===color)
       if (place) result.push({from:null,to})
-    } else if (cell.length === 1 && cell[0] !== color) {
+    } else if (cell.length === 1 && cell[0] !== color && !game.shields?.has(cell[0])) {
       for (const from of neighbors[to]) {
         if (board[from].length !== 1 || board[from][0]!==color) continue
         if (captureMode==='move' || captureMode==='choose') result.push({from,to,capture:'move'})
@@ -188,7 +202,12 @@ function options(game) {
 export function selectTurn(game) {
   for (let i=0; i<game.seats.length; i++) {
     if (options(game).length) return
-    game.eliminated.add(game.seats[game.turn])
+    // A temporarily protected target can become available again.
+    if (!game.shields?.size || !options({...game,shields:null}).length) {
+      const color=game.seats[game.turn]
+      game.eliminated.add(color)
+      game.shields?.delete(color)
+    }
     game.turn=(game.turn+1)%game.seats.length
   }
   game.over=true
@@ -262,9 +281,13 @@ function applyMove(game,move) {
   const {from,to}=move
   const color=game.seats[game.turn]
   game.lastMove={from,to,color}
-  if (move.capture==='clean') game.board[to]=[]
-  else if (move.capture==='shift') {
-    game.board[to]=game.board[from]
+  game.shields?.delete(color)
+  if (game.power) game.lastMove.used=game.power
+  if (move.capture==='clean') {
+    game.lastMove.removed=game.board[to]
+    game.board[to]=[]
+  } else if (move.capture==='shift') {
+    game.board[to]=[...game.board[to],...game.board[from]]
     game.board[from]=[]
   } else putToken(game.board,color,move)
   if (game.mining) {
@@ -290,10 +313,14 @@ function applyMove(game,move) {
     }
     if (game.mining) {
       dropDiamonds(game)
-      if (game.power) {
+      if (game.power==='shield') {
+        game.shields.add(color)
+        delete game.power
+      } else if (game.power) {
         if (options(game).length) return
         delete game.power
-        delete game.lastMove.bonus
+        if (game.legacyDiamonds) delete game.lastMove.bonus
+        else game.lastMove.unavailable=true
       }
     }
     game.turn = (game.turn+1)%game.seats.length
@@ -437,7 +464,7 @@ export function leaveSeat(game,color) {
 // can be shared until the next move. Elimination mutates its set in place.
 export function copyPosition(game) {
   return {...game,board:game.board.slice(),eliminated:new Set(game.eliminated),
-    ...(game.mining?{diamonds:new Map(game.diamonds),placed:new Set(game.placed)}:{})}
+    ...(game.mining?{diamonds:new Map(game.diamonds),placed:new Set(game.placed),shields:new Set(game.shields)}:{})}
 }
 
 export function simulate(game,move) {

@@ -1,5 +1,7 @@
 // English | Spanish | Portuguese | French | German | Italian | Russian | Chinese | Japanese | Korean | Hindi | Indonesian
 export const lines=`
+Filter rooms|Filtrar salas|Filtrar salas|Filtrer les salles|Räume filtern|Filtra stanze|Фильтр комнат|筛选房间|ルームを絞り込む|방 필터|कमरे फ़िल्टर करें|Filter ruang
+Shield|Escudo|Escudo|Bouclier|Schild|Scudo|Щит|护盾|シールド|보호막|ढाल|Perisai
 Language|Idioma|Idioma|Langue|Sprache|Lingua|Язык|语言|言語|언어|भाषा|Bahasa
 Automatic|Automático|Automático|Automatique|Automatisch|Automatico|Автоматически|自动|自動|자동|स्वचालित|Otomatis
 Menu|Menú|Menu|Menu|Menü|Menu|Меню|菜单|メニュー|메뉴|मेनू|Menu
@@ -79,6 +81,8 @@ Hidden|Ocultos|Ocultos|Cachés|Verdeckt|Nascosti|Скрыты|隐藏|非表示|�
 Play again|Juega de nuevo|Jogue de novo|Rejouez|Noch ein Zug|Gioca ancora|Ещё ход|再走一步|もう一手|한 번 더|फिर खेलें|Main lagi
 Clean box|Vacía una casilla|Limpe uma casa|Videz une case|Feld leeren|Svuota casella|Очистите клетку|清空一格|マスを空ける|칸 비우기|खाना खाली करें|Kosongkan petak
 Move token|Mueve una ficha|Mova uma peça|Déplacez un jeton|Stein versetzen|Sposta pedina|Переместите фишку|移动棋子|コマを移動|말 옮기기|गोटी चलें|Geser bidak
+No targets|Sin objetivos|Sem alvos|Aucune cible|Keine Ziele|Nessun bersaglio|Нет целей|无目标|対象なし|대상 없음|कोई लक्ष्य नहीं|Tidak ada target
+Choose an adjacent token|Elige una ficha adyacente|Escolha uma peça adjacente|Choisissez un pion adjacent|Benachbarten Stein wählen|Scegli una pedina adiacente|Выберите соседнюю фишку|选择相邻棋子|隣のコマを選択|인접한 말 선택|पास की गोटी चुनें|Pilih bidak yang bersebelahan
 Choose an empty cell|Elige una casilla vacía|Escolha uma casa vazia|Choisissez une case vide|Leeres Feld wählen|Scegli una casella libera|Выберите пустую клетку|选择空格|空きマスを選択|빈칸 선택|खाली खाना चुनें|Pilih petak kosong
 You|Tú|Você|Vous|Du|Tu|Вы|你|あなた|나|आप|Anda
 Room|Sala|Sala|Salle|Raum|Stanza|Комната|房间|ルーム|방|कमरा|Ruang

@@ -228,7 +228,7 @@ try {
   assert.equal(valid.zigzag,true)
   await send('eve','leave',{code:original})
   for (const invalid of [{players:[{...valid.players[0],level:4}]},{players:[{...valid.players[0],level:5}]},
-    {mining:'unknown'},{expanding:true},{expanding:true,size:6,target:6},{botVersion:2},{captureMode:'other'},{botLevel:'expert'},{diagonals:'no'},{shape:'disk'},
+    {mining:'unknown'},{mining:'batch'},{mining:'batch-hidden'},{expanding:true},{expanding:true,size:6,target:6},{botVersion:2},{captureMode:'other'},{botLevel:'expert'},{diagonals:'no'},{shape:'disk'},
     {size:4},{size:12},{diagonals:true},{zigzag:false},{shape:'square',size:4}]) {
     const batch=fs.writeBatch(db.eve)
     batch.set(fixed,{...valid,...invalid})
@@ -481,14 +481,15 @@ try {
     feed.more()
     await expectListings(seats,false)
   } finally {feed.stop()}
-  const publicSolo=await send(visitor,'create',{color:'Pink',isPublic:true,mining:'batch-hidden'})
+  const publicSolo=await send(visitor,'create',{color:'Pink',isPublic:true,mining:'gradual-hidden'})
   await send(visitor,'start',{code:publicSolo,localIfAlone:true})
   assert.equal((await published(publicSolo)).live,true)
   await assertFails(fs.getDoc(channel(visitor,'players',publicSolo)))
   await arrive(third,publicSolo)
   const withBots=(await fs.getDoc(fs.doc(db[third],'sparkRooms',publicSolo))).data()
   assert.equal(replay(withBots).game.bots.size,2)
-  assert.equal(withBots.mining,'batch-hidden')
+  assert.equal(withBots.version,7)
+  assert.equal(withBots.mining,'gradual-hidden')
   const miningRef=fs.doc(db[visitor],'sparkRooms',publicSolo)
   await assertFails(fs.updateDoc(miningRef,{mining:'gradual'}))
   // The rules check the log format and membership. Replay also verifies

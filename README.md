@@ -87,7 +87,7 @@ The room screens use `#/join/123456`, `#/lobby/123456`, `#/play/123456` and
 the signed-in player's own seat or open a live game as a viewer. Access is
 enforced by Firestore. Closing a policy restores the underlying screen.
 A room keeps one history entry across rounds. Back, the Duality logo and
-Leave return to Main. Donate opens the creator's Ko-fi page in a new tab.
+Leave return to Main. The Ko-fi link and its donation notice are temporarily hidden.
 
 Firebase signs new visitors in anonymously. Their session belongs to that
 browser until they use Sign Up to link a new Google identity. Linking keeps
@@ -241,16 +241,23 @@ all devices. Hidden mode masks every gem in gray. Either mode lets the bots
 see the cells with diamonds and gives them no information about their powers
 when ranking candidate placements.
 
-* All at once places approximately one diamond per eight board cells on
-  empty cells after the opening circuit. An 8 × 8 board gets eight.
-* One by one places the next diamond after three to six normal moves.
-  Cleaning and relocating tokens do not advance this counter.
+Starting with round format 7, one diamond appears on an available empty
+cell after each interval of five to ten normal moves. Clean and Move token
+actions do not advance the counter. Existing rounds keep their original
+drop schedule and moves for replay. Rematches use the new rules.
 
-Landing on a diamond consumes it. The active seat either takes another
-legal turn, clears any occupied cell including a stack, or selects any
-single token and moves it to an empty cell without changing its color.
-A new landing can trigger another diamond. A winning move ends the game
-immediately. Automatic end-of-board filling pauses for earned powers.
+* Play again grants another legal move.
+* Clean box removes any occupied cell, including stacks.
+* Move token moves a single token of any color onto an adjacent single
+  token of a different color, forming a stack. Board adjacency settings apply.
+* Shield protects that seat's tokens against Move, Add and Move token
+  captures until its next successful move. Cleaning is separate from capture.
+
+An unusable power has no effect. A winning move ends the game immediately.
+Automatic end-of-board filling pauses for actionable powers. The label
+rises clear of the board within one second, when controls become available,
+and begins its one-second fade after two seconds.
+
 The server checks event shape and membership. As with normal moves,
 clients replay the log and ignore impossible actions. Hidden colors are
 a presentation choice and the seed is visible to game clients.

@@ -1,16 +1,16 @@
-import {t,setupLanguage} from './language.js?v=36'
-import {followAudience,postChat,chatBadge,isCommentOwner,submitComment} from './community.js?v=36'
-import {initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=36'
-import {moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=36'
-import {setupAnalytics,observeRound,settings} from './analytics.js?v=36'
-import {personalities,levelsFor,startingLevel} from './bots.js?v=36'
-import {avatar} from './portraits.js?v=36'
-import {isSolo,openSoloStore} from './solo.js?v=36'
+import {t,setupLanguage} from './language.js?v=37'
+import {followAudience,postChat,chatBadge,isCommentOwner,submitComment} from './community.js?v=37'
+import {initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=37'
+import {moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=37'
+import {setupAnalytics,observeRound,settings} from './analytics.js?v=37'
+import {personalities,levelsFor,startingLevel} from './bots.js?v=37'
+import {avatar} from './portraits.js?v=37'
+import {isSolo,openSoloStore} from './solo.js?v=37'
 
 let track=()=>{}, acceptNotice=()=>{}
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('brand') && location.search!=='?v=36') location.replace('/?v=36')
+if (!$('brand') && location.search!=='?v=37') location.replace('/?v=37')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#3478fa', Pink:'#ffaddf', Lime:'#aff16a'}
 
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''
@@ -374,6 +374,7 @@ function menu(open) {
 $('more').onclick=()=>menu($('menu').hidden)
 document.addEventListener('click',e=>{
   if (!e.target.closest('#more,.language-picker')) menu(false)
+  if (!e.target.closest('.room-filter') && $('filters') && !$('filters').hidden) $('room-filter').click()
 })
 document.addEventListener('keydown',e=>{
   if (e.key==='Escape' && !$('menu').hidden) {
@@ -744,6 +745,7 @@ async function sendCommand(data) {
     // resulted in a shared start instead. Reuse the host's exact settings.
     const doc=result.solo
     data={...doc,action:'create',color:doc.picks[uid],solo:true,level:data.level}
+    if (data.mining) data.mining=data.mining.replace('batch','gradual')
   }
   if (!soloStore) throw new RoomError('Enable browser storage to play solo games.')
   const saved=await soloStore.send(profile.name,data)
@@ -850,7 +852,7 @@ function scheduleTurn(id,entry) {
   if (leaving?.code===id || !game || game.over || paused(game)) return
   const me=room.players.find(p=>p.uid===uid)
   const forced=onlyMove(game)
-  const reveal=game.power?3000:0
+  const reveal=game.lastMove?.bonus?1000:0
   if (!automatic(game)) {
     // Only the player whose turn it is can submit a manual seat's move.
     if (!forced || code!==id || game.seats[game.turn]!==me?.color ||
@@ -859,7 +861,7 @@ function scheduleTurn(id,entry) {
       if (rooms.get(id)!==entry || code!==id || leaving || (!isSolo(id) && offline())) return
       if (busy) return scheduleTurn(id,entry)
       send('move',{revision:room.revision,...forced})
-    },1000+reveal)
+    },1000)
     return
   }
   if (!isSolo(id) && id!==profile.room && !game.auto.has(me?.color)) return
@@ -875,7 +877,7 @@ function scheduleTurn(id,entry) {
       if (isSolo(id) || id!==code || err instanceof RoomError) return
     }
     if (rooms.get(id)===entry) scheduleTurn(id,entry)
-  },reveal+(forced?1000:botDelay(room.round))+rank*400)
+  },Math.max(reveal,forced?1000:botDelay(room.round))+rank*400)
 }
 
 const bell=`<svg class="bell" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -966,8 +968,7 @@ function showActive() {
   if (filling && filling.round===viewed && state.game?.over) return
   cancelFill()
   if (game===state.game && game) return
-  const animate=!!game && state.game?.lastMove && (game.lastMove?.to!==state.game.lastMove.to ||
-    game.lastMove.color!==state.game.lastMove.color)
+  const animate=!!game && state.game?.turns>(game.turns??0)
   // Only announce the transition we watched. Loading a saved result is silent.
   const finishedNow=game?.over===false && state.game?.over && room.round===viewed
   if (!game?.over || room.round!==viewed) reviewed=null
@@ -1382,6 +1383,50 @@ window.addEventListener('online',()=>{
   for (const [id,entry] of rooms) if (!isSolo(id)) scheduleTurn(id,entry)
 })
 
+const filterChoices={
+  all:['All','M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z'],
+  private:['Private','M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3'],
+  public:['Public','M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M3 12h18 M12 3c-5 4-5 14 0 18 5-4 5-14 0-18'],
+  open:['Open to join','M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M2 20a7 6 0 0 1 14 0 M19 8v6m-3-3h6']
+}
+function setupRoomFilter() {
+  const toggle=$('room-filter'),panel=$('filters'),group=toggle.parentElement
+  const choices=Array.from(panel.children)
+  const close=()=>{
+    panel.hidden=true
+    toggle.setAttribute('aria-expanded','false')
+  }
+  toggle.onclick=()=>{
+    if (!panel.hidden) return close()
+    panel.classList.remove('up')
+    panel.hidden=false
+    toggle.setAttribute('aria-expanded','true')
+    panel.classList.toggle('up',panel.getBoundingClientRect().bottom>innerHeight-12 &&
+      toggle.getBoundingClientRect().top>panel.offsetHeight+12)
+    panel.querySelector('[aria-pressed=true]').focus({preventScroll:true})
+  }
+  group.onfocusout=event=>{if (event.relatedTarget && !group.contains(event.relatedTarget)) close()}
+  group.onkeydown=event=>{
+    if (panel.hidden) return
+    if (event.key==='Escape') {close();toggle.focus()}
+    if (event.key==='ArrowDown' || event.key==='ArrowUp') {
+      event.preventDefault()
+      const step=event.key==='ArrowDown'?1:-1
+      choices[(choices.indexOf(document.activeElement)+step+choices.length)%choices.length].focus()
+    }
+  }
+  for (const button of choices) button.onclick=()=>{
+    close()
+    toggle.focus({preventScroll:true})
+    if (roomFilter===button.dataset.filter) return
+    roomFilter=button.dataset.filter
+    roomLimit=5
+    $('room-title').textContent=roomFilters[roomFilter]
+    for (const choice of choices) choice.setAttribute('aria-pressed',String(choice===button))
+    refreshPublic()
+  }
+}
+
 function home(landing=false) {
   stopPublic()
   if (history.state?.dualityRoom && !landing) history.back()
@@ -1407,13 +1452,21 @@ function home(landing=false) {
         <path d="M8 5h13M8 12h13M8 19h13M3 5h.1M3 12h.1M3 19h.1"/>
       </svg> Playing Rooms</button>`:`<div class="rooms-heading">
       <h2 id="room-title">${roomFilters[roomFilter]}</h2>
-      <label class="room-filter">
-        <svg width="6" height="24" viewBox="0 0 6 24" aria-hidden="true"><path d="M3 4v0m0 8v0m0 8v0" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>
-        <select id="room-filter" aria-label="Filter rooms">
-          ${Object.entries({all:'All',private:'Private',public:'Public',open:'Open to join'}).map(([key,label])=>
-            `<option value="${key}" ${roomFilter===key?'selected':''}>${label}</option>`).join('')}
-        </select>
-      </label>
+      <div class="room-filter">
+        <button id="room-filter" aria-label="Filter rooms" aria-expanded="false" aria-controls="filters">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/>
+          </svg>
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m2 4 4 4 4-4"/></svg>
+        </button>
+        <div id="filters" hidden role="group" aria-label="Filter rooms">
+          ${Object.entries(filterChoices).map(([key,[label,icon]])=>
+            `<button data-filter="${key}" aria-pressed="${roomFilter===key}">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="${icon}"/></svg>
+              <span>${label}</span>
+            </button>`).join('')}
+        </div>
+      </div>
     </div>
     <div id="rooms" aria-labelledby="room-title"></div>
     <p id="room-message" role="status" hidden></p>
@@ -1427,12 +1480,7 @@ function home(landing=false) {
   if (!landing) {
     showIdentity()
     roomLimit=5
-    $('room-filter').onchange=event=>{
-      roomFilter=event.target.value
-      roomLimit=5
-      $('room-title').textContent=roomFilters[roomFilter]
-      refreshPublic()
-    }
+    setupRoomFilter()
     $('load-more').onclick=async event=>{
       const button=event.currentTarget
       button.disabled=true
@@ -1601,12 +1649,6 @@ function configure(invite,options,previous,settings) {
         <label class="toggle"><input type="checkbox" name="hide"> Hide scores until the end</label>
         <label class="toggle"><input type="checkbox" name="mining" aria-controls="diamond-options"> Diamonds</label>
         <div id="diamond-options" hidden>
-          <fieldset><legend>Appear</legend>
-            <div class="counts">
-              <label><input type="radio" name="drops" value="batch" checked><span>All at once</span></label>
-              <label><input type="radio" name="drops" value="gradual"><span>One by one</span></label>
-            </div>
-          </fieldset>
           <fieldset><legend>Powers</legend>
             <div class="counts">
               <label><input type="radio" name="powers" value="" checked><span>Visible</span></label>
@@ -1638,7 +1680,7 @@ function configure(invite,options,previous,settings) {
       send('join',{code:invite,color,publicOnly:settings.isPublic===true})
     }
     else send('create',{solo:offline(),isPublic:!offline() && fields.isPublic.checked,capacity:Number(fields.count.value),hidden:fields.hide.checked,color,
-      ...(fields.mining.checked?{mining:fields.drops.value+fields.powers.value}:{}),
+      ...(fields.mining.checked?{mining:'gradual'+fields.powers.value}:{}),
       shape:fields.shape.value,size:Number(fields.size.value),
       diagonals:fields.diagonals.checked,captureMode:fields.captureMode.value,target:Number(fields.target.value)})
   }
@@ -2046,7 +2088,7 @@ function watchGame(id) {
     if (!valid()) return
     const next=replay(doc)
     const finished=game && !game.over && next.game.over && room.round===next.room.round
-    const animate=room?.revision!==next.room.revision
+    const animate=!!game && next.game.turns>(game.turns??0)
     if (room?.round!==next.room.round || !next.game.over) reviewed=null
     room=next.room
     game=next.game
@@ -2059,7 +2101,7 @@ function watchGame(id) {
   })
 }
 
-const powerLabel={again:'Play again',clean:'Clean box',shift:'Move token'}
+const powerLabel={again:'Play again',clean:'Clean box',shift:'Move token',shield:'Shield'}
 function diamond(power,hidden) {
   if (!power) return ''
   return `<svg class="gem ${hidden?'gray':power}" viewBox="0 0 32 28" aria-hidden="true">
@@ -2070,32 +2112,53 @@ function diamond(power,hidden) {
   </svg>`
 }
 
-// Anchor the announcement outside the clipped hexagon. Repeated snapshots
-// and changes of focus must not restart the reveal for the same move.
+const shieldIcon=`<svg class="ward" viewBox="0 0 24 26" aria-hidden="true">
+  <path fill="#113842" stroke="#93ffec" stroke-width="2" d="M12 2 22 5v7q0 7-10 12Q2 19 2 12V5Z"/>
+  <path fill="#63edd5" d="m12 6 6 2v4q0 4-6 7Z"/>
+</svg>`
+
+// Effects live outside the clipped cells. A player can act after one
+// second without the next board render cutting off the three-second label.
 let revealKey='',revealUntil=0,revealTimer
-function announcePower(key,delay) {
-  const area=play.querySelector('.board-area')
-  const cell=$('position').querySelector('.last')
-  if (!cell || area.querySelector('.power-note')) return
-  const note=document.createElement('span')
-  note.className='power-note'
-  note.setAttribute('role','status')
-  area.append(note)
-  const box=cell.getBoundingClientRect(),frame=area.getBoundingClientRect()
-  // Use the localized width even before the page observer runs.
-  note.textContent=t(powerLabel[game.power])
-  const half=note.offsetWidth/2
-  note.style.left=Math.max(half,Math.min(frame.width-half,box.left+box.width/2-frame.left))+'px'
-  note.style.top=Math.max(32,box.top-frame.top)+'px'
-  note.style.animationDelay=(delay-3000)+'ms'
-  clearTimeout(revealTimer)
-  revealTimer=setTimeout(()=>{
-    note.remove()
-    if (key===revealKey && area.isConnected) {
-      revealUntil=0
-      draw()
-    }
-  },delay)
+function showPower(power,move,earned) {
+  const area=play.querySelector('.board-area'),frame=area.getBoundingClientRect()
+  const cells=$('position').querySelector('.board').children
+  const target=cells[move.to]
+  const box=target.getBoundingClientRect()
+  const x=box.left+box.width/2-frame.left,y=box.top+box.height/2-frame.top
+  if (x<0 || x>frame.width || y<0 || y>frame.height) return
+  const effect=document.createElement('span')
+  effect.className='power-fx '+power+(earned?' unlock':' use')
+  effect.setAttribute('aria-hidden','true')
+  Object.assign(effect.style,{left:x+'px',top:y+'px',width:box.height+'px'})
+  if (earned) {
+    const note=document.createElement('span')
+    note.className='power-note '+power
+    note.setAttribute('role','status')
+    note.textContent=t(powerLabel[power])+(move.unavailable?' · '+t('No targets'):'')
+    area.append(note)
+    const half=note.offsetWidth/2
+    const left=Math.max(half,Math.min(frame.width-half,x))
+    const top=box.top-frame.top
+    note.style.left=left+'px'
+    note.style.top=top+'px'
+    // Drift above the grid before players can select a destination.
+    const dock=x<frame.width/2?half:frame.width-half
+    note.style.setProperty('--lift',(-top-24)+'px')
+    note.style.setProperty('--drift',(dock-left)+'px')
+    setTimeout(()=>note.remove(),3000)
+  } else if (power==='shift') {
+    const source=cells[move.from].getBoundingClientRect()
+    effect.style.setProperty('--dx',source.left-box.left+'px')
+    effect.style.setProperty('--dy',source.top-box.top+'px')
+    effect.innerHTML=game.board[move.to].map(token).join('')
+    target.classList.add('stacking')
+  } else if (power==='clean') {
+    effect.innerHTML=token(move.removed.at(-1))
+    if (move.removed.length===2) effect.classList.add('stack')
+  }
+  area.append(effect)
+  setTimeout(()=>effect.remove(),1150)
 }
 
 function draw(animate=false,finishedNow=false) {
@@ -2103,11 +2166,11 @@ function draw(animate=false,finishedNow=false) {
   const me=watching?seats[0]:room.players.find(p=>p.uid===uid).color
   const points=scores(game)
   const auto=game.auto.has(me)
-  const key=[code,room.round,room.restartAt,game.turns,game.power].join('/')
-  if (key!==revealKey) {
-    play.querySelector('.power-note')?.remove()
+  const key=[code,room.round,room.restartAt,game.turns,lastMove?.bonus].join('/')
+  const fresh=key!==revealKey
+  if (fresh) {
     revealKey=key
-    revealUntil=game.power?Date.now()+3000:0
+    revealUntil=animate && lastMove?.bonus?Date.now()+1000:0
   }
   const delay=Math.max(0,revealUntil-Date.now())
   const {sources,destinations}=boardActions(!delay && !watching && !filling && seats[turn]===me && !auto?moves(game):[],selected)
@@ -2167,25 +2230,37 @@ function draw(animate=false,finishedNow=false) {
   $('position').innerHTML=`${boardView(game,(i,position,coordinate)=>{
     const cell=board[i]
     const move=destinations.get(i)
-    const source=sources.has(i)
+    const source=!move && sources.has(i)
     const state=source?(i===selected?'source selected':'source'):
-      move?.capture==='move'?'dot target':move?'dot':''
+      move?.capture==='move' || move?.capture==='shift'?'dot target':move?'dot':''
     const gem=game.diamonds?.get(i)
     const action=move?.capture==='clean'?' clean box':move?.capture==='shift'?' move token here':source?' select to move':move?.capture==='add'?' add to capture':
       move?.capture==='move'?' move to capture':move?' place token':''
     const last=lastMove?.to===i
     const top=cell[cell.length-1]
+    const protectedToken=!over && cell.length===1 && game.shields?.has(top)
     const eliminated=!over && game.eliminated.has(top)
-    const label=`${coordinate} ${top||(gem?'diamond':'empty')}${cell.length===2?' full':''}${action}${last?' last move':''}`
+    const label=`${coordinate} ${top||(gem?'diamond':'empty')}${protectedToken?' '+t('Shield'):''}${cell.length===2?' full':''}${action}${last?' last move':''}`
     return `<button ${position} class="cell ${state}${cell.length===2?' full':''}${eliminated?' eliminated':''}${last?' last':''}${last&&animate?' pulse':''}" aria-label="${label}"
-      ${source?`aria-pressed="${selected===i}"`:move?'':'disabled'}>${token(top)}${diamond(gem,game.mining?.endsWith('-hidden'))}</button>`
+      ${source?`aria-pressed="${selected===i}"`:move?'':'disabled'}>${token(top)}${protectedToken?shieldIcon:''}${diamond(gem,game.mining?.endsWith('-hidden'))}</button>`
   })}
   ${game.vote && !watching?restartVote(game.vote):waiting?`<div class="waiting" role="status"><small>Paused</small>Waiting for ${waitingFor(game).map(playerName).join(', ')}</div>`:''}`
   positionBoard($('position'),me)
-  if (delay) announcePower(key,delay)
+  if (fresh && animate) {
+    if (lastMove?.used) showPower(lastMove.used,lastMove,false)
+    if (lastMove?.bonus) showPower(lastMove.bonus,lastMove,true)
+  }
+  if (fresh && delay) {
+    clearTimeout(revealTimer)
+    revealTimer=setTimeout(()=>{
+      if (key!==revealKey) return
+      revealUntil=0
+      if (game && $('position') && !game.over) draw()
+    },delay)
+  }
   const hint=$('power-action')
   hint.hidden=!game.power || !!delay || watching || auto || waiting || seats[turn]!==me
-  if (!hint.hidden) hint.textContent=selected!==null?'Choose an empty cell':powerLabel[game.power]
+  if (!hint.hidden) hint.textContent=selected!==null?(game.legacyDiamonds?'Choose an empty cell':'Choose an adjacent token'):powerLabel[game.power]
   play.querySelectorAll('.board button').forEach((btn,i)=>btn.onclick=()=>{
     if (watching || busy) return
     const move=destinations.get(i)

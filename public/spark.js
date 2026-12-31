@@ -1,5 +1,5 @@
-import {chooseBot,observeMove,levelsFor} from './bots.js?v=36'
-import {start, enableMining, miningModes, colors, captureModes, botLevels, trainedLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=36'
+import {chooseBot,observeMove,levelsFor} from './bots.js?v=37'
+import {start, enableMining, miningModes, colors, captureModes, botLevels, trainedLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=37'
 
 export const roomDefaults={shape:'square',capacity:3,captureMode:'add',botLevel:'basic',diagonals:true}
 export const targets=[6,9,12,15]
@@ -120,11 +120,11 @@ export function replay(doc) {
     spare.slice(0,capacity-humans.length))
   const newBoard=rng=>{
     const board=start([...humans,...bots],hidden,rng,target,captureMode,botLevel,diagonals,shape,size,expanding)
-    if (doc.mining) enableMining(board,doc.mining,seed+round)
+    if (doc.mining) enableMining(board,doc.mining,seed+round,doc.version!==7)
     return {...board,bots,away:new Set()}
   }
   let game=newBoard(random)
-  game.legacyMoves=doc.version!==6
+  game.legacyMoves=doc.version!==6 && doc.version!==7
   game.legacyEnd=!(doc.version>=5)
   if (round) game.away=new Set(humans)
   room.ready=!round
@@ -459,7 +459,7 @@ export function commands(fs,db,uid,historyFor=()=>[]) {
           tx.update(profile,{room:null,round:0})
           return {solo:doc}
         }
-        edit({started:true,version:6,playedAt:timestamp(),...(doc.isPublic?{live:true}:{})})
+        edit({started:true,version:doc.mining?7:6,playedAt:timestamp(),...(doc.isPublic?{live:true}:{})})
         promote(true)
         return
       }
@@ -540,7 +540,7 @@ export function commands(fs,db,uid,historyFor=()=>[]) {
           requireThat(trainedLevels.includes(botLevel),'Choose a bot intelligence level.')
           const board=shape==='honeycomb'?{shape,size,zigzag:true,diagonals:false}:{shape,size,diagonals}
           if (data.mining!==undefined) {
-            requireThat(miningModes.includes(data.mining),'Invalid diamond settings.')
+            requireThat(miningModes.includes(data.mining) && data.mining.startsWith('gradual'),'Invalid diamond settings.')
             board.mining=data.mining
           }
           if (target>0) Object.assign(board,{size:10,expanding:true})
@@ -602,7 +602,7 @@ export function commands(fs,db,uid,historyFor=()=>[]) {
       if (current.game.over) {
         if (!fs.local) promote()
         tx.set(archived(fs,db,code,round),{round,log:doc.log,version:doc.version??0})
-        edit({...names,playedAt:timestamp(),version:6,round:round+1,log:[back]})
+        edit({...names,playedAt:timestamp(),version:doc.mining?7:6,round:round+1,log:[back]})
         tx.update(profile,{room:code,round:round+1})
       } else {
         edit({...names,playedAt:timestamp(),log:[...doc.log,back]})

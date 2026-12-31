@@ -1,4 +1,4 @@
-import {geometry,addedNeighborCount,moves,scores,simulate,simpleMove,botMove,botLevels} from './game.js?v=38'
+import {geometry,addedNeighborCount,moves,scores,simulate,simpleMove,botMove,botLevels} from './game.js?v=39'
 
 // The opening cap applies only when entering a new room. Later rounds
 // use each bot's cumulative room score and the full five-level range.

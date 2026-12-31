@@ -3,9 +3,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Duality</title>
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=38">
-<link rel="stylesheet" href="style.css?v=38">
-<link rel="preload" href="landing.webp?v=38" as="image">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=39">
+<link rel="stylesheet" href="style.css?v=39">
+<link rel="preload" href="landing.webp?v=39" as="image">
 <body>
 <section id="app">
   <header>
@@ -156,6 +156,13 @@
       <tbody id="ranking"></tbody>
     </table>
   </dialog>
+  <dialog id="diamond-help" aria-labelledby="diamond-title">
+    <form method="dialog">
+      <h2 id="diamond-title">Diamond powers</h2>
+      <button aria-label="Close">×</button>
+    </form>
+    <ul id="diamond-list"></ul>
+  </dialog>
   <dialog id="win-help" aria-labelledby="win-title">
     <form method="dialog"><button aria-label="Close">×</button></form>
     <h2 id="win-title">Win conditions</h2>
@@ -195,7 +202,7 @@
           <p>In the example below, <b class="mint">Minty</b> is on your left with 4 tokens. <b class="coral">Coral</b> is on your right with 5. Your score is <b>4 − 5 = −1</b>.</p>
           <figure id="score-example">
             <span class="your-label" aria-hidden="true">You</span>
-            <img width="1024" height="1536" src="scoring.webp?v=38" alt="You are violet. Minty on your left has four tokens and Coral on your right has five. Your score is minus one.">
+            <img width="1024" height="1536" src="scoring.webp?v=39" alt="You are violet. Minty on your left has four tokens and Coral on your right has five. Your score is minus one.">
           </figure>
           <dl class="score-guide">
             <dt>Player on your left</dt><dd class="plus">+1 per token</dd>
@@ -221,6 +228,6 @@
   </dialog>
 </section>
 <div id="notice" role="alert"></div>
-<script type="module" src="app.js?v=38"></script>
+<script type="module" src="app.js?v=39"></script>
 </body>
 </html>

@@ -244,10 +244,10 @@ One diamond appears on an available empty cell every five to ten normal
 moves. Target selections do not advance the counter. Existing rounds
 retain their original rules. Rematches use the seven colors (version 8).
 
-* Coral skips the next turn. Crosses mark the player's visible tokens.
+* Coral skips the next turn. The player's visible tokens dim.
 * Pink cleans any occupied cell, including a stack.
 * Gold protects the player's tokens from captures through the next two
-  turns. Cleaning and blocking are separate from capture.
+  turns. A white ring marks protection. Cleaning and blocking are separate from capture.
 * Mint adds one ring. Full Board fits up to ten cells per side and pans
   beyond ten. Repeat Mint drops become rarer as a finite board grows,
   with relative probability 1 / (1 + rings already added) squared.
@@ -255,13 +255,15 @@ retain their original rules. Rematches use the seven colors (version 8).
   or onto a different, unprotected single to make a stack. A diamond at
   the destination goes to the player using Blue.
 * Violet blocks one opposing single from moving or enabling new placements
-  and captures for that owner's next two turns. The token still scores.
+  and captures for that owner's next two turns. The token dims but still scores.
 * Lime grants one more legal move.
 
 Extra actions share a turn. A skipped turn advances timers. Automatic
 filling pauses for actionable powers. The announcement stays anchored to
-the cell for a two-second rise and one-second fade. Actions unlock after
-one second. Powers visible is checked by default when Diamonds is enabled.
+the cell for a two-second rise and one-second fade. Human players can act
+immediately. Bots use the normal delay for the current round, even with
+one legal target. Visible games include a diamond guide in the action bar.
+Powers visible is checked by default when Diamonds is enabled.
 
 The server checks event shape and membership. As with normal moves,
 clients replay the log and ignore impossible actions. Hidden colors are
@@ -353,6 +355,9 @@ one capture rule for the whole room.
 Both methods lock the captured cell. A stack appears as a square on square
 boards and a hexagon on honeycomb boards. Only the top color scores. A locked
 stack cannot move, be captured or anchor another placement or capture.
+Tokens and stacks grow for half a second, then catch a sweep of light.
+A Move capture first shrinks the source for half a second. The timing
+continues through other actions without holding up the next turn.
 Bots follow the same capture rule as human players.
 Restarts and rematches keep the capture rule.
 

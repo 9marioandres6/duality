@@ -167,7 +167,7 @@ test('a public lobby handed to the offline engine stays private',async()=>{
 
 test('regional defaults, matching UI dictionaries and complete five-step lessons',async()=>{
   const {deviceLanguage}=await import('./public/language.js')
-  const {lessons,lines}=await import('./public/phrases.js')
+  const {lessons,lines,diamondNames}=await import('./public/phrases.js')
   assert.equal(deviceLanguage(['en-US'],'America/Argentina/Buenos_Aires'),'es')
   assert.equal(deviceLanguage(['pt-BR'],'UTC'),'pt')
   assert.equal(deviceLanguage(['en-US'],'Asia/Tokyo'),'ja')
@@ -180,6 +180,8 @@ test('regional defaults, matching UI dictionaries and complete five-step lessons
     assert.ok(copy[1].includes('4 − 5 = −1'))
     assert.ok(copy[1].indexOf('Minty')<copy[1].indexOf('Coral'))
   }
+  assert.equal(Object.keys(diamondNames).length,7)
+  for (const names of Object.values(diamondNames)) assert.equal(names.filter(Boolean).length,12)
   for (const line of lines.trim().split('\n')) assert.ok(line.split('|').every(x=>x.trim()))
 })
 

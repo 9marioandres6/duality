@@ -1,6 +1,6 @@
 // Local dictionaries are available offline. Other languages use the browser's
 // on-device Translator API when supported. No content goes to a translation site.
-import {lines,lessons} from './phrases.js?v=38'
+import {lines,lessons,diamondNames} from './phrases.js?v=39'
 
 const codes='en es pt fr de it ru zh ja ko hi id'.split(' ')
 const extra='ar bg bn cs da el fa fi he hr hu kn lt mr ms nl no pl ro sk sl sv ta te th tr uk vi zh-Hant'.split(' ')
@@ -43,6 +43,10 @@ const translated=new Map()
 const preference='duality.language'
 const attrs=['aria-label','title','placeholder','alt']
 const lookup=s=>catalog.get(s)?.[codes.indexOf(language)] || translated.get(s) || s
+export function diamondName(color) {
+  return diamondNames[color]?.[codes.indexOf(language)]??color
+}
+
 export function t(s) {
   if (language==='en') return s
   if (catalog.has(s) || translated.has(s)) return lookup(s)

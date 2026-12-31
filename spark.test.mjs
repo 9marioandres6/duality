@@ -5,7 +5,16 @@ import {audienceIds,postChat,isCommentOwner,chatBadge} from './public/community.
 import {scores,moves,paused} from './public/game.js'
 
 test('bot delay drops by 200 ms each round until it reaches 400 ms',()=>{
-  assert.deepEqual([0,1,2,3,4,20].map(botDelay),[1000,800,600,400,400,400])
+  assert.deepEqual([0,1,2,3,4,20].map(round=>botDelay(round)),[1000,800,600,400,400,400])
+})
+
+test('bots use the normal round delay for optional and forced diamond actions',()=>{
+  for (const round of [0,1,2,3,5]) {
+    assert.equal(botDelay(round,{forced:true}),1000)
+    for (const power of ['again','clean','shift','block']) {
+      for (const forced of [false,true]) assert.equal(botDelay(round,{forced,power}),botDelay(round))
+    }
+  }
 })
 
 // Minimal transactional adapter for offline tests. The same cases can run

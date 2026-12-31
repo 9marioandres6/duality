@@ -1,0 +1,195 @@
+// Local dictionaries are available offline. Other languages use the browser's
+// on-device Translator API when supported. No content goes to a translation site.
+import {lines,lessons} from './phrases.js?v=36'
+
+const codes='en es pt fr de it ru zh ja ko hi id'.split(' ')
+const extra='ar bg bn cs da el fa fi he hr hu kn lt mr ms nl no pl ro sk sl sv ta te th tr uk vi'.split(' ')
+const languages=[...codes,...extra]
+const catalog=new Map(lines.trim().split('\n').map(row=>{
+  const values=row.split('|')
+  if (values.length!==codes.length) throw Error('Missing translation for '+values[0])
+  return [values[0],values]
+}))
+const countryGroups={
+  es:'AR BO CL CO CR CU DO EC ES GQ GT HN MX NI PA PE PR PY SV UY VE',
+  pt:'PT BR AO MZ CV',fr:'FR MC SN CI',de:'DE AT LI',it:'IT SM',ru:'RU',zh:'CN HK TW MO',
+  ja:'JP',ko:'KR',hi:'IN',id:'ID',ar:'SA AE EG JO IQ',th:'TH',tr:'TR',vi:'VN',pl:'PL',uk:'UA',nl:'NL'
+}
+// Use regional device settings, never GPS or an IP lookup. Prefer the user's
+// explicit browser language in multilingual regions.
+export function deviceLanguage(locales,zone) {
+  const match=zone?.split('/').at(-1)
+  const region={
+    Buenos_Aires:'AR',Cordoba:'AR',Mendoza:'AR',Rosario:'AR',Sao_Paulo:'BR',Lisbon:'PT',
+    Santiago:'CL',Mexico_City:'MX',Montevideo:'UY',Lima:'PE',Bogota:'CO',Caracas:'VE',
+    Madrid:'ES',Paris:'FR',Rome:'IT',Berlin:'DE',Moscow:'RU',Jakarta:'ID',
+    Seoul:'KR',Shanghai:'CN',Tokyo:'JP',Taipei:'TW',Bangkok:'TH',Istanbul:'TR',Warsaw:'PL'
+  }[match]
+  for (const tag of locales) {
+    let loc
+    try {loc=new Intl.Locale(tag)} catch {continue}
+    if (loc.language!=='en' && languages.includes(loc.language)) return loc.language
+    const country=region || loc.region
+    const code=Object.keys(countryGroups).find(k=>countryGroups[k].split(' ').includes(country))
+    if (code) return code
+    if (loc.language==='en') return 'en'
+  }
+  return 'en'
+}
+
+let language='en',translator=null
+const originals=new WeakMap()
+const translated=new Map()
+const preference='duality.language'
+const attrs=['aria-label','title','placeholder','alt']
+const lookup=s=>catalog.get(s)?.[codes.indexOf(language)] || translated.get(s) || s
+export function t(s) {
+  if (language==='en') return s
+  if (catalog.has(s) || translated.has(s)) return lookup(s)
+  if (s.includes(' · ')) return s.split(' · ').map(t).join(' · ')
+  const m=s.match(/^(Room|Round|First to|Honeycomb|Waiting for) (.+)$/)
+  if (m) return lookup(m[1])+' '+m[2]
+  const n=s.match(/^([+−-]?\d+) (career points|total|point|points)$/)
+  if (n) return n[1]+' '+lookup(n[2])
+  if (s.endsWith(' wins!')) return s.slice(0,-6)+' '+lookup('wins!')
+  return s
+}
+
+let tasks=new Map()
+function localize(node,attr='') {
+  const read=()=>attr?node.getAttribute(attr):node.data
+  const value=read()
+  if (!value?.trim() || !/[A-Za-z]/.test(value) && !originals.has(node)) return
+  let store=originals.get(node)
+  if (!store) originals.set(node,store=new Map())
+  const previous=store.get(attr)
+  const raw=previous?.result===value?previous.source:value
+  const key=raw.trim()
+  const apply=result=>{
+    const display=raw.replace(key,()=>result)
+    store.set(attr,{source:raw,result:display})
+    if (display!==read()) {
+      if (attr) node.setAttribute(attr,display)
+      else node.data=display
+    }
+  }
+  const result=t(key)
+  apply(result)
+  // Names, chat, comments and board coordinates are never passed for translation.
+  if (!translator || result!==key || translated.has(key) || key.includes('@') ||
+      /^(Duality|Golden|Minty|Coral|Bluemoon|Pinky|Lime|Violet|Google Analytics)$/.test(key)) return
+  const active=translator
+  if (!tasks.has(key)) tasks.set(key,active.translate(key).then(text=>{
+    if (translator===active) translated.set(key,text)
+    return text
+  }).catch(()=>key))
+  tasks.get(key).then(text=>{
+    if (active===translator && node.isConnected && read()===raw) apply(text)
+  })
+}
+
+const skip='script,style,[translate=no],#messages p,#comment-list p,#comment-list b,#greeting,.roster-name,#language,.cell,.board,.portrait'
+function visit(root) {
+  if (root.nodeType===3) {
+    if (!root.parentElement?.closest(skip)) localize(root)
+    return
+  }
+  if (root.nodeType!==1 || root.closest(skip)) return
+  for (const attr of attrs) if (root.hasAttribute(attr)) localize(root,attr)
+  for (const child of root.childNodes) visit(child)
+}
+
+function renderLesson() {
+  const steps=document.querySelectorAll('.steps li')
+  const intro=steps[0].querySelectorAll('p')
+  const targets=[...intro,...Array.from(steps).slice(1),document.querySelector('#rules-goal strong')]
+  const copy=lessons[language]
+  for (const [i,el] of targets.entries()) {
+    if (!el.original) el.original=Array.from(el.childNodes)
+    if (!copy) {
+      el.removeAttribute('translate')
+      el.replaceChildren(...el.original)
+      continue
+    }
+    el.translate=false
+    const parts=copy[i].split('*')
+    el.replaceChildren(...parts.map((part,j)=>{
+      if (j%2===0) return part
+      const bold=document.createElement('b')
+      bold.className=i===0?(j===1?'plus':'minus'):part==='Minty'?'mint':part==='Coral'?'coral':''
+      bold.textContent=part
+      return bold
+    }))
+  }
+}
+
+export function setupLanguage() {
+  const select=document.getElementById('language')
+  const automatic=deviceLanguage(navigator.languages??[navigator.language],Intl.DateTimeFormat().resolvedOptions().timeZone)
+  let saved='auto',generation=0
+  try {saved=localStorage.getItem(preference)||'auto'} catch {}
+  function option(code) {
+    const name=new Intl.DisplayNames([code],{type:'language'}).of(code)
+    select.add(new Option(name[0].toLocaleUpperCase(code)+name.slice(1),code))
+  }
+  for (const code of codes) option(code)
+  const observer=new MutationObserver(changes=>{
+    if (language==='en') return
+    for (const change of changes) {
+      if (change.type==='attributes') {
+        if (!change.target.closest(skip)) localize(change.target,change.attributeName)
+      } else if (change.type==='characterData') visit(change.target)
+      else for (const node of change.addedNodes) visit(node)
+    }
+  })
+  function apply(code,engine=null) {
+    observer.disconnect()
+    translator?.destroy?.()
+    translator=engine
+    translated.clear()
+    tasks.clear()
+    language=code
+    document.documentElement.lang=code
+    select.options[0].textContent=t('Automatic')
+    renderLesson()
+    visit(document.body)
+    observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:attrs})
+  }
+  function selectLanguage(value,user=false) {
+    const id=++generation
+    const code=value==='auto'?automatic:value
+    const native=codes.includes(code)
+    if (native || !globalThis.Translator) apply(native?code:'en')
+    if (globalThis.Translator && code!=='en') {
+      const config={sourceLanguage:'en',targetLanguage:code}
+      const start=()=>Translator.create(config).then(engine=>{
+        if (id===generation) apply(code,engine)
+        else engine.destroy()
+      })
+      const request=user && !native?start():Translator.availability(config).then(status=>{
+        if (status==='available' && id===generation) return start()
+        if (!native && id===generation) apply('en')
+      })
+      request.catch(()=>{
+        if (id!==generation || native) return
+        apply('en')
+        select.value='en'
+        document.getElementById('notice').textContent='Language unavailable on this device.'
+      })
+    }
+  }
+  select.value=codes.includes(saved)?saved:'auto'
+  select.onchange=()=>{
+    try {localStorage.setItem(preference,select.value)} catch {}
+    selectLanguage(select.value,true)
+    document.getElementById('more').click()
+  }
+  selectLanguage(languages.includes(saved)?saved:'auto')
+  if (globalThis.Translator) for (const code of extra) {
+    Translator.availability({sourceLanguage:'en',targetLanguage:code}).then(status=>{
+      if (status==='unavailable') return
+      option(code)
+      if (code===saved && generation===1) select.value=code
+    }).catch(()=>{})
+  }
+}

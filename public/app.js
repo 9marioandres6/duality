@@ -1,19 +1,21 @@
-import {followAudience,postChat,chatBadge,isCommentOwner,submitComment} from './community.js?v=35'
-import {initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=35'
-import {moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=35'
-import {setupAnalytics,observeRound,settings} from './analytics.js?v=35'
-import {personalities,levelsFor,startingLevel} from './bots.js?v=35'
-import {avatar} from './portraits.js?v=35'
-import {isSolo,openSoloStore} from './solo.js?v=35'
+import {t,setupLanguage} from './language.js?v=36'
+import {followAudience,postChat,chatBadge,isCommentOwner,submitComment} from './community.js?v=36'
+import {initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=36'
+import {moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=36'
+import {setupAnalytics,observeRound,settings} from './analytics.js?v=36'
+import {personalities,levelsFor,startingLevel} from './bots.js?v=36'
+import {avatar} from './portraits.js?v=36'
+import {isSolo,openSoloStore} from './solo.js?v=36'
 
 let track=()=>{}, acceptNotice=()=>{}
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('brand') && location.search!=='?v=35') location.replace('/?v=35')
+if (!$('brand') && location.search!=='?v=36') location.replace('/?v=36')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#3478fa', Pink:'#ffaddf', Lime:'#aff16a'}
 
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''
 const play = $('play')
+setupLanguage()
 let uid, profile, db, fs, cloudCommand, anonymous
 let soloStore,localStart,offlineMode=false
 const lastPlayer='duality.lastPlayer'
@@ -257,7 +259,29 @@ function readComments() {
       time.dateTime=date.toISOString()
       time.textContent=date.toLocaleString(undefined,{dateStyle:'medium',timeStyle:'short'})
       body.textContent=text
-      head.append(author,time)
+      const remove=document.createElement('button')
+      remove.className='delete-comment'
+      remove.type='button'
+      remove.setAttribute('aria-label','Delete comment')
+      remove.title='Delete comment'
+      remove.textContent='×'
+      remove.onclick=async()=>{
+        if (!owner || inbox!==current || !confirm(t('Delete this comment permanently?'))) return
+        remove.disabled=true
+        try {
+          await fs.deleteDoc(doc.ref)
+          if (inbox!==current) return
+          current.observer.unobserve(row)
+          current.visible.delete(row)
+          current.items.delete(doc.id)
+          row.remove()
+          if (!current.items.size) status.textContent='No comments yet.'
+        } catch {
+          if (inbox===current) status.textContent='Could not delete the comment. Try again.'
+          remove.disabled=false
+        }
+      }
+      head.append(author,time,remove)
       row.append(head,body)
       nodes.push(row)
       current.items.add(doc.id)
@@ -500,7 +524,6 @@ window.addEventListener('storage',event=>{
 function showRules() {
   $('switch-room').hidden=!code
   $('switch-room').textContent=code?'Starting a new game leaves room '+code+'.':''
-  if (!$('score-example').hasChildNodes()) renderExample()
   pageDialog('rules')
   $('rules').scrollTop=0
   track('rules_opened')
@@ -825,6 +848,7 @@ function scheduleTurn(id,entry) {
   if (leaving?.code===id || !game || game.over || paused(game)) return
   const me=room.players.find(p=>p.uid===uid)
   const forced=onlyMove(game)
+  const reveal=game.power?3000:0
   if (!automatic(game)) {
     // Only the player whose turn it is can submit a manual seat's move.
     if (!forced || code!==id || game.seats[game.turn]!==me?.color ||
@@ -833,7 +857,7 @@ function scheduleTurn(id,entry) {
       if (rooms.get(id)!==entry || code!==id || leaving || (!isSolo(id) && offline())) return
       if (busy) return scheduleTurn(id,entry)
       send('move',{revision:room.revision,...forced})
-    },1000)
+    },1000+reveal)
     return
   }
   if (!isSolo(id) && id!==profile.room && !game.auto.has(me?.color)) return
@@ -849,7 +873,7 @@ function scheduleTurn(id,entry) {
       if (isSolo(id) || id!==code || err instanceof RoomError) return
     }
     if (rooms.get(id)===entry) scheduleTurn(id,entry)
-  },(forced?1000:botDelay(room.round))+rank*400)
+  },reveal+(forced?1000:botDelay(room.round))+rank*400)
 }
 
 const bell=`<svg class="bell" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1179,7 +1203,7 @@ const captureRule=(mode='move')=>captureInfo[mode].summary
 const directionRule=room=>room.shape!=='honeycomb' && room.diagonals===false?' · Sides only':''
 const boardLabel=({shape='square',size=defaultSize(shape),expanding})=>expanding?
   (shape==='square'?'Infinite square':'Infinite honeycomb'):shape==='square'?`${size} × ${size}`:`Honeycomb ${size} × ${size}`
-const roomSettings=room=>`${boardLabel(room)} · ${goal(room.target)} · ${captureRule(room.captureMode)} · ${room.hidden?'Hidden scores':'Live scores'}${room.capacity>room.players.length?' · Adaptive bots':''}${directionRule(room)}`
+const roomSettings=room=>`${boardLabel(room)} · ${goal(room.target)} · ${captureRule(room.captureMode)} · ${room.hidden?'Hidden scores':'Live scores'}${room.capacity>room.players.length?' · Adaptive bots':''}${directionRule(room)}${room.mining?' · Diamonds':''}`
 
 function cardRow({id,color,name,anonymousSeat=false,career=false,auto=false,open=false,points='—',total='—'}) {
   const self=id===uid
@@ -1500,6 +1524,7 @@ function setupBoard(fields) {
   }
   updateOptions()
   $('config').addEventListener('change',({target})=>{
+    if (target.name==='mining') $('diamond-options').hidden=!target.checked
     if (target.name==='diagonals') squareDiagonals=target.checked
     if (target.name==='size') fixedSizes[fields.shape.value]=Number(target.value)
     if (target.name==='shape' || target.name==='target') updateOptions()
@@ -1572,6 +1597,21 @@ function configure(invite,options,previous,settings) {
           <p id="capture-hint" aria-live="polite">${captureInfo[roomDefaults.captureMode].hint}</p>
         </fieldset>
         <label class="toggle"><input type="checkbox" name="hide"> Hide scores until the end</label>
+        <label class="toggle"><input type="checkbox" name="mining" aria-controls="diamond-options"> Diamonds</label>
+        <div id="diamond-options" hidden>
+          <fieldset><legend>Appear</legend>
+            <div class="counts">
+              <label><input type="radio" name="drops" value="batch" checked><span>All at once</span></label>
+              <label><input type="radio" name="drops" value="gradual"><span>One by one</span></label>
+            </div>
+          </fieldset>
+          <fieldset><legend>Powers</legend>
+            <div class="counts">
+              <label><input type="radio" name="powers" value="" checked><span>Visible</span></label>
+              <label><input type="radio" name="powers" value="-hidden"><span>Hidden</span></label>
+            </div>
+          </fieldset>
+        </div>
         </details>`}
       <button class="primary">${invite?'Join room':'Create Room'}</button>
       <p class="agreement" id="room-notice">${$('play-notice').innerHTML}</p>
@@ -1596,6 +1636,7 @@ function configure(invite,options,previous,settings) {
       send('join',{code:invite,color,publicOnly:settings.isPublic===true})
     }
     else send('create',{solo:offline(),isPublic:!offline() && fields.isPublic.checked,capacity:Number(fields.count.value),hidden:fields.hide.checked,color,
+      ...(fields.mining.checked?{mining:fields.drops.value+fields.powers.value}:{}),
       shape:fields.shape.value,size:Number(fields.size.value),
       diagonals:fields.diagonals.checked,captureMode:fields.captureMode.value,target:Number(fields.target.value)})
   }
@@ -1692,42 +1733,6 @@ function wheel(me,points,winners,match=game,round=room.round+1,nameFor=playerNam
     </g>
   </svg>`
 }
-
-// The illustration uses the same scoring, seats, token shapes and lighting
-// as a live game. All annotations are in the coordinate space of the board.
-function renderExample() {
-  const match={shape:'square',size:8,seats:['Violet','Coral','Mint'],turn:0,over:false,
-    board:Array.from({length:64},()=>[])}
-  const {board}=match
-  for (const i of [14,22,30,38,46]) board[i]=['Mint']
-  for (const i of [34,43,51]) board[i]=['Coral']
-  board[35]=['Violet','Coral']
-  for (const i of [20,28,29,36]) board[i]=['Violet']
-  const points=scores(match)
-  const count=color=>board.filter(cell=>cell.at(-1)===color).length
-  $('score-example').innerHTML=`
-    ${wheel('Violet',points,[],match,1,color=>personalities[color].name)}
-    <div class="calculation">
-      ${boardView(match,i=>`<span class="cell${board[i].length===2?' full':''}">${token(board[i].at(-1))}</span>`)}
-      <svg viewBox="0 0 400 524" aria-hidden="true" fill="none" stroke-width="2.5">
-        <path d="M211 1 L273 31" stroke="${palette.Violet}"/>
-        <text x="120" y="71" fill="${palette.Coral}">${count('Coral')}</text>
-        <text x="160" y="71" fill="#e5e0f5">−</text>
-        <text x="200" y="71" fill="${palette.Mint}">${count('Mint')}</text>
-        <text x="243" y="71" fill="#e5e0f5">=</text>
-        <text x="292" y="71" fill="#ce89ff">${points[0]}</text>
-        <g stroke="${palette.Coral}">
-          <path d="M120 83 L150 324" stroke-width="1.8"/>
-          <rect x="101" y="324" width="99" height="149" rx="21"/>
-        </g>
-        <g stroke="${palette.Mint}">
-          <path d="M205 83 L324 175" stroke-width="1.8"/>
-          <rect x="299" y="175" width="50" height="248" rx="19"/>
-        </g>
-      </svg>
-    </div>`
-}
-$('rules').addEventListener('close',()=>$('score-example').replaceChildren())
 
 // Only the visible top token can contribute to a score. Filter the local
 // view without touching the shared board, its moves or the result.
@@ -2052,12 +2057,54 @@ function watchGame(id) {
   })
 }
 
+const powerLabel={again:'Play again',clean:'Clean box',shift:'Move token'}
+function diamond(power,hidden) {
+  if (!power) return ''
+  return `<svg class="gem ${hidden?'gray':power}" viewBox="0 0 32 28" aria-hidden="true">
+    <path fill="currentColor" d="M7 1h18l6 8-15 18L1 9Z"/>
+    <path fill="#fff" opacity=".64" d="M1 9l6-8h6L9 9Zm8 0 7-8 7 8Z"/>
+    <path fill="#fff" opacity=".28" d="M1 9h8l7 18Zm15-8h9l6 8h-8Z"/>
+    <path fill="#100829" opacity=".36" d="M23 9h8L16 27Z"/>
+  </svg>`
+}
+
+// Anchor the announcement outside the clipped hexagon. Repeated snapshots
+// and changes of focus must not restart the reveal for the same move.
+let revealKey='',revealUntil=0,revealTimer
+function announcePower(key,delay) {
+  const area=play.querySelector('.board-area')
+  const cell=$('position').querySelector('.last')
+  if (!cell || area.querySelector('.power-note')) return
+  const note=document.createElement('span')
+  note.className='power-note'
+  note.setAttribute('role','status')
+  note.textContent=t(powerLabel[game.power])
+  area.append(note)
+  const box=cell.getBoundingClientRect(),frame=area.getBoundingClientRect()
+  const half=note.offsetWidth/2
+  note.style.left=Math.max(half,Math.min(frame.width-half,box.left+box.width/2-frame.left))+'px'
+  note.style.top=Math.max(32,box.top-frame.top)+'px'
+  note.style.animationDelay=(delay-3000)+'ms'
+  clearTimeout(revealTimer)
+  revealTimer=setTimeout(()=>{
+    note.remove()
+    if (key===revealKey && area.isConnected) draw()
+  },delay)
+}
+
 function draw(animate=false,finishedNow=false) {
   const {seats,turn,over,board,lastMove}=game
   const me=watching?seats[0]:room.players.find(p=>p.uid===uid).color
   const points=scores(game)
   const auto=game.auto.has(me)
-  const {sources,destinations}=boardActions(!watching && !filling && seats[turn]===me && !auto?moves(game):[],selected)
+  const key=[code,room.round,room.restartAt,game.turns,game.power].join('/')
+  if (key!==revealKey) {
+    play.querySelector('.power-note')?.remove()
+    revealKey=key
+    revealUntil=game.power?Date.now()+3000:0
+  }
+  const delay=Math.max(0,revealUntil-Date.now())
+  const {sources,destinations}=boardActions(!delay && !watching && !filling && seats[turn]===me && !auto?moves(game):[],selected)
   const waiting=paused(game)
   $('room-number').textContent=isSolo(code)?'/ Solo':'/ '+code
   const winners=winnerColors(game,points)
@@ -2069,6 +2116,7 @@ function draw(animate=false,finishedNow=false) {
       <div class="table">
         <div class="conditions"></div>
         <div class="board-area"><div id="position"></div></div>
+        <div id="power-action" hidden></div>
         <div class="match-actions">
           <div id="turn-actions"></div>
           <button id="open-chat" hidden title="Chat" aria-label="Chat" aria-haspopup="dialog" aria-controls="chat">
@@ -2116,17 +2164,22 @@ function draw(animate=false,finishedNow=false) {
     const source=sources.has(i)
     const state=source?(i===selected?'source selected':'source'):
       move?.capture==='move'?'dot target':move?'dot':''
-    const action=source?' select to move':move?.capture==='add'?' add to capture':
+    const gem=game.diamonds?.get(i)
+    const action=move?.capture==='clean'?' clean box':move?.capture==='shift'?' move token here':source?' select to move':move?.capture==='add'?' add to capture':
       move?.capture==='move'?' move to capture':move?' place token':''
     const last=lastMove?.to===i
     const top=cell[cell.length-1]
     const eliminated=!over && game.eliminated.has(top)
-    const label=`${coordinate} ${top||'empty'}${cell.length===2?' full':''}${action}${last?' last move':''}`
+    const label=`${coordinate} ${top||(gem?'diamond':'empty')}${cell.length===2?' full':''}${action}${last?' last move':''}`
     return `<button ${position} class="cell ${state}${cell.length===2?' full':''}${eliminated?' eliminated':''}${last?' last':''}${last&&animate?' pulse':''}" aria-label="${label}"
-      ${source?`aria-pressed="${selected===i}"`:move?'':'disabled'}>${token(top)}</button>`
+      ${source?`aria-pressed="${selected===i}"`:move?'':'disabled'}>${token(top)}${diamond(gem,game.mining?.endsWith('-hidden'))}</button>`
   })}
   ${game.vote && !watching?restartVote(game.vote):waiting?`<div class="waiting" role="status"><small>Paused</small>Waiting for ${waitingFor(game).map(playerName).join(', ')}</div>`:''}`
   positionBoard($('position'),me)
+  if (delay) announcePower(key,delay)
+  const hint=$('power-action')
+  hint.hidden=!game.power || !!delay || watching || auto || waiting || seats[turn]!==me
+  if (!hint.hidden) hint.textContent=selected!==null?'Choose an empty cell':powerLabel[game.power]
   play.querySelectorAll('.board button').forEach((btn,i)=>btn.onclick=()=>{
     if (watching || busy) return
     const move=destinations.get(i)

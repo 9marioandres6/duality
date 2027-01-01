@@ -489,7 +489,7 @@ try {
   await arrive(third,publicSolo)
   const withBots=(await fs.getDoc(fs.doc(db[third],'sparkRooms',publicSolo))).data()
   assert.equal(replay(withBots).game.bots.size,2)
-  assert.equal(withBots.version,11)
+  assert.equal(withBots.version,12)
   assert.equal(withBots.mining,'gradual-hidden')
   const miningRef=fs.doc(db[visitor],'sparkRooms',publicSolo)
   await assertFails(fs.updateDoc(miningRef,{mining:'gradual'}))
@@ -503,6 +503,13 @@ try {
     await batch.commit()
     assert.equal(replay((await fs.getDoc(miningRef)).data()).game.turns,undefined)
   }
+  // New finite diamond games cannot address an eleventh row.
+  const limited=await fs.getDoc(miningRef)
+  const tooFar=fs.writeBatch(db[visitor])
+  tooFar.update(miningRef,{playedAt:fs.serverTimestamp(),log:[...limited.data().log,
+    {uid:visitor,rules:7,kind:'move',from:null,to:100}]})
+  tooFar.update(summary(publicSolo),{playedAt:fs.serverTimestamp()})
+  await assertFails(tooFar.commit())
   // Private data cannot be copied to the signed-in directory.
   const tour='tourplayer'
   db[tour]=env.authenticatedContext(tour).firestore()

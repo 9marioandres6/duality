@@ -1,17 +1,17 @@
-import {t,setupLanguage,countries,countryName,flag,deviceCountry} from './language.js?v=44'
-import {followAudience,postChat,chatBadge,isCommentOwner,submitComment} from './community.js?v=44'
-import {stageBoard,nextStage,initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=44'
-import {diamondColors, moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=44'
-import {setupAnalytics,observeRound,settings} from './analytics.js?v=44'
-import {personalities,levelsFor,startingLevel} from './bots.js?v=44'
-import {avatar} from './portraits.js?v=44'
-import {isSolo,openSoloStore} from './solo.js?v=44'
-import {boardPlayback} from './playback.js?v=44'
+import {t,setupLanguage,countries,countryName,flag,deviceCountry} from './language.js?v=45'
+import {followAudience,postChat,chatBadge,isCommentOwner,submitComment} from './community.js?v=45'
+import {stageBoard,nextStage,initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=45'
+import {diamondColors, moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=45'
+import {setupAnalytics,observeRound,settings} from './analytics.js?v=45'
+import {personalities,levelsFor,startingLevel} from './bots.js?v=45'
+import {avatar} from './portraits.js?v=45'
+import {isSolo,openSoloStore} from './solo.js?v=45'
+import {boardPlayback} from './playback.js?v=45'
 
 let track=()=>{}, acceptNotice=()=>{}
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('brand') && location.search!=='?v=44') location.replace('/?v=44')
+if (!$('brand') && location.search!=='?v=45') location.replace('/?v=45')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#3478fa', Pink:'#ffaddf', Lime:'#aff16a'}
 
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''
@@ -1009,7 +1009,7 @@ function scheduleTurn(id,entry) {
       if (isSolo(id) || id!==code || err instanceof RoomError) return
     }
     if (rooms.get(id)===entry) scheduleTurn(id,entry)
-  },(live?0:botDelay(room.round,{forced,power:game.power,lastMove:game.lastMove}))+rank*400)
+  },(live?0:botDelay(room.round,{mining:game.mining,forced,power:game.power,lastMove:game.lastMove}))+rank*400)
 }
 
 const bell=`<svg class="bell" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1090,19 +1090,23 @@ function showFill(final) {
     displayPortraits()
     updateInvitation()
   }
-  const powered=game.lastMove?.bot && (game.lastMove.used || game.lastMove.bonus)
-  filling.cancel=afterMotion(powered?1000:200,next)
+  const powered=game.lastMove?.used || game.lastMove?.bonus
+  filling.cancel=afterMotion(powered?1000:200,next,!!powered)
 }
 
 // Wait for the actual token motion, including a Move capture's second
 // half. The glass glint, smoke and last-move marker may continue in parallel.
 // Paint before starting the delay, even on a device with a busy main thread.
-function afterMotion(ms,done) {
+function afterMotion(ms,done,fixed=false) {
+  // On diamond boards count from the visible action. Motion and the
+  // one-second interval run together, and both must finish before advancing.
+  const deadline=fixed?performance.now()+ms:null
   let frame,timer,cancelled=false
   function start() {
     if (cancelled) return
     frame=requestAnimationFrame(()=>{
-      timer=setTimeout(()=>{frame=requestAnimationFrame(done)},ms)
+      const remaining=fixed?Math.max(0,deadline-performance.now()):ms
+      timer=setTimeout(()=>{frame=requestAnimationFrame(done)},remaining)
     })
   }
   frame=requestAnimationFrame(()=>{
@@ -1129,7 +1133,7 @@ const playback=boardPlayback({
     selected=null
     if (!watching) playRoute()
     if (!landing && finished && game.beforeFill && game.filled) showFill(game)
-    draw(animate,finished && !filling)
+    draw(animate,finished && !filling,landing)
     displayPortraits()
     if (!watching) {
       if (rooms.get(code)?.requester) $('result')?.remove()
@@ -2340,7 +2344,8 @@ function showDiamondHelp() {
     block:'Stop one opposing single token from moving or enabling moves for two turns.',
     again:'Play one more move.'
   }
-  if (game.diamondVersion>=11 && game.target) delete descriptions.grow
+  if ((game.diamondVersion>=11 && game.target) ||
+      (game.diamondVersion>=12 && (game.bounds?.cols??game.size)>=10)) delete descriptions.grow
   if (old) {
     delete descriptions.skip
     delete descriptions.grow
@@ -2509,15 +2514,16 @@ function remindTurn(active) {
   },10000)
 }
 
-function draw(animate=false,finishedNow=false) {
+function draw(animate=false,finishedNow=false,pendingPower=false) {
   const {seats,turn,over,board,lastMove}=game
   const me=watching?seats[0]:room.players.find(p=>p.uid===uid).color
   const points=scores(game)
   const auto=game.auto.has(me)
   const catchingUp=!watching && rooms.get(code)?.room.round===room.round && rooms.get(code).room.revision>room.revision
-  const {sources,destinations}=boardActions(!watching && !catchingUp && !filling && seats[turn]===me && !auto?moves(game):[],selected)
+  const manual=!pendingPower && !watching && !catchingUp && !filling && seats[turn]===me && !auto
+  const {sources,destinations}=boardActions(manual?moves(game):[],selected)
   const waiting=paused(game)
-  remindTurn(!over && !catchingUp && !filling && !auto && !waiting && !watching && seats[turn]===me)
+  remindTurn(manual && !over && !waiting)
   $('room-number').textContent=isSolo(code)?'/ Solo':'/ '+code
   const winners=winnerColors(game,points)
   // Keep the controls mounted while the board changes. A bot move can
@@ -2599,12 +2605,9 @@ function draw(animate=false,finishedNow=false) {
   ${game.vote && !watching?restartVote(game.vote):waiting?`<div class="waiting" role="status"><small>Paused</small>Waiting for ${waitingFor(game).map(playerName).join(', ')}</div>`:''}`
   positionBoard($('position'),me)
   animateTokens($('position'),animate && lastMove)
-  if (animate) {
-    if (lastMove?.used==='clean') showPower(lastMove.used,lastMove,false)
-    if (lastMove?.bonus && !lastMove.bot) showPower(lastMove.bonus,lastMove,true)
-  }
+  if (animate && lastMove?.used==='clean') showPower(lastMove.used,lastMove,false)
   const hint=$('power-action')
-  hint.hidden=!game.power || watching || auto || waiting || seats[turn]!==me
+  hint.hidden=!manual || !game.power || waiting
   if (!hint.hidden) {
     const prompt=game.legacyDiamonds?'Choose an empty cell':
       game.diamondVersion===7?'Choose an adjacent token':'Choose an adjacent cell'
@@ -2654,8 +2657,8 @@ function draw(animate=false,finishedNow=false) {
       <button id="auto" aria-label="Automatic play">${botIcon}</button>`
       $('restart').onclick=()=>send('restart',{revision:room.revision})
     }
-    $('restart').disabled=catchingUp || !!filling || waiting || game.away.size>0
-    $('auto').disabled=catchingUp || !!filling
+    $('restart').disabled=pendingPower || catchingUp || !!filling || waiting || game.away.size>0
+    $('auto').disabled=pendingPower || catchingUp || !!filling
     $('auto').setAttribute('aria-pressed',String(auto))
     $('auto').title=auto?'Take back control':'Let a bot play for you'
     $('auto').onclick=()=>send('auto',{enabled:!auto})

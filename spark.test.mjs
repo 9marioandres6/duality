@@ -805,30 +805,30 @@ function playbackTest() {
   return {board,events,tick,sleeping:()=>!!alarm}
 }
 
-test('a five-move burst respects the two diamond pauses before restoring round speed',()=>{
+test('a five-move burst keeps a one-second interval throughout a diamond game',()=>{
   const {board,events,tick}=playbackTest()
   board.update(diamondState(9))
   const final=diamondState(14)
   board.update(final)
   assert.deepEqual(events,[58])
-  tick(400)
-  assert.deepEqual(events,[58,29])
+  tick(1000)
+  assert.deepEqual(events,[58,29,'clean'])
   board.update(diamondState(10)) // a stale snapshot
   board.update({...final})       // a duplicate
-  assert.deepEqual(events,[58,29])
+  assert.deepEqual(events,[58,29,'clean'])
   tick(1000)
   assert.deepEqual(events,[58,29,'clean',50])
   tick(1000)
   assert.deepEqual(events,[58,29,'clean',50,53])
-  tick(400)
-  tick(400)
+  tick(1000)
+  tick(1000)
   assert.deepEqual(events,[58,29,'clean',50,53,22,51])
 })
 
 test('a local bot cannot schedule its power or its successor before the display releases it',()=>{
   const {board,events,tick,sleeping}=playbackTest()
   board.update(diamondState(9))
-  tick(400)
+  tick(1000)
   const landing=diamondState(10)
   board.update(landing)
   assert.equal(board.isReady(landing),false)
@@ -849,17 +849,87 @@ test('a local bot cannot schedule its power or its successor before the display 
 test('passive powers reveal between two waits and revisiting a room skips historical animations',()=>{
   const {board,events,tick}=playbackTest()
   board.update(diamondState(9))
-  tick(400)
+  tick(1000)
   const pickup=diamondState(10)
-  pickup.beforePower=pickup.game
+  pickup.beforePower={...pickup.game,lastMove:{...pickup.game.lastMove,bonus:'shield'}}
   pickup.game={...pickup.game,power:undefined,lastMove:{...pickup.game.lastMove,bonus:'shield'}}
   board.update(pickup)
   board.update({...pickup})
-  assert.deepEqual(events,[58,29])
+  assert.deepEqual(events,[58,29,'shield'])
   tick(1000)
-  assert.deepEqual(events,[58,29,29,'shield'])
+  assert.deepEqual(events,[58,29,'shield',29])
   tick(1000)
   board.reset()
   board.update(diamondState(14))
-  assert.deepEqual(events,[58,29,29,'shield',51])
+  assert.deepEqual(events,[58,29,'shield',29,51])
+})
+
+test('diamond boards wait one second even before the first drop and at later levels',()=>{
+  for (const mining of ['gradual','gradual-hidden']) for (const n of [0,1,2,3,19]) {
+    assert.equal(botDelay(n,{mining}),1000)
+    assert.equal(botDelay(n,{mining,power:'clean',revealed:true}),0)
+    assert.equal(botDelay(n,{mining,lastMove:{used:'shift'}}),1000)
+    assert.equal(botDelay(n,{mining,lastMove:{bonus:'grow'},revealed:true}),1000)
+  }
+})
+
+test('human powers announce immediately, then release controls once after a second',()=>{
+  for (const passive of [false,true]) {
+    const frames=[]
+    let next
+    const board=boardPlayback({
+      paint:(_,g,animate,pending)=>frames.push(pending?'pending':'ready'),
+      announce:m=>frames.push(m.bonus),
+      wait:(ms,cb,fixed)=>{
+        assert.equal(ms,1000)
+        assert.equal(fixed,true)
+        next=cb
+        return ()=>{}
+      },
+      ready:()=>{}
+    })
+    const start=diamondState(9),pickup=diamondState(10)
+    start.game.bots.clear()
+    start.game.auto.clear()
+    pickup.game.bots.clear()
+    pickup.game.auto.clear()
+    delete pickup.game.lastMove.bot
+    if (passive) {
+      pickup.game.lastMove.bonus='shield'
+      pickup.beforePower=pickup.game
+      pickup.game={...pickup.game,power:undefined}
+    }
+    board.update(start)
+    board.update(pickup)
+    board.update({...pickup})
+    assert.deepEqual(frames,['ready','pending',passive?'shield':'clean'])
+    assert.equal(board.isReady(pickup),false)
+    next()
+    assert.equal(frames.at(-1),'ready')
+    assert.equal(frames.length,4)
+  }
+})
+
+test('a bot pickup without legal targets releases the next human after the announcement',()=>{
+  const paints=[]
+  let tick
+  const board=boardPlayback({
+    paint:(_,g,animate,pending)=>paints.push(pending),
+    announce:move=>assert.ok(move.unavailable),
+    wait:(ms,cb)=>{assert.equal(ms,1000);tick=cb;return ()=>{}},
+    ready:()=>{}
+  })
+  const first=diamondState(9)
+  board.update(first)
+  tick()
+  const state=diamondState(10)
+  state.game.lastMove={...state.game.lastMove,bonus:'block',unavailable:true}
+  delete state.game.power
+  state.game.bots.clear()
+  state.game.auto.clear()
+  board.update(state)
+  assert.deepEqual(paints,[false,true])
+  tick()
+  assert.deepEqual(paints,[false,true,false])
+  assert.ok(board.isReady(state))
 })

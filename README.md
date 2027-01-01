@@ -260,15 +260,16 @@ but cannot predict a hidden power or future drop during lookahead.
 
 One diamond appears on an available empty cell every five to ten normal
 moves. Target selections do not advance the counter. Existing rounds
-retain their original rules. New diamond rounds and rematches use version 11.
+retain their original rules. New diamond rounds and rematches use version 12.
 
 * Coral skips the next turn. The player's visible tokens dim.
 * Pink cleans any occupied cell, including a stack.
 * Gold protects the player's tokens from captures through the next two
   turns. A white ring marks protection. Cleaning and blocking are separate from capture.
-* Mint adds one ring on Full Board only. At most two can appear per round,
-  including any left uncollected, and only one on a 10×10 board to cap growth at 12×12. Full Board fits up to ten cells per side and pans
-  beyond ten. Repeat Mint drops become rarer as a finite board grows,
+* Mint adds one ring on Full Board only. A 6×6 board can spawn two Mint
+  diamonds, an 8×8 board one, and a 10×10 board none. Unclaimed diamonds
+  reserve space so the board cannot grow beyond 10×10.
+  Repeat Mint drops become rarer as a finite board grows,
   with relative probability 1 / (1 + rings already added) squared.
 * Blue moves a free single token of any color to a neighboring empty cell
   or onto a different, unprotected single to make a stack. A diamond at
@@ -279,9 +280,9 @@ retain their original rules. New diamond rounds and rematches use version 11.
 
 Extra actions share a turn. A skipped turn advances timers. Automatic
 filling clears all diamonds before the first automatic token and stops further drops. The announcement stays anchored to
-the cell for a two-second rise and one-second fade. Human players can act
-immediately. A bot waits a full second after landing on a diamond before applying its power.
-If a bot plays next, it waits a full second after the power finishes.
+the cell for a two-second rise and one-second fade. Smoke appears on pickup.
+After one second, automatic effects apply and selectable powers unlock for
+humans or are used by bots. The next bot waits another second.
 Chained diamonds repeat the same sequence. Visible games include a diamond guide in the action bar until play ends. Public room summaries share a Diamonds indicator without disclosing individual powers.
 Powers visible is checked by default when Diamonds is enabled. The last
 move marker starts fading in after one second without another move. The
@@ -385,8 +386,10 @@ fits its 200 ms interval.
 Bots follow the same capture rule as human players.
 Restarts and rematches keep the capture rule.
 
-A player without a legal move on their turn stops playing for the round.
-Their tokens become slightly transparent while play continues. The seating
+A player without a legal move on their turn becomes inactive and their
+tokens dim. In diamond rounds, powers that open a legal move restore the
+player to the original turn order and remove the dimming. The game checks
+for returning players before automatically filling the remaining cells. The seating
 circle, tokens and scores stay in play. Even an eliminated player can win. A single legal move plays
 automatically after one second. Multiple origins for the same Add count
 as one choice. When only one player remains, the game settles their legal
@@ -415,10 +418,12 @@ Play pauses while any player who left
 has automatic play off. With automatic play on, you can leave and a bot
 takes your turns. Closing a tab sends no departure event. At least one
 room member must have Duality open to schedule bot turns, even if they
-are on the home page. Bot turns wait 1 second in round 1, 0.8 seconds
-in round 2, 0.6 seconds in round 3 and 0.4 seconds from round 4 onward.
-These delays start after token motion on the open board. The diamond pauses
-override the ordinary round delay. A fresh visit opens at the saved position.
+are on the home page. Without diamonds, bots wait 1 second in round 1,
+0.8 seconds in round 2, 0.6 seconds in round 3 and 0.4 seconds from round
+4 onward. These delays start after token motion on the open board.
+With diamonds, bot turns are spaced one second apart in every round, even
+before the first diamond appears. The timer runs alongside the move animation.
+Both must finish before the next bot acts. A fresh visit opens at the saved position.
 When several moves arrive together during play, the board shows them in order
 from the local copy of the log without fetching extra documents. Network
 latency and browser throttling can add time.

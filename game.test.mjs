@@ -913,7 +913,7 @@ test('Mint expands every side, keeps world coordinates and does not switch Full 
     const next=moves(g).find(m=>m.from===null)
     g.diamonds.set(next.to,'grow')
     assert.ok(act(g,null,next.to))
-    assert.equal(g.board.length,144)
+    assert.equal(g.board.length,100)
     assert.equal(g.target,0)
   }
 })
@@ -927,8 +927,8 @@ test('Mint on the last open space grows the board before checking the win condit
   assert.equal(g.board.length,100)
 })
 
-test('Mint at a Points edge adds a single complete ring and later edges still grow normally',()=>{
-  const g=enableMining(start(['A','B','C'],false,()=>0,12),'gradual',5)
+test('legacy v10: Mint at a Points edge adds a single complete ring and later edges still grow normally',()=>{
+  const g=enableMining(start(['A','B','C'],false,()=>0,12),'gradual',5,10)
   g.board[11]=[g.seats[g.turn]]
   g.diamonds.set(1,'grow')
   assert.ok(act(g,null,1))
@@ -940,7 +940,7 @@ test('Mint at a Points edge adds a single complete ring and later edges still gr
   assert.deepEqual(g.bounds,{x0:-1,y0:-2,cols:12,rows:13})
 })
 
-test('a ten-wide Full Board reserves its last ring for just one Mint diamond',()=>{
+test('legacy v11: a ten-wide Full Board reserves its last ring for just one Mint diamond',()=>{
   for (const shape of ['square','honeycomb']) {
     const g=enableMining(start(['A','B','C'],false,()=>.33,0,'move','basic',true,shape,10),'gradual',210,11)
     for (let turn=1;turn<=36;turn++) {
@@ -965,5 +965,86 @@ test('passive bot powers can show the landing without revealing the effect early
     if (power==='grow') assert.equal(g.board.length,100)
     if (power==='shield') assert.ok(g.shields.has('A'))
     if (power==='skip') assert.ok(g.skips.has('A'))
+  }
+})
+
+test('cleaning a stack wakes every seat that can use the opening, before automatic filling',()=>{
+  for (const version of [11,12]) {
+    const g=enableMining(fixture(),'gradual-hidden',4,version)
+    g.board[63]=['A']
+    g.board[0]=['B']
+    g.board[2]=['C']
+    g.placed=new Set(g.seats)
+    for(const i of [1,3,8,9,10,11]) g.board[i]=['A','B']
+    g.turn=1
+    selectTurn(g)
+    assert.deepEqual([...g.eliminated],['B','C'])
+    g.power='clean'
+    const trial=simulate(g,{from:null,to:1,capture:'clean'})
+    assert.equal(g.eliminated.size,2)
+    assert.ok(act(g,null,1,{capture:'clean'}))
+    assert.deepEqual(g.eliminated,trial.eliminated)
+    if(version===11) {
+      assert.ok(g.over)
+      continue
+    }
+    assert.equal(g.over,false)
+    assert.equal(g.eliminated.size,0)
+    assert.equal(g.turn,1)
+    assert.ok(moves(g).some(m=>m.to===1))
+    assert.ok(act(g,null,1))
+    assert.equal(g.turn,2)
+    assert.ok(moves(g).some(m=>m.to===1 && m.from===2))
+  }
+})
+
+test('Blue can move a trapped token out or open a cell next to it without waking unrelated seats',()=>{
+  for (const shift of [[0,1],[1,2]]) {
+    const g=seven()
+    g.board[0]=['B']
+    g.board[7]=['A']
+    g.board[63]=['A','C']
+    g.placed=new Set(g.seats)
+    g.board[8]=g.board[9]=['A','B']
+    g.board[1]=['B']
+    for (const i of [2,10]) g.board[i]=['A','C']
+    g.eliminated=new Set(['B','C'])
+    g.power='shift'
+    const [from,to]=shift
+    if (from===0) g.board[1]=[]
+    else g.board[2]=[]
+    assert.ok(act(g,from,to,{capture:'shift'}))
+    assert.equal(g.turn,1)
+    assert.deepEqual([...g.eliminated],['C'])
+    assert.ok(moves(g).some(m=>m.to===from))
+  }
+})
+
+test('Mint wakes a trapped edge seat on square and honeycomb boards',()=>{
+  for (const shape of ['square','honeycomb']) {
+    const g=seven()
+    g.shape=shape
+    g.placed=new Set(g.seats)
+    for(const i of geometry(g).neighbors[7]) g.board[i]=['A','C']
+    g.turn=1
+    selectTurn(g)
+    assert.ok(g.eliminated.has('B'))
+    g.diamonds.set(62,'grow')
+    assert.ok(act(g,null,62))
+    assert.ok(!g.eliminated.has('B'))
+    assert.equal(g.turn,0)
+    assert.ok(moves({...g,turn:1}).length)
+  }
+})
+
+test('Mint reserves at most two rings from 6×6, one from 8×8 and none from 10×10 or Points',()=>{
+  for(const shape of ['square','honeycomb']) for(const [size,target,max] of [[6,0,2],[8,0,1],[10,0,0],[10,9,0]]) {
+    const g=enableMining(start(['A','B','C'],false,()=>.33,target,'move','basic',true,shape,size),'gradual',210)
+    for(let n=0;n<26;n++){
+      const m=moves(g).find(m=>m.from===null && !g.diamonds.has(m.to))
+      assert.ok(act(g,m.from,m.to))
+    }
+    assert.equal(g.growthDrops,max)
+    assert.equal([...g.diamonds.values()].filter(p=>p==='grow').length,max)
   }
 })

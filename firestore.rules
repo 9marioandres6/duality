@@ -283,7 +283,7 @@ service cloud.firestore {
         let changed = r.diff(old).affectedKeys();
         return (me() == old.members[0] && changed.hasOnly(['started','version','playedAt','live','stage'])
               && (old.get('tournament',false) && old.members.size()==1 ? r.stage==1 : !('stage' in r))
-              && (!('live' in r) || (old.get('isPublic',false) && r.live==true)) && r.playedAt == request.time && r.started == true && r.version == ('mining' in r || r.get('stage',0) in [5,6,7,8] ? 11 : 6))
+              && (!('live' in r) || (old.get('isPublic',false) && r.live==true)) && r.playedAt == request.time && r.started == true && r.version == ('mining' in r || r.get('stage',0) in [5,6,7,8] ? 12 : 6))
           || (changed.hasOnly(['players','members','picks'])
             && validPicks(r) && r.picks.diff(old.picks).affectedKeys().hasOnly([me()])
             && !(me() in old.members) && i < old.capacity
@@ -310,7 +310,7 @@ service cloud.firestore {
         // also trigger automatic end filling. Replay checks exact bounds.
         let side = r.get('version',0)>=8 ? size+2*r.log.size()
           : (infinite ? size+r.log.size() : size);
-        let count = side*side;
+        let count = mining && !infinite && r.get('version',0)>=12 && side>10 ? 100 : side*side;
         let capture = event.get('capture','move');
         return event.keys().hasOnly(['uid','rules','kind','from','to','capture'])
           && (!infinite || r.log.size()>0 ||
@@ -347,7 +347,7 @@ service cloud.firestore {
         return r.round == old.get('round',0)+1
           && ('stage' in old ? (r.stage is int && r.stage<=9 && r.stage>=old.stage && r.stage<=old.stage+1)
             : !('stage' in r))
-          && linked(r) && r.version == ('mining' in r || r.get('stage',0) in [5,6,7,8] ? 11 : 6)
+          && linked(r) && r.version == ('mining' in r || r.get('stage',0) in [5,6,7,8] ? 12 : 6)
           && (old.get('version',0)<4 || old.log.size()>=old.get('capacity',3))
           && r.playedAt == request.time
           && r.log == [{'uid':me(),'kind':'back','rules':7}]

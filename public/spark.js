@@ -1,5 +1,5 @@
-import {chooseBot,observeMove,levelsFor} from './bots.js?v=44'
-import {start, enableMining, miningModes, colors, captureModes, botLevels, trainedLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=44'
+import {chooseBot,observeMove,levelsFor} from './bots.js?v=45'
+import {start, diamondVersion, enableMining, miningModes, colors, captureModes, botLevels, trainedLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=45'
 
 export const roomDefaults={shape:'square',capacity:3,captureMode:'add',botLevel:'basic',diagonals:true}
 export const targets=[6,9,12,15]
@@ -226,8 +226,11 @@ export function replay(doc) {
     if (bot && !doc.botVersion) playBot()
     else if (bot || (event.kind==='move' && color===turn && !automatic(game))) {
       const before=game.turn
-      // A transient frame for the last bot landing, never written to Firebase.
-      const onPassive=bot && index===lastAction ? frame=>{frame.lastMove.bot=true;beforePower=frame}:undefined
+      // A transient frame for the last diamond landing, never written to Firebase.
+      const onPassive=index===lastAction ? frame=>{
+        if (bot) frame.lastMove.bot=true
+        beforePower=frame
+      }:undefined
       if (act(game,event.from,event.to,{capture:event.capture,autoFinish:false,onPassive}) && doc.botVersion) {
         if (bot && (game.lastMove.bonus || game.lastMove.used)) game.lastMove.bot=true
         if (event.capture!=='clean' && event.capture!=='shift' && event.capture!=='block') observeMove(game,game.lastMove,before)
@@ -368,12 +371,12 @@ export function readRound(doc,saved) {
 }
 
 // Firestore stores the first round as zero.
-export function botDelay(round,{forced,power,lastMove,revealed=false}={}) {
+export function botDelay(round,{mining,forced,power,lastMove,revealed=false}={}) {
   // Active powers are separate moves. Passive powers take effect visually
   // one second after landing, then the following bot waits another second.
   if (power) return revealed?0:1000
-  if (lastMove?.bonus && lastMove.bot) return revealed?1000:2000
-  if (forced || (lastMove?.used && lastMove.bot)) return 1000
+  if (lastMove?.bonus && (mining || lastMove.bot)) return revealed?1000:2000
+  if (mining || forced || (lastMove?.used && lastMove.bot)) return 1000
   return [1000,800,600][round] ?? 400
 }
 
@@ -522,7 +525,7 @@ export function commands(fs,db,uid,historyFor=()=>[]) {
           tx.update(profile,{room:null,round:0})
           return {solo:doc}
         }
-        edit({started:true,...(doc.tournament && doc.members.length===1?{stage:1}:{}),version:doc.mining?11:6,playedAt:timestamp(),...(doc.isPublic?{live:true}:{})})
+        edit({started:true,...(doc.tournament && doc.members.length===1?{stage:1}:{}),version:doc.mining?diamondVersion:6,playedAt:timestamp(),...(doc.isPublic?{live:true}:{})})
         promote(true)
         return
       }
@@ -671,7 +674,7 @@ export function commands(fs,db,uid,historyFor=()=>[]) {
         if (!fs.local) promote()
         const stage=nextStage(current)
         tx.set(archived(fs,db,code,round),{round,log:doc.log,version:doc.version??0,...(stage?{stage:doc.stage}:{})})
-        edit({...names,playedAt:timestamp(),version:doc.mining || stage>=5 && stage<=8?11:6,
+        edit({...names,playedAt:timestamp(),version:doc.mining || stage>=5 && stage<=8?diamondVersion:6,
           ...(stage?{stage}:{}),round:round+1,log:[back]})
         tx.update(profile,{room:code,round:round+1})
       } else {

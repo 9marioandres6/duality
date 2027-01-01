@@ -108,6 +108,7 @@ export function boardActions(legal,selected=null) {
 
 // A diamond layout is derived from a separate, replayable random stream.
 // The action log only needs the power's target (and source when moving).
+export const diamondVersion=12
 export const miningModes=['batch','batch-hidden','gradual','gradual-hidden']
 // The first three / four entries also define the v6 / v7 draw order.
 export const diamondColors={again:'Lime',clean:'Pink',shift:'Blue',shield:'Gold',skip:'Coral',block:'Violet',grow:'Mint'}
@@ -118,7 +119,8 @@ function drawPower(game) {
   // player cannot stockpile more than two expansions in a round.
   // Reserve space for unclaimed Mint diamonds too. An infinite board
   // already expands on border moves and never needs this power.
-  const limit=game.diamondVersion>=11?(game.target?0:Math.min(2,(12-game.size)/2)):2
+  const cap=game.diamondVersion>=12?10:12
+  const limit=game.diamondVersion>=11?(game.target?0:Math.min(2,(cap-game.size)/2)):2
   const count=game.growthDrops>=limit?powers.length-1:powers.length
   const power=powers[drawNumber(game,count)]
   // On a finite board each extra ring creates more opportunities for
@@ -137,7 +139,7 @@ function drawNumber(game,count) {
   game.gemSeed=(Math.imul(game.gemSeed,1664525)+1013904223)>>>0
   return Math.floor(game.gemSeed/4294967296*count)
 }
-export function enableMining(game,mode,seed,version=11) {
+export function enableMining(game,mode,seed,version=diamondVersion) {
   if (!miningModes.includes(mode)) throw new RangeError('Invalid diamond settings.')
   // Pre-v7 rounds retain their original stream, drop schedule and targets.
   game.diamondVersion=version
@@ -230,10 +232,23 @@ function options(game) {
   return result
 }
 
+// A power can open routes for several sleeping seats at once. Check
+// ordinary moves in their own colors, never the collector's pending power.
+// Keep the original turn order and the record of prior opening placements.
+function wakePlayers(game) {
+  if (!game.mining || game.diamondVersion<12 || !game.eliminated.size) return
+  const probe={...game,eliminated:new Set(),power:undefined}
+  for (const color of game.eliminated) {
+    probe.turn=game.seats.indexOf(color)
+    if (options(probe).length) game.eliminated.delete(color)
+  }
+}
+
 // A turn ends after the whole power chain. Skipped turns count as well.
 // Store remaining turns per owner so extra actions never shorten a round.
 function endSeatTurn(game,color) {
   if (!game.shieldTurns) return
+  const protections=game.shields.size+game.blocks.size
   const remaining=game.shieldTurns.get(color)
   if (remaining>1) game.shieldTurns.set(color,remaining-1)
   else {
@@ -245,6 +260,7 @@ function endSeatTurn(game,color) {
     if (count>1) game.blocks.set(index,count-1)
     else game.blocks.delete(index)
   }
+  if (protections>game.shields.size+game.blocks.size) wakePlayers(game)
 }
 
 // Keep the original seating circle for scoring. If every seat is
@@ -375,8 +391,10 @@ function applyMove(game,move,onPassive) {
   if (onPassive && ['grow','skip','shield'].includes(game.power)) {
     onPassive({...copyPosition(game),lastMove:{...game.lastMove}})
   }
-  if (game.power==='grow') extend(game,true)
-  else if (game.target && game.bounds && move.capture!=='clean' && move.capture!=='block') extend(game)
+  if (game.power==='grow') {
+    if (game.diamondVersion<12 || (!game.target && (game.bounds?.cols??game.size)<10)) extend(game,true)
+  } else if (game.target && game.bounds && move.capture!=='clean' && move.capture!=='block') extend(game)
+  if (game.power==='grow' || ['clean','shift','again'].includes(game.lastMove.used)) wakePlayers(game)
   game.passed = []
   // New rounds end immediately, even with a capture still available.
   if (!game.legacyEnd) {

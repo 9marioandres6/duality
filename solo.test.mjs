@@ -191,7 +191,7 @@ test('solo diamond games use the new rules and reject obsolete batch settings',a
   const {send,state}=client()
   await assert.rejects(send('create',{color:'Blue',mining:'batch'}),/Invalid diamond settings/)
   const record=await send('create',{color:'Blue',mining:'gradual-hidden'})
-  assert.equal(record.doc.version,11)
+  assert.equal(record.doc.version,12)
   assert.equal(state().game.legacyDiamonds,false)
   assert.equal(replay({...record.doc,version:6}).game.legacyDiamonds,true)
 })

@@ -1,17 +1,17 @@
-import {t,setupLanguage,countries,countryName,flag,deviceCountry} from './language.js?v=45'
-import {followAudience,postChat,chatBadge,isCommentOwner,submitComment} from './community.js?v=45'
-import {stageBoard,nextStage,initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=45'
-import {diamondColors, moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=45'
-import {setupAnalytics,observeRound,settings} from './analytics.js?v=45'
-import {personalities,levelsFor,startingLevel} from './bots.js?v=45'
-import {avatar} from './portraits.js?v=45'
-import {isSolo,openSoloStore} from './solo.js?v=45'
-import {boardPlayback} from './playback.js?v=45'
+import {t,setupLanguage,countries,countryName,flag,deviceCountry} from './language.js?v=46'
+import {followAudience,postChat,chatBadge,isCommentOwner,submitComment} from './community.js?v=46'
+import {stageBoard,nextStage,initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=46'
+import {diamondColors, moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=46'
+import {setupAnalytics,observeRound,settings} from './analytics.js?v=46'
+import {personalities,levelsFor,startingLevel} from './bots.js?v=46'
+import {avatar} from './portraits.js?v=46'
+import {isSolo,openSoloStore} from './solo.js?v=46'
+import {boardPlayback} from './playback.js?v=46'
 
 let track=()=>{}, acceptNotice=()=>{}
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('brand') && location.search!=='?v=45') location.replace('/?v=45')
+if (!$('brand') && location.search!=='?v=46') location.replace('/?v=46')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#3478fa', Pink:'#ffaddf', Lime:'#aff16a'}
 
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''
@@ -2119,7 +2119,7 @@ function boardCamera(view,initial) {
   }
   view.addEventListener('click',view.blockDragClick,true)
   view.classList.add('growing')
-  const visibleHeight=game.target?initial.width:initial.height
+  const visibleHeight=initial.target?initial.width:initial.height
   view.style.aspectRatio=initial.width+'/'+visibleHeight
   return (state,me)=>{
     const previous=layout
@@ -2165,7 +2165,7 @@ function positionBoard(view,me) {
   if (view.dataset.round!==key) {
     if (view.blockDragClick) view.removeEventListener('click',view.blockDragClick,true)
     view.dataset.round=key
-    view.pan=boardCamera(view,geometry({...room,size:10}))
+    view.pan=boardCamera(view,{...geometry({...room,size:10}),target:game.target})
   }
   view.pan(game,me)
 }

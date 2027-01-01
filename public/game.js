@@ -121,7 +121,7 @@ function weightedPower(game) {
     game.board.filter(cell=>cell.length).length/game.board.length
   const count=game.target || game.size+game.growthDrops>=12?6:7
   const weights=progression.slice(0,count).map((_,i)=>(7-i)*(1-progress)+(i+1)*progress)
-  let ticket=drawNumber(game,4294967296)/4294967296*weights.reduce((sum,n)=>sum+n,0)
+  let ticket=gemRandom(game)*weights.reduce((sum,n)=>sum+n,0)
   for (let i=0;i<count;i++) {
     ticket-=weights[i]
     if (ticket<0 || i===count-1) {
@@ -153,9 +153,12 @@ function drawPower(game) {
 function dropInterval(game) {
   return game.legacyDiamonds?3+drawNumber(game,4):5+drawNumber(game,6)
 }
-function drawNumber(game,count) {
+function gemRandom(game) {
   game.gemSeed=(Math.imul(game.gemSeed,1664525)+1013904223)>>>0
-  return Math.floor(game.gemSeed/4294967296*count)
+  return game.gemSeed/4294967296
+}
+function drawNumber(game,count) {
+  return Math.floor(gemRandom(game)*count)
 }
 export function enableMining(game,mode,seed,version=diamondVersion) {
   if (!miningModes.includes(mode)) throw new RangeError('Invalid diamond settings.')
@@ -290,7 +293,7 @@ export function selectTurn(game) {
   const limit=game.seats.length*(game.diamondVersion>=13?4:game.blocks?3:1)
   for (let i=0;i<limit;i++) {
     const color=game.seats[game.turn]
-    const remaining=game.skips?.get?.(color)
+    const remaining=game.diamondVersion>=13?game.skips.get(color):0
     if (remaining>1) game.skips.set(color,remaining-1)
     else if (!game.skips?.delete(color)) {
       if (options(game).length) return
@@ -425,7 +428,8 @@ function applyMove(game,move,onPassive) {
     onPassive({...copyPosition(game),lastMove:{...game.lastMove}})
   }
   if (game.power==='grow') {
-    if (game.diamondVersion<12 || (!game.target && (game.bounds?.cols??game.size)<(game.diamondVersion>=13?12:10))) extend(game,true)
+    const cap=game.diamondVersion>=13?12:10
+    if (game.diamondVersion<12 || (!game.target && (game.bounds?.cols??game.size)<cap)) extend(game,true)
   } else if (game.target && game.bounds && move.capture!=='clean' && move.capture!=='block') extend(game)
   if (game.power==='grow' || ['clean','shift','again'].includes(game.lastMove.used)) wakePlayers(game)
   game.passed = []

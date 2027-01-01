@@ -933,3 +933,32 @@ test('a bot pickup without legal targets releases the next human after the annou
   assert.deepEqual(paints,[false,true,false])
   assert.ok(board.isReady(state))
 })
+
+test('public standings show live scores only when visible and carry completed totals to viewers',async t=>{
+  for (const hidden of [false,true]) {
+    const {users:[a],send,read,code:lobby}=await setup(t,1)
+    await send(a,'leave',{code:lobby})
+    const code=await send(a,'create',{color:'Blue',size:6,isPublic:true,hidden})
+    const doc=()=>read('sparkRooms',code)
+    const summary=()=>read('sparkPublic',code)
+    await send(a,'start',{code})
+    const {game}=replay(await doc())
+    const tick={code,round:0,revision:0}
+    if (automatic(game)) await send(a,'bot',tick)
+    else await send(a,'move',{...tick,...moves(game)[0]})
+    const live=await summary()
+    assert.equal(live.finished,false)
+    assert.equal(live.prior.Blue,0)
+    assert.equal(live.log,undefined)
+    if (hidden) assert.equal(live.points,undefined)
+    else assert.deepEqual(game.seats.map(c=>live.points[c]),scores(replay(await doc()).game))
+    const result=finalScores(await finish(doc,send,code,a))
+    assert.deepEqual((await summary()).points,result)
+    assert.equal((await summary()).finished,true)
+    await send(a,'again',{code,round:0})
+    const next=await summary()
+    assert.equal(next.finished,false)
+    assert.deepEqual(replay(await doc()).room.prior,next.prior)
+    for (const c of game.seats) assert.equal(next.prior[c],result[c])
+  }
+})

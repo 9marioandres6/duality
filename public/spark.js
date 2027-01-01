@@ -1,5 +1,5 @@
-import {chooseBot,observeMove,levelsFor} from './bots.js?v=45'
-import {start, diamondVersion, enableMining, miningModes, colors, captureModes, botLevels, trainedLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=45'
+import {chooseBot,observeMove,levelsFor} from './bots.js?v=46'
+import {start, diamondVersion, enableMining, miningModes, colors, captureModes, botLevels, trainedLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=46'
 
 export const roomDefaults={shape:'square',capacity:3,captureMode:'add',botLevel:'basic',diagonals:true}
 export const targets=[6,9,12,15]
@@ -275,13 +275,13 @@ export function roomCards(rooms,limit,publicRooms=new Map(),filter='all') {
 }
 
 // Only rooms created with public rosters share seat identities. Never
-// publish a game log, seed, result, or a member's private profile.
+// publish a game log, seed or a member's private profile.
 function scoreFields(doc) {
-  if (!doc.started || !doc.publicRoster) return {}
+  if (!doc.started || !doc.publicRoster || !doc.prior) return {}
   const {game}=replay(doc)
   const values=scores(game)
   const points=Object.fromEntries(game.seats.map((c,i)=>[c,values[i]]))
-  return {...(game.hidden && !game.over?{}:{points}),prior:doc.prior??roomTotals([]),finished:!!finalScores(game)}
+  return {...(game.hidden && !game.over?{}:{points}),prior:doc.prior,finished:game.over && !game.cancelled}
 }
 function publicSummary(room,playedAt) {
   const {capacity,shape,size,target,captureMode,diagonals,hidden,started}=room

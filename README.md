@@ -72,7 +72,7 @@ Player messages and comments are excluded from translation.
 ## Getting started
 
 The landing page appears once per player per tab, unless a room is already
-open. Guests can create a room, enter a code or select How to play. Play now
+open. Guests can enter a code, select How to play or follow Playing Rooms to Main to create a room. Play now
 starts an 8 × 8 square game with two adaptive bots. The first round follows
 the scoring example when there are no previous rooms, with Violet moving
 first, Minty on the left and Coral on the right. Later quick starts vary the
@@ -83,7 +83,7 @@ Hash routes keep the same entry point online and offline. The landing page
 uses `/`. Main, Create Room, Rules, My profile and the two policies use
 `#/main`, `#/create`, `#/rules`, `#/profile`, `#/comments`, `#/terms` and `#/privacy`.
 The room screens use `#/join/123456`, `#/lobby/123456`, `#/play/123456` and
-`#/watch/123456`. An invite opens color selection. A player link can resume
+`#/watch/123456`. An invite opens color selection before the game starts. A player link can resume
 the signed-in player's own seat or open a live game as a viewer. Access is
 enforced by Firestore. Closing a policy restores the underlying screen.
 A room keeps one history entry across rounds. Back, the Duality logo and
@@ -152,11 +152,12 @@ offers All, Private (including solo), Public and Open to join. An open-seat
 card shows names, career scores, settings and open seats, with no round or
 total columns. Other cards omit career scores. Joining ends at first start.
 
-Public games started with this version carry the live flag. Watch opens
-the current round without taking a seat, scheduling moves or changing the
-viewer's own room history. Older games already in progress retain their
-original privacy. Archived rounds remain member-only. A viewer can read the
-current move log, so hidden scores are a display choice.
+Watch opens a live public game. An invite code also lets a nonmember
+watch a started private multiplayer game. Solo games stay on the device.
+Viewers never take seats, schedule moves or add entries to their own histories.
+They can use the diamond guide when powers are visible and see previous-round
+totals while playing from round two onward. Archived rounds remain member-only.
+A viewer can read the current move log, so hidden scores are a display choice.
 
 Visible viewers renew `sparkRooms/{code}/viewers/{uid}` every 45 seconds.
 Leaving removes the record when possible. After a disconnect, the viewer
@@ -187,7 +188,10 @@ asks for confirmation before permanently deleting a comment.
 
 The separate `sparkPublic/{code}` index contains the settings, seat count,
 start flag and activity timestamp. New public rooms also publish human seat
-IDs and colors, bot colors and the round index. Older listings keep their
+IDs and colors, bot colors, the round index, visible round points and prior
+totals by color. A finished round is added to the displayed total once.
+Older summaries are upgraded once when a member loads the room, retaining
+their original activity timestamp. Listings without public rosters keep their
 original privacy settings. Only joinable rooms have an `openAt`
 timestamp. Both orderings use automatic single-field indexes. Queries are
 limited to five summaries per page and listeners stop when Main is hidden.
@@ -229,7 +233,7 @@ previous diagonal setting.
 
 In expanding Points games, each player's first token must be off the border. Later
 placements on an edge add a row or column on that side. Corners add both.
-Drag with one finger or a mouse to pan at a fixed cell size. The view glides
+Drag with one finger or a mouse to pan at a fixed cell size inside a square window. The view glides
 toward visible expansions and stays still for unseen opponent moves.
 
 The room flag `expanding: true` opts into these rules. Old Points logs keep
@@ -260,23 +264,25 @@ but cannot predict a hidden power or future drop during lookahead.
 
 One diamond appears on an available empty cell every five to ten normal
 moves. Target selections do not advance the counter. Existing rounds
-retain their original rules. New diamond rounds and rematches use version 12.
+retain their original rules. New diamond rounds and rematches use version 13.
 
-* Coral skips the next turn. The player's visible tokens dim.
-* Pink cleans any occupied cell, including a stack.
-* Gold protects the player's tokens from captures through the next two
-  turns. A white ring marks protection. Cleaning and blocking are separate from capture.
-* Mint adds one ring on Full Board only. A 6×6 board can spawn two Mint
-  diamonds, an 8×8 board one, and a 10×10 board none. Unclaimed diamonds
-  reserve space so the board cannot grow beyond 10×10.
-  Repeat Mint drops become rarer as a finite board grows,
-  with relative probability 1 / (1 + rings already added) squared.
-* Blue moves a free single token of any color to a neighboring empty cell
-  or onto a different, unprotected single to make a stack. A diamond at
-  the destination goes to the player using Blue.
-* Violet blocks one opposing single from moving or enabling new placements
-  and captures for that owner's next two turns. The token dims but still scores.
-* Lime grants one more legal move.
+* Violet blocks two different opposing singles for three turns of each owner.
+* Gold prevents captures of the player's tokens for three turns. A white ring
+  marks protection. Cleaning and blocking are separate from capture.
+* Coral skips the player's next three turns and dims their visible tokens.
+* Pink clears two occupied cells, including stacks. Both Pink and Violet
+  stop early if no more targets are available.
+* Blue moves a free single of any color to an adjacent empty cell or onto an
+  unprotected single of another color. A stack can move intact only to an
+  adjacent empty cell. Any diamond goes to the player using Blue.
+* Lime places one extra token in any empty cell.
+* Mint adds one column at random on the left or right and one row at random
+  above or below. Unclaimed Mint diamonds reserve space within the 12×12 cap.
+  Mint never appears in Points games.
+
+The weights in this order change linearly from 7 through 1 to 1 through 7.
+Progress uses occupied cells divided by board area or the leading score divided
+by the Points goal. Ineligible powers are excluded from the draw.
 
 Extra actions share a turn. A skipped turn advances timers. Automatic
 filling clears all diamonds before the first automatic token and stops further drops. The announcement stays anchored to

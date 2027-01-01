@@ -687,7 +687,7 @@ test('automatic end filling clears diamonds before the first frame and stops new
   }
 })
 
-test('at most two Mint diamonds spawn per round, even when left uncollected',()=>{
+test('legacy rules allow at most two Mint diamonds per round, even when left uncollected',()=>{
   // In the original seven-power stream seed 210 would drop a third Mint at 36.
   for (const version of [8,9,10,11]) for (const shape of ['square','honeycomb']) {
     for (const target of [0,15]) for (const mode of ['gradual','gradual-hidden']) {
@@ -1046,5 +1046,159 @@ test('Mint reserves at most two rings from 6×6, one from 8×8 and none from 10�
     }
     assert.equal(g.growthDrops,max)
     assert.equal([...g.diamonds.values()].filter(p=>p==='grow').length,max)
+  }
+})
+
+function modern(power,seed=17) {
+  const g=enableMining(fixture(),'gradual',seed)
+  g.board[0]=['A']
+  g.board[7]=['B']
+  g.board[63]=['C']
+  g.nextDrop=Infinity
+  g.diamonds.set(1,power)
+  return g
+}
+
+test('Coral skips three turns, including when all seats have skip timers',()=>{
+  const g=modern('skip')
+  assert.ok(act(g,null,1))
+  for (let n=3;n>0;n--) {
+    assert.equal(g.turn,1)
+    assert.equal(g.skips.get('A'),n)
+    assert.ok(act(g,null,3+n))
+    assert.ok(act(g,null,59+n))
+  }
+  assert.equal(g.skips.size,0)
+  assert.equal(g.turn,1)
+  assert.ok(act(g,null,3) && act(g,null,59))
+  assert.equal(g.turn,0)
+  for (const c of g.seats) g.skips.set(c,3)
+  selectTurn(g)
+  assert.equal(g.skips.size,0)
+  assert.ok(!g.over && !g.eliminated.size)
+})
+
+test('Gold protects for three owner turns, including a turn with two Pink selections',()=>{
+  const g=modern('shield')
+  g.board[9]=['B']
+  g.board[40]=g.board[41]=['B','C']
+  g.diamonds.set(2,'clean')
+  assert.ok(act(g,null,1))
+  for (let n=3;n>0;n--) {
+    assert.equal(g.shieldTurns.get('A'),n)
+    assert.ok(!moves(g).some(m=>m.to===1))
+    assert.ok(act(g,null,3+n) && act(g,null,59+n))
+    assert.ok(act(g,null,n===1?11:5-n))
+    if (n===3) {
+      assert.equal(g.powerLeft,2)
+      assert.ok(act(g,null,40,{capture:'clean'}))
+      assert.equal(g.powerLeft,1)
+      assert.ok(!act(g,null,40,{capture:'clean'}))
+      assert.equal(g.shieldTurns.get('A'),3)
+      assert.ok(act(g,null,41,{capture:'clean'}))
+      assert.ok(!g.board[40].length && !g.board[41].length)
+      assert.equal(g.power,undefined)
+    }
+  }
+  assert.ok(!g.shields.has('A') && moves(g).some(m=>m.to===1))
+})
+
+test('Violet selects up to two different opposing singles and lasts three turns per owner',()=>{
+  const g=modern('block')
+  g.board[40]=['B']
+  g.board[31]=['C']
+  g.board[17]=['B','C']
+  assert.ok(act(g,null,1))
+  for (const i of [0,1,2,17]) assert.ok(!act(g,null,i,{capture:'block'}))
+  assert.ok(act(g,null,7,{capture:'block'}))
+  assert.equal(g.turn,0)
+  assert.ok(!act(g,null,7,{capture:'block'}))
+  assert.ok(act(g,null,63,{capture:'block'}))
+  for (let n=3;n>0;n--) {
+    assert.equal(g.blocks.get(7),n)
+    assert.equal(g.blocks.get(63),n)
+    assert.ok(act(g,null,44-n))
+    assert.ok(act(g,null,27+n))
+    assert.ok(act(g,null,5-n))
+  }
+  assert.equal(g.blocks.size,0)
+  const single=modern('block')
+  single.board[63]=['C','B']
+  assert.ok(act(single,null,1,{autoFinish:false}))
+  assert.ok(act(single,null,7,{capture:'block',autoFinish:false}))
+  assert.ok(!single.power && !single.powerLeft)
+})
+
+test('Blue transports both halves of a stack only into an adjacent empty space',()=>{
+  for (const shape of ['square','honeycomb']) {
+    const g=modern('shift')
+    g.shape=shape
+    g.board[27]=['C','A']
+    g.board[28]=['B']
+    assert.ok(act(g,null,1))
+    for (const to of [28,5,63]) assert.ok(!act(g,27,to,{capture:'shift'}))
+    assert.ok(act(g,27,26,{capture:'shift'}))
+    assert.deepEqual(g.board[26],['C','A'])
+    assert.deepEqual(g.board[27],[])
+  }
+})
+
+test('Lime offers every empty cell and no captures, including a distant chained pickup',()=>{
+  const g=modern('again')
+  g.diamonds.set(61,'shield')
+  g.board[2]=['B']
+  assert.ok(act(g,null,1))
+  assert.equal(moves(g).length,59)
+  assert.ok(moves(g).every(m=>!m.capture && !g.board[m.to].length))
+  assert.ok(act(g,null,61))
+  assert.ok(g.shields.has('A'))
+  assert.deepEqual(g.board[61],['A'])
+})
+
+test('Mint adds one row and column in all four combinations and caps both layouts at 12',()=>{
+  for (const shape of ['square','honeycomb']) {
+    const directions=new Set()
+    for (let seed=0;seed<36;seed++) {
+      const g=modern('grow',seed*997)
+      g.shape=shape
+      for(let i=0;i<5;i++){
+        const m=i?moves(g).find(m=>!m.capture):{from:null,to:1}
+        g.diamonds.set(m.to,'grow')
+        const label=geometry(g).cells[m.to].label
+        assert.ok(act(g,null,m.to))
+        const size=Math.min(12,9+i)
+        assert.equal(g.board.length,size*size)
+        assert.equal(geometry(g).cells[g.lastMove.to].label,label)
+        if (!i) directions.add([g.bounds.x0,g.bounds.y0].join())
+      }
+    }
+    assert.equal(directions.size,4)
+  }
+})
+
+test('early and late diamond draws stay random and reverse their bias in both modes',()=>{
+  for (const target of [0,9]) {
+    const totals=[]
+    for (const late of [false,true]) {
+      const samples={}
+      for (let i=0;i<500;i++) {
+        const g=modern('again',i*7919)
+        g.diamonds.clear()
+        g.target=target
+        g.nextDrop=1
+        if (late) {
+          if (target) for(let j=10;j<17;j++) g.board[j]=['B']
+          else for (let j=10;j<60;j++) g.board[j]=['C','A']
+        }
+        assert.ok(act(g,null,1,{autoFinish:false}))
+        const [power]=g.diamonds.values()
+        samples[power]=(samples[power]??0)+1
+      }
+      assert.equal(Object.keys(samples).length,target?6:7)
+      if (target) assert.equal(samples.grow,undefined)
+      totals.push(samples)
+    }
+    assert.ok(totals[0].block>totals[1].block && totals[1].again>totals[0].again)
+    if (!target) assert.ok(totals[1].grow>totals[0].grow)
   }
 })

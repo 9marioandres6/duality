@@ -406,6 +406,43 @@ try {
   assert.equal((await published(publicCode)).live,true)
   await assertFails(arrive(host))
   await assertFails(arrive(visitor,quick))
+  // Only a nonmember with a live presence can observe a private multiplayer
+  // game. The code grants no seat, archive, listing or player chat access.
+  const privateUsers=['codehost','codeplayer']
+  for (const id of privateUsers) {
+    db[id]=env.authenticatedContext(id).firestore()
+    await send(id,'register',{name:id})
+  }
+  const secret=await send('codehost','create',{color:'Mint',mining:'gradual'})
+  await send('codeplayer','join',{code:secret,color:'Gold'})
+  await assertFails(arrive(visitor,secret))
+  await send('codehost','start',{code:secret})
+  const privateBoard=fs.doc(db[visitor],'sparkRooms',secret)
+  assert.equal(await published(secret),undefined)
+  await assertFails(fs.getDoc(privateBoard))
+  await assertFails(arrive('codeplayer',secret))
+  await arrive(visitor,secret)
+  const observed=(await fs.getDoc(privateBoard)).data()
+  assert.deepEqual(observed.members,privateUsers)
+  assert.equal(observed.prior.Mint,0)
+  await assertFails(fs.updateDoc(privateBoard,{log:[],playedAt:fs.serverTimestamp()}))
+  await assertFails(fs.getDoc(channel(visitor,'players',secret)))
+  await assertFails(fs.getDoc(fs.doc(privateBoard,'rounds','0')))
+  await fs.deleteDoc(presence(visitor,secret))
+  await assertFails(fs.getDoc(privateBoard))
+  const updated=await published(publicCode)
+  assert.equal(Object.keys(updated.points).length,3)
+  assert.equal(updated.prior.Gold,0)
+  assert.equal(updated.finished,false)
+  // Simulate a pre-upgrade listing and ensure a member can backfill it without
+  // changing the last activity time.
+  await env.withSecurityRulesDisabled(async ctx=>{
+    const admin=ctx.firestore()
+    await fs.updateDoc(fs.doc(admin,'sparkRooms',publicCode),{prior:fs.deleteField()})
+    await fs.updateDoc(fs.doc(admin,'sparkPublic',publicCode),{points:fs.deleteField(),prior:fs.deleteField(),finished:fs.deleteField()})
+  })
+  await send(host,'scorecard',{code:publicCode,round:0})
+  assert.deepEqual(await published(publicCode),updated)
   await assertFails(fs.setDoc(presence(visitor),{seen:fs.Timestamp.now(),name:'extra'}))
   await arrive(visitor)
   assert.equal((await fs.getDoc(publicRoom)).data().log.length,1)
@@ -489,7 +526,7 @@ try {
   await arrive(third,publicSolo)
   const withBots=(await fs.getDoc(fs.doc(db[third],'sparkRooms',publicSolo))).data()
   assert.equal(replay(withBots).game.bots.size,2)
-  assert.equal(withBots.version,12)
+  assert.equal(withBots.version,13)
   assert.equal(withBots.mining,'gradual-hidden')
   const miningRef=fs.doc(db[visitor],'sparkRooms',publicSolo)
   await assertFails(fs.updateDoc(miningRef,{mining:'gradual'}))
@@ -503,11 +540,11 @@ try {
     await batch.commit()
     assert.equal(replay((await fs.getDoc(miningRef)).data()).game.turns,undefined)
   }
-  // New finite diamond games cannot address an eleventh row.
+  // New finite diamond games cannot address a thirteenth row.
   const limited=await fs.getDoc(miningRef)
   const tooFar=fs.writeBatch(db[visitor])
   tooFar.update(miningRef,{playedAt:fs.serverTimestamp(),log:[...limited.data().log,
-    {uid:visitor,rules:7,kind:'move',from:null,to:100}]})
+    {uid:visitor,rules:7,kind:'move',from:null,to:144}]})
   tooFar.update(summary(publicSolo),{playedAt:fs.serverTimestamp()})
   await assertFails(tooFar.commit())
   // Private data cannot be copied to the signed-in directory.

@@ -1246,6 +1246,10 @@ function watchRooms(current) {
         if (rooms.get(id)!==entry) return
       }
       setStandings(id,entry,previous)
+      if (doc.started && !doc.prior && (doc.publicRoster || doc.members.length>1) &&
+          !snap.metadata?.fromCache && !snap.metadata?.hasPendingWrites) {
+        cloudCommand({action:'scorecard',code:id,round:entry.room.round}).catch(err=>console.warn('Score update pending',err.code))
+      }
       if (code===id) showActive()
       else updateCards(id)
       scheduleTurn(id,entry)
@@ -1411,12 +1415,20 @@ function cardContents(entry) {
   let rows
   if (listing) {
     const players=Object.entries(room.picks??{})
+    function results(color) {
+      if (!room.started || !color) return {}
+      const points=room.points?.[color]
+      const prior=room.prior?.[color]
+      return {points:Number.isInteger(points)?points:'—',
+        total:Number.isInteger(prior)?prior+(room.finished && Number.isInteger(points)?points:0):'—'}
+    }
     rows=Array.from({length:room.capacity},(_,index)=>{
       if (index<room.seats) {
         const [id,color]=players[index]??[]
-        return cardRow({id,color,publicCard:true,anonymousSeat:!id,career:joinable})
+        return cardRow({id,color,publicCard:true,anonymousSeat:!id,career:joinable,...results(color)})
       }
-      return cardRow({open:!room.started,color:room.bots?.[index-room.seats]})
+      const color=room.bots?.[index-room.seats]
+      return cardRow({open:!room.started,color,...results(color)})
     })
   } else {
     const values=scores(game)
@@ -1637,16 +1649,13 @@ function home(landing=false) {
         <path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/>
       </svg> How to play</button>`
       :''}
-    <button id="new" class="primary"><span aria-hidden="true">＋</span> Create Room</button>
+    ${landing?'':'<button id="new" class="primary"><span aria-hidden="true">＋</span> Create Room</button>'}
     <div id="connection" hidden>Offline · Solo games only${offlineMode?'<button id="reconnect">Reconnect</button>':''}</div>
     <form class="field" id="join">
       <input aria-label="Room code" required inputmode="numeric" pattern="[0-9]{6}" maxlength="6" placeholder="Enter room code" autocomplete="off">
       <button aria-label="Join room" title="Join room">→</button>
     </form>
-    ${landing?`<button id="browse" class="primary">
-      <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-        <path d="M8 5h13M8 12h13M8 19h13M3 5h.1M3 12h.1M3 19h.1"/>
-      </svg> Playing Rooms</button>`:`<div class="rooms-heading">
+    ${landing?`<a id="browse" href="#/main">Playing Rooms</a>`:`<div class="rooms-heading">
       <h2 id="room-title">${roomFilters[roomFilter]}</h2>
       <div class="room-filter">
         <button id="room-filter" aria-label="Filter rooms" aria-expanded="false" aria-controls="filters">
@@ -1669,7 +1678,8 @@ function home(landing=false) {
       <button hidden id="load-more" aria-controls="rooms">Load 5 more</button>`}
   </section>`
   if ($('learn')) $('learn').onclick=showRules
-  if ($('browse')) $('browse').onclick=()=>{
+  if ($('browse')) $('browse').onclick=event=>{
+    event.preventDefault()
     history.pushState(null,'','#/main')
     home()
   }
@@ -1694,7 +1704,7 @@ function home(landing=false) {
   }
   networkControls()
   if ($('reconnect')) $('reconnect').onclick=()=>location.reload()
-  $('new').onclick=()=>configure()
+  if ($('new')) $('new').onclick=()=>configure()
   const input=$('join').querySelector('input')
   input.oninput=()=>input.value=input.value.replace(/\D/g,'')
   $('join').onsubmit=e=>{
@@ -1725,11 +1735,17 @@ function preview(invite,fromPublic=false) {
       }
       return
     }
+    if (doc?.started) return watchGame(invite)
     try {
       const options=available(doc)
       pick=configure(invite,order.filter(c=>options.includes(c)),pick?.value,doc)
     } catch { invalid() }
-  },invalid)
+  },err=>{
+    // Started rooms deny direct reads to outsiders. A viewer must first
+    // establish their own expiring presence, then subscribe read-only.
+    if (valid() && !busy && err.code==='permission-denied') watchGame(invite)
+    else invalid()
+  })
 }
 // The preview and live buttons use the very same cell centers and move graph.
 function boardView(settings,render) {
@@ -1914,7 +1930,7 @@ function wheel(me,points,winners,match=game,round=room.round+1,nameFor=playerNam
   const origin=seats.indexOf(me)
   const playing=!over && !paused(match)
   const displayRound=room.stage??round
-  const prior=round>1 && !watching ? roomTotals(rooms.get(code).history,round-1) : null
+  const prior=round>1 ? (watching?room.prior:roomTotals(rooms.get(code).history,round-1)) : null
   const rim=match===game?'wheel-rim':'example-rim'
   const angleFor=i=>Math.PI/2+(i-origin)*step
   return `<svg class="wheel" viewBox="-217 -115 434 230" aria-label="${over?'Review scores':'Turn order'}">
@@ -2021,9 +2037,9 @@ function restartVote(vote) {
 }
 
 function renderTotals() {
-  const history=rooms.get(code).history
-  const levels=levelsFor(game,history,room.round)
-  const totals=roomTotals(history,room.round)
+  const history=watching?null:rooms.get(code).history
+  const levels=watching?{}:levelsFor(game,history,room.round)
+  const totals=watching?room.prior:roomTotals(history,room.round)
   $('totals-note').textContent=room.stage?'Previous attempts':room.round===1?'Round 1 only.':'Rounds 1–'+room.round+' only.'
   $('ranking').innerHTML=cardSeats(game.seats,totals).map(color=>{
     const p=room.players.find(player=>player.color===color)
@@ -2103,7 +2119,8 @@ function boardCamera(view,initial) {
   }
   view.addEventListener('click',view.blockDragClick,true)
   view.classList.add('growing')
-  view.style.aspectRatio=initial.width+'/'+initial.height
+  const visibleHeight=game.target?initial.width:initial.height
+  view.style.aspectRatio=initial.width+'/'+visibleHeight
   return (state,me)=>{
     const previous=layout
     const oldLeft=left,oldTop=top,oldRight=right,oldBottom=bottom
@@ -2113,7 +2130,7 @@ function boardCamera(view,initial) {
     left=state.bounds.x0*layout.stride
     top=state.bounds.y0
     right=left+(layout.cols-initial.cols)*layout.stride
-    bottom=top+layout.rows-initial.rows
+    bottom=top+layout.height-visibleHeight
     if (!previous && !state.target) {
       x=(left+right)/2
       y=(top+bottom)/2
@@ -2124,7 +2141,7 @@ function boardCamera(view,initial) {
         !state.lastMove || (drag && discardClick)) return
     const cell=layout.cells[state.lastMove.to]
     const cx=left+cell.x-x,cy=top+cell.y-y
-    if (state.lastMove.color!==me && (cx<0 || cy<0 || cx>initial.width || cy>initial.height)) return
+    if (state.lastMove.color!==me && (cx<0 || cy<0 || cx>initial.width || cy>visibleHeight)) return
     glide(left<oldLeft?left:right>oldRight?right:x,top<oldTop?top:bottom>oldBottom?bottom:y)
   }
 }
@@ -2316,8 +2333,10 @@ function watchGame(id) {
   })
 }
 
-const powerLabel={again:'Play again',clean:'Clean box',shift:'Move token',shield:'Shield',
+const oldLabel={again:'Play again',clean:'Clean box',shift:'Move token',shield:'Shield',
   grow:'Expand board',block:'Block token',skip:'Lose a turn'}
+const newLabel={...oldLabel,again:'Add one more token',clean:'Clear two cells',block:'Block two tokens',skip:'Lose three turns'}
+const powerLabels=()=>game.diamondVersion>=13?newLabel:oldLabel
 const glow=power=>palette[diamondColors[power]]
 function diamond(power,hidden) {
   if (!power) return ''
@@ -2332,7 +2351,8 @@ function diamond(power,hidden) {
 // The saved round format determines the powers and legal destinations.
 function showDiamondHelp() {
   const old=game.diamondVersion<8
-  const titles={...powerLabel,shift:'Move one token',clean:'Clear one cell',block:'Block one token'}
+  const modern=game.diamondVersion>=13
+  const titles={...powerLabels(),shift:'Move one token',...(!modern?{clean:'Clear one cell',block:'Block one token'}:{})}
   const descriptions={
     skip:'Miss your next turn.',
     clean:'Clear any cell, including a stack.',
@@ -2344,8 +2364,17 @@ function showDiamondHelp() {
     block:'Stop one opposing single token from moving or enabling moves for two turns.',
     again:'Play one more move.'
   }
+  if (modern) Object.assign(descriptions,{
+    block:'Block two opposing single tokens for three turns each.',
+    shield:'Protect all your tokens from capture for three turns.',
+    skip:'Miss your next three turns.',
+    clean:'Clear two occupied cells, including stacks.',
+    shift:'Move a single token to an adjacent empty cell or onto a single of another color. A stack can only move to an adjacent empty cell.',
+    again:'Place one token on any empty cell.',
+    grow:'Add one row and one column on random sides, up to 12×12.'
+  })
   if ((game.diamondVersion>=11 && game.target) ||
-      (game.diamondVersion>=12 && (game.bounds?.cols??game.size)>=10)) delete descriptions.grow
+      (game.diamondVersion>=12 && (game.bounds?.cols??game.size)>=(modern?12:10))) delete descriptions.grow
   if (old) {
     delete descriptions.skip
     delete descriptions.grow
@@ -2472,7 +2501,7 @@ function showPower(power,move,earned) {
     const note=document.createElement('span')
     note.className='power-note '+power
     note.setAttribute('role','status')
-    note.textContent=t(powerLabel[power])+(move.unavailable?' · '+t('No targets'):'')
+    note.textContent=t(powerLabels()[power])+(move.unavailable?' · '+t('No targets'):'')
     note.dataset.coord=target.dataset.coord
     note.style.setProperty('--glow',glow(power))
     area.append(note)
@@ -2565,14 +2594,14 @@ function draw(animate=false,finishedNow=false,pendingPower=false) {
     $('open-chat').onclick=openChat
     $('diamond-info').onclick=showDiamondHelp
     $('show-totals').onclick=()=>{
-      if (watching || !room.round || game.over) return
+      if (!room.round || game.over || (watching && !room.prior)) return
       renderTotals()
       $('totals').showModal()
     }
   }
   $('diamond-info').hidden=over || !game.mining || game.mining.endsWith('-hidden')
   if ($('diamond-info').hidden) $('diamond-help').close()
-  $('show-totals').hidden=watching || room.round===0
+  $('show-totals').hidden=room.round===0 || (watching && !room.prior)
   $('show-totals').disabled=over
   if (!room.round || over) $('totals').close()
   else if ($('totals').open) renderTotals()
@@ -2580,7 +2609,7 @@ function draw(animate=false,finishedNow=false,pendingPower=false) {
   play.querySelector('.conditions').innerHTML=`<span>${goal(room.target)}</span>
     <span id="audience" hidden><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M1 12Q12 -3 23 12Q12 27 1 12Z"/><circle cx="12" cy="12" r="3.5"/></svg><span></span></span>
     <span>${captureRule(room.captureMode)}${directionRule(room)}</span>`
-  if (!watching && !stopAudience && rooms.get(code)?.doc.live) {
+  if (!watching && !stopAudience && (rooms.get(code)?.doc.live || (!isSolo(code) && room.players.length>1))) {
     stopAudience=followAudience(fs,db,code,uid,false,displayAudience,null,()=>displayAudience([]))
   }
   displayAudience(viewers)
@@ -2598,7 +2627,7 @@ function draw(animate=false,finishedNow=false,pendingPower=false) {
     const protectedToken=!over && cell.length===1 && game.shields?.has(top)
     const blocked=!over && (game.skips?.has(top) || game.blocks?.has(i))
     const eliminated=!over && game.eliminated.has(top)
-    const label=`${coordinate} ${top||(gem?'diamond':'empty')}${blocked?' '+t(game.skips.has(top)?'Lose a turn':'Block token'):''}${protectedToken?' '+t('Shield'):''}${cell.length===2?' full':''}${action}${last?' last move':''}`
+    const label=`${coordinate} ${top||(gem?'diamond':'empty')}${blocked?' '+t(game.skips.has(top)?powerLabels().skip:'Block token'):''}${protectedToken?' '+t('Shield'):''}${cell.length===2?' full':''}${action}${last?' last move':''}`
     return `<button ${position} data-coord="${coordinate}" class="cell ${state}${cell.length===2?' full':''}${eliminated?' eliminated':''}${blocked?' blocked':''}${protectedToken?' protected':''}" aria-label="${label}"
       ${source?`aria-pressed="${selected===i}"`:move?'':'disabled'}>${token(top)}${diamond(gem,game.mining?.endsWith('-hidden'))}</button>`
   })}
@@ -2611,7 +2640,8 @@ function draw(animate=false,finishedNow=false,pendingPower=false) {
   if (!hint.hidden) {
     const prompt=game.legacyDiamonds?'Choose an empty cell':
       game.diamondVersion===7?'Choose an adjacent token':'Choose an adjacent cell'
-    hint.textContent=selected!==null?prompt:powerLabel[game.power]
+    hint.textContent=selected!==null?prompt:game.powerLeft===1?
+      (game.power==='clean'?'Clear one cell':'Block one token'):powerLabels()[game.power]
   }
   play.querySelectorAll('.board button').forEach((btn,i)=>btn.onclick=()=>{
     if (watching || busy) return

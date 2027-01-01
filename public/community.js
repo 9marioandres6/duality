@@ -50,7 +50,7 @@ export function followAudience(fs,db,code,uid,watching,onCount,onBoard,onError) 
         stopBoard=fs.onSnapshot(ref,{includeMetadataChanges:true},snap=>{
           if (!valid() || snap.metadata.fromCache || snap.metadata.hasPendingWrites) return
           const doc=snap.data()
-          if (!doc?.live || !doc.started || !doc.isPublic || doc.members.includes(uid)) return fail()
+          if (!doc?.started || (doc.isPublic?!doc.live:doc.members.length<2) || doc.members.includes(uid)) return fail()
           onBoard(doc)
         },fail)
       }

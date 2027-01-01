@@ -183,6 +183,11 @@ service cloud.firestore {
     }
 
     // Directory reads are bounded and never grant access to a game log.
+    function scoreMap(s) {
+      return s is map && s.keys().hasOnly(['Violet','Coral','Mint','Gold','Blue','Pink','Lime'])
+        && s.get('Violet',0) is int && s.get('Coral',0) is int && s.get('Mint',0) is int
+        && s.get('Gold',0) is int && s.get('Blue',0) is int && s.get('Pink',0) is int && s.get('Lime',0) is int;
+    }
     function listing(code) {
       return /databases/$(database)/documents/sparkPublic/$(code);
     }
@@ -197,9 +202,12 @@ service cloud.firestore {
             && p.bots.hasOnly(['Violet','Coral','Mint','Gold','Blue','Pink','Lime']);
       }
       function matchesRoom(r,p) {
-        return r.get('isPublic',false) && p.playedAt == request.time
+        return r.get('isPublic',false) && (p.playedAt == request.time ||
+          (r.started && p.playedAt == r.playedAt && resource != null && resource.data.playedAt == p.playedAt))
           && p.keys().hasOnly(['capacity','shape','size','target','captureMode',
-            'diagonals','hidden','started','seats','playedAt','openAt','picks','round','bots','live','stage','diamonds'])
+            'diagonals','hidden','started','seats','playedAt','openAt','picks','round','bots','live','stage','diamonds','prior','points','finished'])
+          && (!p.keys().hasAny(['prior','points','finished']) || (r.started && r.publicRoster
+            && p.prior==r.prior && p.finished is bool && (!('points' in p) || scoreMap(p.points))))
           && (!('diamonds' in p) || (p.diamonds==true && 'mining' in r))
           && p.get('stage',0)==r.get('stage',0)
           && p.get('live',false)==r.get('live',false)
@@ -281,9 +289,10 @@ service cloud.firestore {
       function lobby(old,r) {
         let i = old.players.size();
         let changed = r.diff(old).affectedKeys();
-        return (me() == old.members[0] && changed.hasOnly(['started','version','playedAt','live','stage'])
+        return (me() == old.members[0] && changed.hasOnly(['started','version','playedAt','live','stage','prior'])
+              && (!('prior' in r) || scoreMap(r.prior))
               && (old.get('tournament',false) && old.members.size()==1 ? r.stage==1 : !('stage' in r))
-              && (!('live' in r) || (old.get('isPublic',false) && r.live==true)) && r.playedAt == request.time && r.started == true && r.version == ('mining' in r || r.get('stage',0) in [5,6,7,8] ? 12 : 6))
+              && (!('live' in r) || (old.get('isPublic',false) && r.live==true)) && r.playedAt == request.time && r.started == true && r.version == ('mining' in r || r.get('stage',0) in [5,6,7,8] ? 13 : 6))
           || (changed.hasOnly(['players','members','picks'])
             && validPicks(r) && r.picks.diff(old.picks).affectedKeys().hasOnly([me()])
             && !(me() in old.members) && i < old.capacity
@@ -306,11 +315,11 @@ service cloud.firestore {
         let infinite = r.get('expanding',false) || stage in [3,6,7];
         let mining = 'mining' in r || stage in [5,6,7,8];
         let size = infinite ? 10 : (stage in [8,9] ? 6 : r.get('size',8));
-        // Mint adds two rows and columns. A single recorded action can
-        // also trigger automatic end filling. Replay checks exact bounds.
-        let side = r.get('version',0)>=8 ? size+2*r.log.size()
-          : (infinite ? size+r.log.size() : size);
-        let count = mining && !infinite && r.get('version',0)>=12 && side>10 ? 100 : side*side;
+        // Older Mint rings added two lines per axis. Replay checks exact bounds.
+        let side = r.get('version',0)>=13 ? size+r.log.size() :
+          (r.get('version',0)>=8 ? size+2*r.log.size() : (infinite ? size+r.log.size() : size));
+        let cap = r.get('version',0)==12 ? 10 : 12;
+        let count = mining && !infinite && r.get('version',0)>=12 && side>cap ? cap*cap : side*side;
         let capture = event.get('capture','move');
         return event.keys().hasOnly(['uid','rules','kind','from','to','capture'])
           && (!infinite || r.log.size()>0 ||
@@ -347,7 +356,7 @@ service cloud.firestore {
         return r.round == old.get('round',0)+1
           && ('stage' in old ? (r.stage is int && r.stage<=9 && r.stage>=old.stage && r.stage<=old.stage+1)
             : !('stage' in r))
-          && linked(r) && r.version == ('mining' in r || r.get('stage',0) in [5,6,7,8] ? 12 : 6)
+          && linked(r) && r.version == ('mining' in r || r.get('stage',0) in [5,6,7,8] ? 13 : 6)
           && (old.get('version',0)<4 || old.log.size()>=old.get('capacity',3))
           && r.playedAt == request.time
           && r.log == [{'uid':me(),'kind':'back','rules':7}]
@@ -355,7 +364,8 @@ service cloud.firestore {
       }
       function play(old,r) {
         let changed=r.diff(old).affectedKeys();
-        return me() in old.members && changed.hasOnly(['log','round','names','version','playedAt','stage'])
+        return me() in old.members && changed.hasOnly(['log','round','names','version','playedAt','stage','prior'])
+          && (!changed.hasAny(['prior']) || ((!('prior' in old) || changed.hasAny(['round'])) && scoreMap(r.prior)))
           && (!changed.hasAny(['names']) || updateName(old,r))
           && (changed.hasAny(['round']) ? rematch(old,r) : (!changed.hasAny(['version','stage']) && append(old,r)));
       }
@@ -367,7 +377,7 @@ service cloud.firestore {
       // A viewer never joins members or changes a profile's active room.
       // Expiry covers a browser crash or a lost connection without a clean exit.
       function live(r) {
-        return r.get('live',false) && r.isPublic && r.started;
+        return r.get('started',false) && (r.get('isPublic',false) ? r.get('live',false) : r.members.size()>=2);
       }
       function present(id) {
         let path=/databases/$(database)/documents/sparkRooms/$(code)/viewers/$(id);
@@ -428,7 +438,10 @@ service cloud.firestore {
         allow delete: if canRemoveHexagon(get(room(code)).data);
       }
       function updateRoom(old,r) {
-        return r.members.size()>0 && (r.diff(old).affectedKeys().hasOnly(['names'])
+        let refresh = !('prior' in old) && 'prior' in r && r.diff(old).affectedKeys().hasOnly(['prior']);
+        return refresh ? (me() in old.members && old.started && scoreMap(r.prior)
+            && (!old.get('isPublic',false) || !old.get('publicRoster',false) || getAfter(listing(code)).data.prior==r.prior))
+          : r.members.size()>0 && (r.diff(old).affectedKeys().hasOnly(['names'])
           ? updateName(old,r)
           : (listed(r) && (started(old) ? play(old,r)
             : (me() in old.members && !(me() in r.members)

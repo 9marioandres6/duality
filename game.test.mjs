@@ -790,7 +790,7 @@ test('v7 replay: an unusable Move token reports no targets and hands off the tur
 })
 
 function seven() {
-  const g=enableMining(fixture(),'gradual',31)
+  const g=enableMining(fixture(),'gradual',31,12)
   g.board[0]=['A']
   g.board[7]=['B']
   g.board[63]=['C']
@@ -1039,7 +1039,7 @@ test('Mint wakes a trapped edge seat on square and honeycomb boards',()=>{
 
 test('Mint reserves at most two rings from 6×6, one from 8×8 and none from 10×10 or Points',()=>{
   for(const shape of ['square','honeycomb']) for(const [size,target,max] of [[6,0,2],[8,0,1],[10,0,0],[10,9,0]]) {
-    const g=enableMining(start(['A','B','C'],false,()=>.33,target,'move','basic',true,shape,size),'gradual',210)
+    const g=enableMining(start(['A','B','C'],false,()=>.33,target,'move','basic',true,shape,size),'gradual',210,12)
     for(let n=0;n<26;n++){
       const m=moves(g).find(m=>m.from===null && !g.diamonds.has(m.to))
       assert.ok(act(g,m.from,m.to))

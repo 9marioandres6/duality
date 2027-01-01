@@ -69,14 +69,15 @@ body:has(.landing) {
     radial-gradient(ellipse 255px 205px at center,#110528aa,transparent)
 }
 .landing {display:grid;grid-template-columns:minmax(0,1fr);gap:14px;width:min(100%,320px);min-width:0}
-.landing #learn,.landing #new,.landing #join,.landing #browse {
+.landing #learn,.landing #join {
   margin:0;min-height:58px;border-radius:18px;box-shadow:0 5px 24px #06011480,0 1px 0 #ffffff24 inset;
   backdrop-filter:blur(13px);-webkit-backdrop-filter:blur(13px)
 }
 .landing #learn {background:#f5efff;color:#281449;gap:10px;font-size:19px}
 .landing #learn:hover {background:white}
-.landing #new,.landing #browse {background:#301b59ed;color:#faf5ff;border:1px solid #d8bbffa6}
-.landing #new:hover,.landing #browse:hover {background:#493276}
+.landing #browse {justify-self:center;display:grid;place-items:center;min-height:44px;color:#f1e9ff;font-size:16px;
+  font-weight:550;text-underline-offset:4px;text-decoration-color:#dac8ffbf;text-shadow:0 1px 4px #100922,0 0 10px #100922}
+.landing #browse:hover {color:white;text-decoration-color:currentColor}
 .landing #join {background:#100922e8;border:1px solid #d0baff80;padding:6px 7px 6px 18px}
 .landing #join input::placeholder {color:#e1d9ee}
 .landing #join button {height:44px;width:44px;background:#c8adff;color:#201036}
@@ -142,8 +143,8 @@ legend {text-align:left;font-size:15px;font-weight:600;color:#d2cce6;margin-bott
 .square {display:grid;grid-template:repeat(var(--width),1fr)/repeat(var(--width),1fr);gap:var(--gap);padding:5px;
   border-radius:14px;background:var(--line-color);box-shadow:0 16px 50px #0003}
 .cell {display:block;position:relative;padding:0;min-width:0;min-height:0;border:none;border-radius:12%;background:var(--surface)}
-#position.growing {position:relative;overflow:clip;touch-action:none;user-select:none;-webkit-user-select:none}
-.growing .board {margin:0}
+#position.growing {position:relative;width:100%;min-height:0;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+.growing .board {position:absolute;inset:0 auto auto 0;margin:0}
 .growing .square,.ten-wide .square {grid-template-rows:repeat(var(--height),1fr);gap:0;padding:0;border-radius:0}
 .growing .square .cell,.ten-wide .square .cell {margin:calc(var(--gap) / 2)}
 .growing .cell:disabled,.growing .cell i {pointer-events:none}

@@ -141,7 +141,7 @@ export function replay(doc) {
     ? botLevels[Math.min(...players.map(p=>p.level??3))-1]
     : doc.botLevel??'basic'
   const expanding=doc.expanding===true && target>0
-  const room = {players,...(doc.stage?{stage:doc.stage}:{}), ...(doc.mining?{mining:doc.mining}:{}), expanding, target, captureMode, botLevel, diagonals, shape, size, capacity:capacity ?? roles.filter(r=>r!=='Off').length, hidden, revision:log.length, round}
+  const room = {players,...(doc.prior?{prior:doc.prior}:{}),...(doc.stage?{stage:doc.stage}:{}), ...(doc.mining?{mining:doc.mining}:{}), expanding, target, captureMode, botLevel, diagonals, shape, size, capacity:capacity ?? roles.filter(r=>r!=='Off').length, hidden, revision:log.length, round}
   if (roles ? players.length < humans.length : !doc.started) return {room,game:null}
 
   const random = stream(seed+round)
@@ -276,9 +276,16 @@ export function roomCards(rooms,limit,publicRooms=new Map(),filter='all') {
 
 // Only rooms created with public rosters share seat identities. Never
 // publish a game log, seed, result, or a member's private profile.
+function scoreFields(doc) {
+  if (!doc.started || !doc.publicRoster) return {}
+  const {game}=replay(doc)
+  const values=scores(game)
+  const points=Object.fromEntries(game.seats.map((c,i)=>[c,values[i]]))
+  return {...(game.hidden && !game.over?{}:{points}),prior:doc.prior??roomTotals([]),finished:!!finalScores(game)}
+}
 function publicSummary(room,playedAt) {
   const {capacity,shape,size,target,captureMode,diagonals,hidden,started}=room
-  return {capacity,shape,size,target,captureMode,diagonals,hidden,started,
+  return {capacity,shape,size,target,captureMode,diagonals,hidden,started,...scoreFields(room),
     seats:room.members.length,playedAt,...(room.mining?{diamonds:true}:{}),...(room.stage?{stage:room.stage}:{}),...(room.live?{live:true}:{}),
     ...(room.publicRoster?{picks:room.picks,round:room.round??0,
       bots:started?opponents(room.seed,Object.values(room.picks)).slice(0,capacity-room.members.length):[]}:{}),
@@ -498,6 +505,10 @@ export function commands(fs,db,uid,historyFor=()=>[]) {
         if (next.isPublic) tx.set(listing(),publicSummary(next,timestamp()))
       }
       function edit(update) {
+        if (!fs.local && (doc.isPublic || doc.members.length>1) && (update.started || doc.started) && !doc.prior && !update.prior) {
+          const history=historyFor(code)
+          if (history.length===round) update.prior=roomTotals(history)
+        }
         tx.update(ref,update)
         if (doc.isPublic) publish({...doc,...update})
       }
@@ -514,6 +525,17 @@ export function commands(fs,db,uid,historyFor=()=>[]) {
       const append=event=>edit({
         log:[...doc.log,{uid,rules:7,...event}],playedAt:timestamp()
       })
+      // Upgrade old cards once when a member has loaded the archived results.
+      // Keep the original ordering timestamp and keep the logs member-only.
+      if (action==='scorecard') {
+        if (!doc?.started || doc.prior || !doc.members.includes(uid) || round!==data.round) return
+        const history=historyFor(code)
+        if (history.length!==round) return
+        const prior=roomTotals(history)
+        tx.update(ref,{prior})
+        if (doc.isPublic) tx.set(listing(),publicSummary({...doc,prior},doc.playedAt))
+        return
+      }
       if (action==='start') {
         requireThat(doc && !doc.started && doc.members[0]===uid,'Only the host can start.')
         // Recheck membership inside this transaction. A concurrent join causes
@@ -674,7 +696,9 @@ export function commands(fs,db,uid,historyFor=()=>[]) {
         if (!fs.local) promote()
         const stage=nextStage(current)
         tx.set(archived(fs,db,code,round),{round,log:doc.log,version:doc.version??0,...(stage?{stage:doc.stage}:{})})
-        edit({...names,playedAt:timestamp(),version:doc.mining || stage>=5 && stage<=8?diamondVersion:6,
+        const prior={...(doc.prior??roomTotals(historyFor(code),round))}
+        for (const [color,points] of Object.entries(finalScores(current.game)??{})) prior[color]+=points
+        edit({...names,...(!fs.local?{prior}:{}),playedAt:timestamp(),version:doc.mining || stage>=5 && stage<=8?diamondVersion:6,
           ...(stage?{stage}:{}),round:round+1,log:[back]})
         tx.update(profile,{room:code,round:round+1})
       } else {

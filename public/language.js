@@ -1,6 +1,6 @@
 // Local dictionaries are available offline. Other languages use the browser's
 // on-device Translator API when supported. No content goes to a translation site.
-import {lines,lessons} from './phrases.js?v=43'
+import {lines,lessons} from './phrases.js?v=44'
 
 const codes='en es pt fr de it ru zh ja ko hi id'.split(' ')
 const extra='ar bg bn cs da el fa fi he hr hu kn lt mr ms nl no pl ro sk sl sv ta te th tr uk vi zh-Hant'.split(' ')

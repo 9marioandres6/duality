@@ -53,7 +53,7 @@ body:has(.landing) {
 #play:has(.landing) {position:relative;isolation:isolate;overflow:hidden;padding:78px 24px 90px}
 #play:has(.landing)::before {
   content:'';position:absolute;top:56%;left:50%;height:min(100%,198vw,1040px);aspect-ratio:941/1672;
-  transform:translate(-50%,-50%) rotate(-11deg) scale(1.2);background:url('landing.webp?v=43') center/contain no-repeat;
+  transform:translate(-50%,-50%) rotate(-11deg) scale(1.2);background:url('landing.webp?v=44') center/contain no-repeat;
   mask-image:linear-gradient(transparent,#000 6%,#000 94%,transparent),linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);
   mask-composite:intersect;z-index:-2;opacity:.84
 }
@@ -332,6 +332,10 @@ dialog:not([open]) {display:none}
     background:linear-gradient(115deg,transparent 20%,#ffffff60 37%,#fff 46%,#ffffff66 54%,transparent 73%);
     animation:glass-sweep .42s ease-in-out calc(var(--wait) + 500ms - var(--elapsed)) both
   }
+  /* The automatic end fill places one piece every 200 ms. */
+  .board .rapid .depart,.board .rapid .under,.board .rapid .arrive {animation-duration:80ms}
+  .board .rapid .arrive:only-child {animation-duration:160ms}
+  .board .rapid .arrive::after {animation:none}
   .slice[role=button] .sector,.slice[role=button] ~ .signs {transition:transform .16s ease-out}
 }
 .waiting,#result {

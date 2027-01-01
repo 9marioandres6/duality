@@ -1,16 +1,17 @@
-import {t,setupLanguage,countries,countryName,flag,deviceCountry} from './language.js?v=43'
-import {followAudience,postChat,chatBadge,isCommentOwner,submitComment} from './community.js?v=43'
-import {stageBoard,nextStage,initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=43'
-import {diamondColors, moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=43'
-import {setupAnalytics,observeRound,settings} from './analytics.js?v=43'
-import {personalities,levelsFor,startingLevel} from './bots.js?v=43'
-import {avatar} from './portraits.js?v=43'
-import {isSolo,openSoloStore} from './solo.js?v=43'
+import {t,setupLanguage,countries,countryName,flag,deviceCountry} from './language.js?v=44'
+import {followAudience,postChat,chatBadge,isCommentOwner,submitComment} from './community.js?v=44'
+import {stageBoard,nextStage,initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=44'
+import {diamondColors, moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=44'
+import {setupAnalytics,observeRound,settings} from './analytics.js?v=44'
+import {personalities,levelsFor,startingLevel} from './bots.js?v=44'
+import {avatar} from './portraits.js?v=44'
+import {isSolo,openSoloStore} from './solo.js?v=44'
+import {boardPlayback} from './playback.js?v=44'
 
 let track=()=>{}, acceptNotice=()=>{}
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('brand') && location.search!=='?v=43') location.replace('/?v=43')
+if (!$('brand') && location.search!=='?v=44') location.replace('/?v=44')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#3478fa', Pink:'#ffaddf', Lime:'#aff16a'}
 
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''
@@ -805,7 +806,7 @@ function phoneFullscreen() {
   document.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>{})
 }
 function roomHeader(inRoom) {
-  if (!inRoom) activeReveal=null
+  playback.reset()
   menu(false)
   $('more').hidden=inRoom
   $('fullscreen').hidden=!inRoom || !document.fullscreenEnabled
@@ -978,17 +979,10 @@ function scheduleTurn(id,entry) {
   const {room,game,doc}=entry
   clearTimeout(entry.timer)
   if (leaving?.code===id || !game || game.over || paused(game)) return
-  // A live pickup owns the first second. Only after its reveal can the
-  // power run, or the next bot start its own full second. A refreshed
-  // snapshot of the same turn shares the reveal rather than bypassing it.
-  if (entry.reveal && !entry.reveal.done) {
-    if (entry.waitingFor===entry.reveal) return
-    entry.waitingFor=entry.reveal
-    entry.reveal.ready.then(()=>{
-      if (rooms.get(id)===entry) scheduleTurn(id,entry)
-    })
-    return
-  }
+  // An open board owns all visible bot timing. Background rooms retain
+  // their normal scheduling without depending on a mounted board.
+  const live=id===code && !watching && (isSolo(id) || room.round===(profile.round??0))
+  if (live && !playback.isReady(entry)) return
   const me=room.players.find(p=>p.uid===uid)
   const forced=onlyMove(game)
   if (!automatic(game)) {
@@ -999,7 +993,7 @@ function scheduleTurn(id,entry) {
       if (rooms.get(id)!==entry || code!==id || leaving || (!isSolo(id) && offline())) return
       if (busy) return scheduleTurn(id,entry)
       send('move',{revision:room.revision,...forced})
-    },entry.beforePower && !entry.reveal?2000:1000)
+    },1000)
     return
   }
   if (!isSolo(id) && id!==profile.room && !game.auto.has(me?.color)) return
@@ -1015,7 +1009,7 @@ function scheduleTurn(id,entry) {
       if (isSolo(id) || id!==code || err instanceof RoomError) return
     }
     if (rooms.get(id)===entry) scheduleTurn(id,entry)
-  },botDelay(room.round,{forced,power:game.power,lastMove:game.lastMove,revealed:!!entry.reveal})+rank*400)
+  },(live?0:botDelay(room.round,{forced,power:game.power,lastMove:game.lastMove}))+rank*400)
 }
 
 const bell=`<svg class="bell" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1074,6 +1068,7 @@ function nextRoundLabel(button,requester) {
 
 let filling=null
 function cancelFill() {
+  filling?.cancel?.()
   clearTimeout(filling?.timer)
   filling=null
 }
@@ -1095,42 +1090,57 @@ function showFill(final) {
     displayPortraits()
     updateInvitation()
   }
-  filling.timer=setTimeout(next,game.lastMove?.bot && (game.lastMove.used || game.lastMove.bonus)?1000:200)
+  const powered=game.lastMove?.bot && (game.lastMove.used || game.lastMove.bonus)
+  filling.cancel=afterMotion(powered?1000:200,next)
 }
 
-// Public spectators and players see the same beat, even when an online
-// listener reports the same move twice. Never pause a manual player's pickup.
-let activeReveal
-function drawTurn(state,animate,finished) {
-  const move=(state.game.beforeFill??state.game).lastMove
-  const key=[code,room.round,room.restartAt,state.game.turns].join('/')
-  if (activeReveal && activeReveal.key!==key) activeReveal=null
-  if (activeReveal) {
-    state.reveal=activeReveal
-    if (!activeReveal.done) {
-      activeReveal.state=state
-      game=activeReveal.frame
-      return
-    }
-  } else if (animate && move?.bot && move.bonus) {
-    const frame=state.beforePower??state.game.beforeFill??state.game
-    game=frame
-    draw(true)
-    const reveal=activeReveal=state.reveal={key,frame,state}
-    reveal.ready=new Promise(resolve=>setTimeout(resolve,1000)).then(()=>{
-      reveal.done=true
-      if (activeReveal!==reveal || game!==frame) return
-      const latest=reveal.state.game
-      game=latest
-      if (!watching && finished && latest.beforeFill && latest.filled) showFill(latest)
-      if (latest!==frame) draw(false,finished && !filling)
-      showPower(move.bonus,move,true)
+// Wait for the actual token motion, including a Move capture's second
+// half. The glass glint, smoke and last-move marker may continue in parallel.
+// Paint before starting the delay, even on a device with a busy main thread.
+function afterMotion(ms,done) {
+  let frame,timer,cancelled=false
+  function start() {
+    if (cancelled) return
+    frame=requestAnimationFrame(()=>{
+      timer=setTimeout(()=>{frame=requestAnimationFrame(done)},ms)
     })
-    return
   }
-  if (!watching && finished && game.beforeFill && game.filled) showFill(game)
-  draw(animate,finished && !filling)
+  frame=requestAnimationFrame(()=>{
+    const board=play.querySelector('.board-area')
+    const motion=board?.getAnimations?.({subtree:true}).filter(a=>
+      ['token-in','token-out','clear-token'].includes(a.animationName))??[]
+    Promise.allSettled(motion.map(a=>a.finished)).then(start)
+  })
+  return ()=>{
+    cancelled=true
+    cancelAnimationFrame(frame)
+    clearTimeout(timer)
+  }
 }
+
+const playback=boardPlayback({
+  wait:afterMotion,
+  paint(state,position,animate,landing) {
+    const finished=game?.over===false && position.over && room.round===state.room.round
+    if (!game?.over || room.round!==state.room.round) reviewed=null
+    cancelFill()
+    room=state.room
+    game=position
+    selected=null
+    if (!watching) playRoute()
+    if (!landing && finished && game.beforeFill && game.filled) showFill(game)
+    draw(animate,finished && !filling)
+    displayPortraits()
+    if (!watching) {
+      if (rooms.get(code)?.requester) $('result')?.remove()
+      updateInvitation()
+    }
+  },
+  announce(move) {showPower(move.bonus,move,true)},
+  ready(entry) {
+    if (!watching && rooms.get(code)===entry) scheduleTurn(code,entry)
+  }
+})
 
 function showActive() {
   const entry=rooms.get(code)
@@ -1138,22 +1148,16 @@ function showActive() {
   if (!entry || entry.room.round<viewed || entry.history.length<viewed ||
       (entry.room.round>viewed && !entry.history[viewed])) return loading()
   const state=entry.history[viewed]?.state ?? entry
-  if (filling && filling.round===viewed && state.game?.over) return
-  cancelFill()
-  if (game===state.game && game) return
-  const animate=!!game && state.game?.turns>(game.turns??0)
-  // Only announce the transition we watched. Loading a saved result is silent.
-  const finishedNow=game?.over===false && state.game?.over && room.round===viewed
-  if (!game?.over || room.round!==viewed) reviewed=null
-  room=state.room
-  game=state.game
-  selected=null
-  playRoute()
-  if (!game) return lobby(entry.doc)
-  drawTurn(state,animate,finishedNow)
+  if (!state.game) {
+    playback.reset()
+    room=state.room
+    game=null
+    playRoute()
+    return lobby(entry.doc)
+  }
+  playback.update(state)
   if (quickStart && code!==quickStart.from) finishQuickStart()
-  displayPortraits()
-  if(entry.requester) $('result')?.remove()
+  if (entry.requester) $('result')?.remove()
   updateInvitation()
 }
 
@@ -2300,14 +2304,7 @@ function watchGame(id) {
   const valid=()=>current===session && watching && code===id
   stopAudience=followAudience(fs,db,id,uid,true,displayAudience,doc=>{
     if (!valid()) return
-    const next=replay(doc)
-    const finished=game && !game.over && next.game.over && room.round===next.room.round
-    const animate=!!game && next.game.turns>(game.turns??0)
-    if (room?.round!==next.room.round || !next.game.over) reviewed=null
-    room=next.room
-    game=next.game
-    drawTurn(next,animate,finished)
-    displayPortraits()
+    playback.update({...replay(doc),doc})
   },()=>{
     if (!valid()) return
     switchRoom(null)
@@ -2396,6 +2393,8 @@ function animateTokens(view,move) {
     if (now-start<1000) cue.style.setProperty('--cue-delay',(start-now)+'ms')
   }
   view.fades=fades
+  const rapid=game.filled>0 && (!!filling || game.over)
+  if (rapid) view.motions.clear()
   if (move && move.used!=='block') {
     const {from,to}=move
     const target=cells[to].dataset.coord
@@ -2417,6 +2416,7 @@ function animateTokens(view,move) {
     }
     const cell=view.querySelector(`[data-coord="${coord}"]`)
     if (!cell) continue
+    if (rapid) cell.classList.add('rapid')
     cell.style.setProperty('--elapsed',elapsed+'ms')
     if (fx.depart) {
       if (!cell.querySelector('i')) {
@@ -2430,6 +2430,7 @@ function animateTokens(view,move) {
     const piece=cell.querySelector('i')
     if (!piece) continue
     cell.style.setProperty('--wait',fx.wait+'ms')
+    if (rapid && fx.wait) cell.style.setProperty('--wait','80ms')
     piece.classList.add('arrive')
     if (fx.under && elapsed<fx.wait+380) {
       piece.insertAdjacentHTML('beforebegin',token(fx.under))
@@ -2513,9 +2514,10 @@ function draw(animate=false,finishedNow=false) {
   const me=watching?seats[0]:room.players.find(p=>p.uid===uid).color
   const points=scores(game)
   const auto=game.auto.has(me)
-  const {sources,destinations}=boardActions(!watching && !filling && seats[turn]===me && !auto?moves(game):[],selected)
+  const catchingUp=!watching && rooms.get(code)?.room.round===room.round && rooms.get(code).room.revision>room.revision
+  const {sources,destinations}=boardActions(!watching && !catchingUp && !filling && seats[turn]===me && !auto?moves(game):[],selected)
   const waiting=paused(game)
-  remindTurn(!over && !filling && !auto && !waiting && !watching && seats[turn]===me)
+  remindTurn(!over && !catchingUp && !filling && !auto && !waiting && !watching && seats[turn]===me)
   $('room-number').textContent=isSolo(code)?'/ Solo':'/ '+code
   const winners=winnerColors(game,points)
   // Keep the controls mounted while the board changes. A bot move can
@@ -2652,8 +2654,8 @@ function draw(animate=false,finishedNow=false) {
       <button id="auto" aria-label="Automatic play">${botIcon}</button>`
       $('restart').onclick=()=>send('restart',{revision:room.revision})
     }
-    $('restart').disabled=!!filling || waiting || game.away.size>0
-    $('auto').disabled=!!filling
+    $('restart').disabled=catchingUp || !!filling || waiting || game.away.size>0
+    $('auto').disabled=catchingUp || !!filling
     $('auto').setAttribute('aria-pressed',String(auto))
     $('auto').title=auto?'Take back control':'Let a bot play for you'
     $('auto').onclick=()=>send('auto',{enabled:!auto})

@@ -1,3 +1,4 @@
+import {boardPlayback} from './public/playback.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {roomDirectory,commands,replay,automatic,botDelay,nextStage,defaultName,guestName,cardSeats,roomCards,roomTotals,standings,finalScores,readRound,rematchRequester,retiredHexagon,removeRetiredRoom} from './public/spark.js'
@@ -766,4 +767,99 @@ test('public room cards report diamonds in both modes without publishing the pow
     assert.equal(card.seed,undefined)
     await send(a,'leave',{code:id})
   }
+})
+
+// A real round-five pickup. Replace the omitted controls with the same
+// effective seat settings. One board update can contain the entire sequence.
+function diamondState(n) {
+  const log=[{uid:'host',rules:7,kind:'back'},{uid:'host',rules:7,kind:'auto',enabled:true}]
+  const moves=[57,21,62,23,50,12,54,31,58,29,50,53,22,51]
+  for (const [i,to] of moves.slice(0,n).entries()) {
+    log.push({uid:'host',rules:7,kind:'bot',from:null,to,...(i===10?{capture:'clean'}:{})})
+  }
+  const doc={capacity:4,hidden:false,target:0,captureMode:'add',botLevel:'basic',botVersion:1,
+    shape:'square',size:8,diagonals:true,seed:9,players:[{uid:'host',name:'abc',level:1}],
+    members:['host'],log,picks:{host:'Mint'},mining:'gradual',round:4,version:11,started:true}
+  return {...replay(doc),doc}
+}
+
+function playbackTest() {
+  let alarm
+  const events=[]
+  const board=boardPlayback({
+    paint:(_,g)=>events.push(g.lastMove?.to),
+    announce:move=>events.push(move.bonus),
+    wait(ms,done) {
+      assert.equal(alarm,undefined,'there must be only one clock')
+      alarm={ms,done}
+      return ()=>{alarm=undefined}
+    },
+    ready:entry=>assert.ok(board.isReady(entry))
+  })
+  function tick(ms) {
+    assert.equal(alarm?.ms,ms)
+    const {done}=alarm
+    alarm=undefined
+    done()
+  }
+  return {board,events,tick,sleeping:()=>!!alarm}
+}
+
+test('a five-move burst respects the two diamond pauses before restoring round speed',()=>{
+  const {board,events,tick}=playbackTest()
+  board.update(diamondState(9))
+  const final=diamondState(14)
+  board.update(final)
+  assert.deepEqual(events,[58])
+  tick(400)
+  assert.deepEqual(events,[58,29])
+  board.update(diamondState(10)) // a stale snapshot
+  board.update({...final})       // a duplicate
+  assert.deepEqual(events,[58,29])
+  tick(1000)
+  assert.deepEqual(events,[58,29,'clean',50])
+  tick(1000)
+  assert.deepEqual(events,[58,29,'clean',50,53])
+  tick(400)
+  tick(400)
+  assert.deepEqual(events,[58,29,'clean',50,53,22,51])
+})
+
+test('a local bot cannot schedule its power or its successor before the display releases it',()=>{
+  const {board,events,tick,sleeping}=playbackTest()
+  board.update(diamondState(9))
+  tick(400)
+  const landing=diamondState(10)
+  board.update(landing)
+  assert.equal(board.isReady(landing),false)
+  tick(1000)
+  assert.equal(board.isReady(landing),true)
+  assert.deepEqual(events,[58,29,'clean'])
+  const applied=diamondState(11)
+  board.update(applied)
+  assert.equal(board.isReady(applied),false)
+  tick(1000)
+  assert.equal(board.isReady(applied),true)
+  board.update(diamondState(12))
+  board.reset()
+  assert.equal(sleeping(),false)
+  assert.equal(board.isReady(applied),false)
+})
+
+test('passive powers reveal between two waits and revisiting a room skips historical animations',()=>{
+  const {board,events,tick}=playbackTest()
+  board.update(diamondState(9))
+  tick(400)
+  const pickup=diamondState(10)
+  pickup.beforePower=pickup.game
+  pickup.game={...pickup.game,power:undefined,lastMove:{...pickup.game.lastMove,bonus:'shield'}}
+  board.update(pickup)
+  board.update({...pickup})
+  assert.deepEqual(events,[58,29])
+  tick(1000)
+  assert.deepEqual(events,[58,29,29,'shield'])
+  tick(1000)
+  board.reset()
+  board.update(diamondState(14))
+  assert.deepEqual(events,[58,29,29,'shield',51])
 })

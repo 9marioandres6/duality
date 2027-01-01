@@ -78,7 +78,7 @@ test('local and online rooms are sorted together by activity',()=>{
 
 test('all versioned shell assets are available to the offline worker',async()=>{
   const worker=await readFile('public/sw.js','utf8')
-  const sources=await Promise.all(['index.html','app.js','solo.js','spark.js','style.css','language.js'].map(path=>readFile('public/'+path,'utf8')))
+  const sources=await Promise.all(['index.html','app.js','playback.js','solo.js','spark.js','style.css','language.js'].map(path=>readFile('public/'+path,'utf8')))
   const version=worker.match(/\?v=(\d+)/)[1]
   for (const [,file,release] of sources.join('\n').matchAll(/([\w.]+)\?v=(\d+)/g)) {
     assert.ok(worker.includes("'"+file+"'"),file)

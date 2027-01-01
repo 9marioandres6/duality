@@ -1,5 +1,5 @@
-import {chooseBot,observeMove,levelsFor} from './bots.js?v=42'
-import {start, enableMining, miningModes, colors, captureModes, botLevels, trainedLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=42'
+import {chooseBot,observeMove,levelsFor} from './bots.js?v=43'
+import {start, enableMining, miningModes, colors, captureModes, botLevels, trainedLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=43'
 
 export const roomDefaults={shape:'square',capacity:3,captureMode:'add',botLevel:'basic',diagonals:true}
 export const targets=[6,9,12,15]
@@ -190,6 +190,9 @@ export function replay(doc) {
     if (game.board.every(cell=>cell.length)) game.over=true
     if (!game.over) selectTurn(game)
   }
+  // A reconnect or a control event can follow the last physical move.
+  let lastAction=log.length-1
+  while (lastAction>=index && !['bot','move'].includes(log[lastAction].kind)) lastAction--
   for (;index<log.length;index++) {
     const event=log[index]
     if (event.rules>=6) upgrade()
@@ -224,7 +227,7 @@ export function replay(doc) {
     else if (bot || (event.kind==='move' && color===turn && !automatic(game))) {
       const before=game.turn
       // A transient frame for the last bot landing, never written to Firebase.
-      const onPassive=bot && index===log.length-1 ? frame=>{beforePower=frame}:undefined
+      const onPassive=bot && index===lastAction ? frame=>{frame.lastMove.bot=true;beforePower=frame}:undefined
       if (act(game,event.from,event.to,{capture:event.capture,autoFinish:false,onPassive}) && doc.botVersion) {
         if (bot && (game.lastMove.bonus || game.lastMove.used)) game.lastMove.bot=true
         if (event.capture!=='clean' && event.capture!=='shift' && event.capture!=='block') observeMove(game,game.lastMove,before)
@@ -273,7 +276,7 @@ export function roomCards(rooms,limit,publicRooms=new Map(),filter='all') {
 function publicSummary(room,playedAt) {
   const {capacity,shape,size,target,captureMode,diagonals,hidden,started}=room
   return {capacity,shape,size,target,captureMode,diagonals,hidden,started,
-    seats:room.members.length,playedAt,...(room.stage?{stage:room.stage}:{}),...(room.live?{live:true}:{}),
+    seats:room.members.length,playedAt,...(room.mining?{diamonds:true}:{}),...(room.stage?{stage:room.stage}:{}),...(room.live?{live:true}:{}),
     ...(room.publicRoster?{picks:room.picks,round:room.round??0,
       bots:started?opponents(room.seed,Object.values(room.picks)).slice(0,capacity-room.members.length):[]}:{}),
     ...(!started && room.members.length<capacity?{openAt:playedAt}:{})}
@@ -365,11 +368,11 @@ export function readRound(doc,saved) {
 }
 
 // Firestore stores the first round as zero.
-export function botDelay(round,{forced,power,lastMove}={}) {
+export function botDelay(round,{forced,power,lastMove,revealed=false}={}) {
   // Active powers are separate moves. Passive powers take effect visually
   // one second after landing, then the following bot waits another second.
-  if (power) return 1000
-  if (lastMove?.bonus && lastMove.bot) return 2000
+  if (power) return revealed?0:1000
+  if (lastMove?.bonus && lastMove.bot) return revealed?1000:2000
   if (forced || (lastMove?.used && lastMove.bot)) return 1000
   return [1000,800,600][round] ?? 400
 }
@@ -416,15 +419,24 @@ export function commands(fs,db,uid,historyFor=()=>[]) {
     return fs.runTransaction(db,async tx=>{
       if (action==='details') {
         const {country,about,birthdate}=data
-        requireThat(typeof country==='string' && /^([A-Z]{2})?$/.test(country) &&
-          typeof about==='string' && about.length<=400,'Check your profile details.')
-        requireThat(birthdate==='' || (typeof birthdate==='string' && /^\d{4}-\d{2}-\d{2}$/.test(birthdate) &&
-          Number.isFinite(Date.parse(birthdate)) && new Date(birthdate).toISOString().slice(0,10)===birthdate &&
-          birthdate>='1900-01-01' && Date.parse(birthdate)<=Date.now()),'Check your birthdate.')
+        const changes={}
+        if (country!==undefined) {
+          requireThat(typeof country==='string' && /^([A-Z]{2})?$/.test(country),'Check your profile details.')
+          changes.country=country
+        }
+        if (about!==undefined) {
+          requireThat(typeof about==='string' && about.length<=400,'Check your profile details.')
+          changes.about=about.trim()
+        }
         const person=(await tx.get(profile)).data()
-        if (person.birthdate!==birthdate) tx.update(profile,{birthdate})
-        tx.set(fs.doc(db,'sparkAvatars',uid),{country,about:about.trim(),name:person.name,
-          totalScore:person.performance.totalScore},{merge:true})
+        if (birthdate!==undefined) {
+          requireThat(birthdate==='' || (typeof birthdate==='string' && /^\d{4}-\d{2}-\d{2}$/.test(birthdate) &&
+            Number.isFinite(Date.parse(birthdate)) && new Date(birthdate).toISOString().slice(0,10)===birthdate &&
+            birthdate>='1900-01-01' && Date.parse(birthdate)<=Date.now()),'Check your birthdate.')
+          if (person.birthdate!==birthdate) tx.update(profile,{birthdate})
+        }
+        if (Object.keys(changes).length) tx.set(fs.doc(db,'sparkAvatars',uid),{...changes,
+          name:person.name,totalScore:person.performance.totalScore},{merge:true})
         return
       }
       if (action==='photo') {

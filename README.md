@@ -136,9 +136,9 @@ including on later sign-ins. Use Google photo restores the Google picture.
 
 Room cards and lobbies show an avatar and color badge. A person icon is the
 fallback for humans. Each bot has its own vector portrait. Uploads are cropped to a
-128 × 128 JPEG in the browser. Players can save country and About me alongside the name, career score and
+128 × 128 JPEG in the browser. Country, birthdate and About me autosave after edits. Public details appear alongside the name, career score and
 photo in `sparkAvatars`. Tapping a human avatar on a public card opens their
-public profile. Country defaults to the browser locale region when available.
+public profile. Country defaults to the browser locale region when available. Editing the birthdate alone never publishes that suggestion.
 Birthdate is stored only in the owner's private `sparkProfiles` document. Only the owner can update it. Listing avatars is blocked
 and private profile documents remain owner-only. No Cloud Storage is required.
 
@@ -246,9 +246,9 @@ score advances one level, capped at nine. Otherwise Play again repeats the
 same level. Attempt numbers still drive archives, seeds and bot adaptation.
 `stageBoard` applies the level settings during replay and to public summaries.
 
-On supported browsers, tap Fullscreen in the room header. Installing Duality
+On phones the entry tap requests fullscreen where supported. The header also has a manual fullscreen toggle. Installing Duality
 on the home screen also allows it to run in a standalone window. While waiting
-for the local human to move, tokens shake for 500 ms every ten seconds unless
+for the local human to move, tokens shake in individual random directions for 500 ms every ten seconds unless
 reduced motion is enabled, a dialog is open or the tab is hidden.
 
 ### Diamonds
@@ -280,7 +280,7 @@ retain their original rules. New diamond rounds and rematches use version 11.
 Extra actions share a turn. A skipped turn advances timers. Automatic
 filling clears all diamonds before the first automatic token and stops further drops. The announcement stays anchored to
 the cell for a two-second rise and one-second fade. Human players can act
-immediately. Bots apply a power after one second. If a bot moves next, it waits another second. Visible games include a diamond guide in the action bar.
+immediately. Bots apply a power after one second. If a bot moves next, it waits another second. Visible games include a diamond guide in the action bar until play ends. Public room summaries share a Diamonds indicator without disclosing individual powers.
 Powers visible is checked by default when Diamonds is enabled. The last
 move marker starts fading in after one second without another move. The
 marker, new move dots and new diamonds each fade in over one second.

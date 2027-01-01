@@ -1,16 +1,16 @@
-import {t,setupLanguage,countries,countryName,flag,deviceCountry} from './language.js?v=42'
-import {followAudience,postChat,chatBadge,isCommentOwner,submitComment} from './community.js?v=42'
-import {stageBoard,nextStage,initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=42'
-import {diamondColors, moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=42'
-import {setupAnalytics,observeRound,settings} from './analytics.js?v=42'
-import {personalities,levelsFor,startingLevel} from './bots.js?v=42'
-import {avatar} from './portraits.js?v=42'
-import {isSolo,openSoloStore} from './solo.js?v=42'
+import {t,setupLanguage,countries,countryName,flag,deviceCountry} from './language.js?v=43'
+import {followAudience,postChat,chatBadge,isCommentOwner,submitComment} from './community.js?v=43'
+import {stageBoard,nextStage,initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=43'
+import {diamondColors, moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=43'
+import {setupAnalytics,observeRound,settings} from './analytics.js?v=43'
+import {personalities,levelsFor,startingLevel} from './bots.js?v=43'
+import {avatar} from './portraits.js?v=43'
+import {isSolo,openSoloStore} from './solo.js?v=43'
 
 let track=()=>{}, acceptNotice=()=>{}
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('brand') && location.search!=='?v=42') location.replace('/?v=42')
+if (!$('brand') && location.search!=='?v=43') location.replace('/?v=43')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#3478fa', Pink:'#ffaddf', Lime:'#aff16a'}
 
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''
@@ -118,8 +118,8 @@ function watchPhoto(id) {
     entry.country=data?.country
     entry.about=data?.about
     if ($('public-profile').open && $('public-profile').dataset.player===id) renderPublicProfile(id)
-    if (id===uid && $('profile').open && $('details').dataset.waiting && !snap.metadata?.fromCache) fillDetails()
     entry.loaded=!snap.metadata?.fromCache
+    if (id===uid && $('profile').open && $('details').dataset.waiting && entry.loaded) fillDetails()
     if(id===uid) syncOwnCard()
     if(id===uid && data?.photo===undefined && googlePicture && !entry.initializing) {
       entry.initializing=true
@@ -578,35 +578,64 @@ $('account').onclick=()=>{
   $('name-error').textContent=$('name-status').textContent=''
   pageDialog('profile')
 }
+// Only save fields the player edits. In particular, a private birthdate
+// change must never publish a country inferred from browser settings.
+let pendingDetails={},savingDetails,detailsTimer
 function fillDetails() {
   const data=portraits.get(uid)
-  const region=data?.country??deviceCountry(navigator.languages??[navigator.language])
+  const draft={...savingDetails,...pendingDetails}
+  const region=draft.country??data?.country??deviceCountry(navigator.languages??[navigator.language])
   const names=new Map(countries.map(code=>[code,countryName(code)]))
   const sorted=[...countries].sort((a,b)=>names.get(a).localeCompare(names.get(b),document.documentElement.lang))
   $('country').replaceChildren(new Option('—',''),...sorted.map(id=>new Option(names.get(id)+' '+flag(id),id)))
   $('country').value=region
   $('birthdate').max=new Date().toISOString().slice(0,10)
-  $('birthdate').value=profile.birthdate??''
-  $('about').value=data?.about??''
+  $('birthdate').value=draft.birthdate??profile.birthdate??''
+  $('about').value=draft.about??data?.about??''
   $('details-status').textContent=''
   $('details').dataset.waiting=data?.loaded?'':'yes'
-  $('save-details').disabled=!data?.loaded || offline()
+  for (const field of $('details').elements) field.disabled=!data?.loaded || offline()
 }
-$('details').onsubmit=async event=>{
-  event.preventDefault()
+async function saveDetails() {
+  clearTimeout(detailsTimer)
+  if (savingDetails || !Object.keys(pendingDetails).length) return
   const current=session
-  $('save-details').disabled=true
+  const patch=savingDetails=pendingDetails
+  pendingDetails={}
   $('details-status').textContent=t('Saving…')
+  let failed=false
   try {
-    await sendCommand({action:'details',country:$('country').value,
-      about:$('about').value,birthdate:$('birthdate').value})
+    await sendCommand({action:'details',...patch})
     if (current===session) $('details-status').textContent=t('Saved')
   } catch(err) {
-    if (current===session) $('details-status').textContent=err instanceof RoomError?err.message:'Could not save. Try again.'
+    if (current!==session) return
+    failed=true
+    pendingDetails={...patch,...pendingDetails}
+    const message=err instanceof RoomError?err.message:'Could not save. Try again.'
+    $('details-status').textContent=message
+    if (!$('profile').open) notice(message)
   } finally {
-    if (current===session) $('save-details').disabled=false
+    if (current===session) {
+      savingDetails=null
+      if (!failed) saveDetails()
+    }
   }
 }
+$('details').oninput=({target})=>{
+  if (!target.validity.valid) {
+    delete pendingDetails[target.id]
+    $('details-status').textContent=target.validationMessage
+    return
+  }
+  pendingDetails[target.id]=target.value
+  clearTimeout(detailsTimer)
+  $('details-status').textContent=''
+  detailsTimer=setTimeout(saveDetails,650)
+}
+$('details').addEventListener('focusout',saveDetails)
+$('details').onsubmit=event=>{event.preventDefault();saveDetails()}
+$('profile').addEventListener('close',saveDetails)
+document.addEventListener('visibilitychange',()=>{if(document.hidden) saveDetails()})
 
 function renderPublicProfile(id) {
   const entry=portraits.get(id)
@@ -677,6 +706,9 @@ function disconnect() {
   clearTimeout(loadTimer)
   clearTimeout(nameTimer)
   savingName=false
+  clearTimeout(detailsTimer)
+  pendingDetails={}
+  savingDetails=null
   session++
   for (const entry of portraits.values()) entry.stop()
   portraits.clear()
@@ -739,9 +771,9 @@ function receiveSolo(saved,observe=false) {
   if (observe) observeRound(previous,entry,true,track)
   clearTimeout(previous?.timer)
   rooms.set(id,entry)
-  scheduleTurn(id,entry)
   if (id===code) showActive()
   else updateCards(id)
+  scheduleTurn(id,entry)
   if (entry.game.over) syncSolo()
   if (receivedRooms && (!previous || entry.game.over)) updatePoints()
 }
@@ -763,7 +795,17 @@ async function loadSolo(current) {
   }
 }
 
+// Request while the entry tap still has browser activation, before
+// waiting for an online lobby or a local save. The manual toggle remains
+// available if the browser declines the request.
+function phoneFullscreen() {
+  const phone=navigator.userAgentData?.mobile || /iPhone|iPod|Android.*Mobile|Windows Phone/i.test(navigator.userAgent)
+  if (!phone || !document.fullscreenEnabled || document.fullscreenElement ||
+      navigator.userActivation?.isActive===false || matchMedia('(display-mode: standalone)').matches) return
+  document.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>{})
+}
 function roomHeader(inRoom) {
+  if (!inRoom) activeReveal=null
   menu(false)
   $('more').hidden=inRoom
   $('fullscreen').hidden=!inRoom || !document.fullscreenEnabled
@@ -846,6 +888,8 @@ async function send(action,params={}) {
   if (busy || leaving) return
   const current=session
   const from=code
+  const entering=!code && ['quick','create','join','open','rejoin','view','back'].includes(action)
+  if (entering) phoneFullscreen()
   const firstEntry=!agreed && ['quick','create','join'].includes(action)
   if (firstEntry) acceptNotice()
   try {
@@ -861,6 +905,7 @@ async function send(action,params={}) {
     return true
   } catch(err) {
     if (current===session && from===code) {
+      if (entering) roomHeader(false)
       if (action==='join' && params.publicOnly && (err instanceof RoomError || err.code==='permission-denied')) {
         home()
         notice(err instanceof RoomError?err.message:'This room is no longer open to join.')
@@ -933,6 +978,17 @@ function scheduleTurn(id,entry) {
   const {room,game,doc}=entry
   clearTimeout(entry.timer)
   if (leaving?.code===id || !game || game.over || paused(game)) return
+  // A live pickup owns the first second. Only after its reveal can the
+  // power run, or the next bot start its own full second. A refreshed
+  // snapshot of the same turn shares the reveal rather than bypassing it.
+  if (entry.reveal && !entry.reveal.done) {
+    if (entry.waitingFor===entry.reveal) return
+    entry.waitingFor=entry.reveal
+    entry.reveal.ready.then(()=>{
+      if (rooms.get(id)===entry) scheduleTurn(id,entry)
+    })
+    return
+  }
   const me=room.players.find(p=>p.uid===uid)
   const forced=onlyMove(game)
   if (!automatic(game)) {
@@ -943,7 +999,7 @@ function scheduleTurn(id,entry) {
       if (rooms.get(id)!==entry || code!==id || leaving || (!isSolo(id) && offline())) return
       if (busy) return scheduleTurn(id,entry)
       send('move',{revision:room.revision,...forced})
-    },entry.beforePower?2000:1000)
+    },entry.beforePower && !entry.reveal?2000:1000)
     return
   }
   if (!isSolo(id) && id!==profile.room && !game.auto.has(me?.color)) return
@@ -959,7 +1015,7 @@ function scheduleTurn(id,entry) {
       if (isSolo(id) || id!==code || err instanceof RoomError) return
     }
     if (rooms.get(id)===entry) scheduleTurn(id,entry)
-  },botDelay(room.round,{forced,power:game.power,lastMove:game.lastMove})+rank*400)
+  },botDelay(room.round,{forced,power:game.power,lastMove:game.lastMove,revealed:!!entry.reveal})+rank*400)
 }
 
 const bell=`<svg class="bell" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1039,20 +1095,37 @@ function showFill(final) {
     displayPortraits()
     updateInvitation()
   }
-  filling.timer=setTimeout(next,200)
+  filling.timer=setTimeout(next,game.lastMove?.bot && (game.lastMove.used || game.lastMove.bonus)?1000:200)
 }
 
-// Show a passive bot pickup for one second before revealing its effect.
-// Replay stays atomic and later moves supersede the transient frame.
+// Public spectators and players see the same beat, even when an online
+// listener reports the same move twice. Never pause a manual player's pickup.
+let activeReveal
 function drawTurn(state,animate,finished) {
-  if (animate && state.beforePower) {
-    const preview=game=state.beforePower
+  const move=(state.game.beforeFill??state.game).lastMove
+  const key=[code,room.round,room.restartAt,state.game.turns].join('/')
+  if (activeReveal && activeReveal.key!==key) activeReveal=null
+  if (activeReveal) {
+    state.reveal=activeReveal
+    if (!activeReveal.done) {
+      activeReveal.state=state
+      game=activeReveal.frame
+      return
+    }
+  } else if (animate && move?.bot && move.bonus) {
+    const frame=state.beforePower??state.game.beforeFill??state.game
+    game=frame
     draw(true)
-    setTimeout(()=>{
-      if (game!==preview) return
-      game=state.game
-      drawTurn(state,false,finished)
-    },1000)
+    const reveal=activeReveal=state.reveal={key,frame,state}
+    reveal.ready=new Promise(resolve=>setTimeout(resolve,1000)).then(()=>{
+      reveal.done=true
+      if (activeReveal!==reveal || game!==frame) return
+      const latest=reveal.state.game
+      game=latest
+      if (!watching && finished && latest.beforeFill && latest.filled) showFill(latest)
+      if (latest!==frame) draw(false,finished && !filling)
+      showPower(move.bonus,move,true)
+    })
     return
   }
   if (!watching && finished && game.beforeFill && game.filled) showFill(game)
@@ -1346,7 +1419,6 @@ function cardContents(entry) {
         points:hide?'—':values[game.seats.indexOf(color)],total:totals[color]})
     })
   }
-  const bots=listing?room.started && room.capacity>room.seats:game.bots.size
   const round=room.stage?'Level '+room.stage:room.started && room.round==null?'Round':'Round '+((room.round??0)+1)
   return `<span class="card-table${joinable?' unstarted':''}">
     <span class="score-row headings"><span>Player</span>${joinable?'':`<span>${round}</span><span>Total</span>`}</span>
@@ -1359,7 +1431,7 @@ function cardContents(entry) {
     </span>
     <span>${room.target?goal(room.target):'Full Board'}</span>
     <span>${room.captureMode==='choose'?'Move or Add':captureInfo[room.captureMode].label}</span>
-    ${bots?'<span>Adaptive bots</span>':''}
+    ${room.mining || room.diamonds?'<span>Diamonds</span>':''}
   </span>`
 }
 
@@ -1490,6 +1562,8 @@ function networkControls() {
 }
 window.addEventListener('offline',networkControls)
 window.addEventListener('online',()=>{
+  if ($('profile').open && profile) fillDetails()
+  saveDetails()
   if ($('comments').open && !inbox && !posting) openComments()
   networkControls()
   syncOwnCard()
@@ -1736,8 +1810,8 @@ function configure(invite,options,previous,settings) {
           <button type="button" id="win-info" aria-label="Explain win conditions" aria-haspopup="dialog" aria-controls="win-help">?</button>
         </legend>
           <div class="counts win">
-            ${targets.map(n=>`<label><input type="radio" name="target" value="${n}"><span>${n} <small>points</small></span></label>`).join('')}
             <label><input type="radio" name="target" value="0" checked><span class="full-choice">Full Board</span></label>
+            ${targets.map(n=>`<label><input type="radio" name="target" value="${n}"><span>${n} <small>points</small></span></label>`).join('')}
           </div>
         </fieldset>
         <fieldset><legend>Board shape</legend>
@@ -2217,6 +2291,7 @@ function watchGame(id) {
   stopPreview=null
   stopPublic()
   code=id
+  phoneFullscreen()
   roomHeader(true)
   watching=true
   playRoute()
@@ -2426,8 +2501,9 @@ function remindTurn(active) {
   reminderTimer=setInterval(()=>{
     if (document.hidden || document.querySelector('dialog[open]') || matchMedia('(prefers-reduced-motion: reduce)').matches) return
     for (const piece of document.querySelectorAll('#position .cell i')) {
-      piece.animate([{transform:'translateX(0)'},{transform:'translateX(-1.6px)'},
-        {transform:'translateX(1.6px)'},{transform:'translateX(0)'}],{duration:125,iterations:4})
+      const angle=Math.random()*Math.PI*2
+      const dx=1.6*Math.cos(angle),dy=1.6*Math.sin(angle)
+      piece.animate([0,-1,1,0].map(k=>({translate:`${k*dx}px ${k*dy}px`})),{duration:125,iterations:4})
     }
   },10000)
 }
@@ -2486,7 +2562,7 @@ function draw(animate=false,finishedNow=false) {
       $('totals').showModal()
     }
   }
-  $('diamond-info').hidden=!game.mining || game.mining.endsWith('-hidden')
+  $('diamond-info').hidden=over || !game.mining || game.mining.endsWith('-hidden')
   if ($('diamond-info').hidden) $('diamond-help').close()
   $('show-totals').hidden=watching || room.round===0
   $('show-totals').disabled=over
@@ -2523,7 +2599,7 @@ function draw(animate=false,finishedNow=false) {
   animateTokens($('position'),animate && lastMove)
   if (animate) {
     if (lastMove?.used==='clean') showPower(lastMove.used,lastMove,false)
-    if (lastMove?.bonus) showPower(lastMove.bonus,lastMove,true)
+    if (lastMove?.bonus && !lastMove.bot) showPower(lastMove.bonus,lastMove,true)
   }
   const hint=$('power-action')
   hint.hidden=!game.power || watching || auto || waiting || seats[turn]!==me

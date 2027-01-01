@@ -8,9 +8,9 @@
 <meta name="theme-color" content="#0d0e1c">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=42">
-<link rel="stylesheet" href="style.css?v=42">
-<link rel="preload" href="landing.webp?v=42" as="image">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=43">
+<link rel="stylesheet" href="style.css?v=43">
+<link rel="preload" href="landing.webp?v=43" as="image">
 <body>
 <section id="app">
   <header>
@@ -37,8 +37,10 @@
         <button id="my-rooms" hidden>My rooms</button>
         <button id="how">Rules</button>
         <button id="account">My profile</button>
+        <label class="language-picker"><span>Language</span><span id="language-flag" translate="no" aria-hidden="true"></span>
+          <select id="language" aria-label="Language"><option value="auto">Automatic</option></select>
+        </label>
         <button id="feedback" aria-haspopup="dialog" aria-controls="comments">Leave a comment</button>
-        <label class="language-picker"><span>Language</span><select id="language" aria-label="Language"><option value="auto">Automatic</option></select></label>
         <button id="logout" hidden>Sign out</button>
       </nav>
     </div>
@@ -82,7 +84,7 @@
       <h3>Guest and Google accounts</h3>
       <p>When you visit, Firebase creates or restores a sign-in session. Guests get an account ID and a generated name. If you choose Google sign-in, Firebase receives your Google account details. Duality may use the part of your email before the @ sign as your player name and show your Google photo. You can change both in My profile.</p>
       <h3>What other players can see</h3>
-      <p>Country, birthdate and About me are optional. The device’s regional setting suggests a country. Saving your profile makes the country and About me visible to other players. You can clear either field. Your birthdate is stored in your private profile and is never shown to other players.</p>
+      <p>Country, birthdate and About me are optional. The device’s regional setting suggests a country. Edits save automatically. Your saved country and About me are visible to other players. You can clear either field. Your birthdate is stored in your private profile and is never shown to other players.</p>
       <p>Players in your room see names, colors, pictures, moves and results. People with a room code can see lobby details, including player names, account IDs and starting difficulty levels, before the game starts. Signed-in players, including guests, can look up a player’s name, picture and career score if they know the account ID.</p>
       <p>Public rooms appear on Main for all players, including guests. The listing shows the room code, game settings, seat count, activity time and whether play has started. Listings can include seat colors and account IDs to show names, pictures and career scores. Public games started with live viewing enabled stay online even with just one human. Viewers can read the current round, including moves, player details and results. Hiding scores changes their display, but scores can be calculated from the board. Archived rounds are for participants only.</p>
       <h3>Viewers and chat</h3>
@@ -133,7 +135,6 @@
       <label><span>Birthdate</span><input id="birthdate" type="date" min="1900-01-01" autocomplete="bday"></label>
       <label><span>About me</span><textarea id="about" maxlength="400" rows="3"></textarea></label>
       <p>Country and About me are public. Your birthdate stays private.</p>
-      <button class="primary" id="save-details">Save profile</button>
       <div id="details-status" role="status"></div>
     </form>
   </dialog>
@@ -191,7 +192,7 @@
     <div class="providers">
       <a href="https://link.mercadopago.com.ar/mariochalita" target="_blank" rel="noopener noreferrer" translate="no">Mercado Pago <svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13 13 3M4 3h9v9"/></svg></a>
       <a id="patreon" href="https://www.patreon.com/c/Dualidad" target="_blank" rel="noopener noreferrer">
-        <span translate="no">Patreon</span> · <span>Monthly support</span>
+        <span translate="no">Patreon</span>
         <svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13 13 3M4 3h9v9"/></svg>
       </a>
       <a id="binance-pay" href="https://app.binance.com/uni-qr/AvtrzThc" target="_blank" rel="noopener noreferrer">
@@ -243,7 +244,7 @@
     </form>
     <div id="instructions" tabindex="0">
       <figure id="score-wheel">
-        <img width="1024" height="1536" src="scoring.webp?v=42" alt="You are violet, with Minty on your left and Coral on your right.">
+        <img width="1024" height="1536" src="scoring.webp?v=43" alt="You are violet, with Minty on your left and Coral on your right.">
         <span class="your-label" aria-hidden="true">You</span>
       </figure>
       <ol class="steps">
@@ -253,7 +254,7 @@
             <li>For each token placed on the board by the opponent to your <b class="plus">left</b>, you gain one point.</li>
             <li>For each token placed on the board by the opponent to your <b class="minus">right</b>, you lose one point.</li>
           </ul>
-          <p>In the example below, <b class="mint">Minty</b> is on your left with 4 tokens. <b class="coral">Coral</b> is on your right with 5. Your score is <b>4 − 5 = −1</b>.</p>
+          <p>On the board below, <b class="mint">Minty</b> has 4 tokens and <b class="coral">Coral</b> has 5. Then your score is:</p>
           <figure id="score-example" role="img" aria-label="Minty has four tokens and Coral has five. Your score is minus one.">
             <div class="example-score" aria-hidden="true"><b class="mint">4</b> − <b class="coral">5</b> = <b>−1</b></div>
             <div class="board square" style="--width:8;--height:8" aria-hidden="true"></div>
@@ -282,6 +283,6 @@
   </dialog>
 </section>
 <div id="notice" role="alert"></div>
-<script type="module" src="app.js?v=42"></script>
+<script type="module" src="app.js?v=43"></script>
 </body>
 </html>

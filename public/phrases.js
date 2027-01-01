@@ -5,10 +5,8 @@ Previous attempts|Intentos anteriores|Tentativas anteriores|Essais précédents|
 Country|País|País|Pays|Land|Paese|Страна|国家或地区|国・地域|국가|देश|Negara
 Birthdate|Fecha de nacimiento|Data de nascimento|Date de naissance|Geburtsdatum|Data di nascita|Дата рождения|出生日期|生年月日|생년월일|जन्म तिथि|Tanggal lahir
 About me|Sobre mí|Sobre mim|À propos de moi|Über mich|Su di me|Обо мне|关于我|自己紹介|자기소개|मेरे बारे में|Tentang saya
-Save profile|Guardar perfil|Salvar perfil|Enregistrer le profil|Profil speichern|Salva profilo|Сохранить профиль|保存资料|プロフィールを保存|프로필 저장|प्रोफ़ाइल सहेजें|Simpan profil
 Player profile|Perfil del jugador|Perfil do jogador|Profil du joueur|Spielerprofil|Profilo giocatore|Профиль игрока|玩家资料|プレイヤー情報|플레이어 프로필|खिलाड़ी की प्रोफ़ाइल|Profil pemain
 Country and About me are public. Your birthdate stays private.|El país y «Sobre mí» son públicos. Tu fecha de nacimiento es privada.|O país e “Sobre mim” são públicos. Sua data de nascimento é privada.|Le pays et « À propos de moi » sont publics. Votre date de naissance reste privée.|Land und „Über mich“ sind öffentlich. Dein Geburtsdatum bleibt privat.|Paese e “Su di me” sono pubblici. La data di nascita resta privata.|Страна и раздел «Обо мне» видны всем. Дата рождения скрыта.|国家或地区和自我介绍公开显示。出生日期保密。|国・地域と自己紹介は公開されます。生年月日は非公開です。|국가와 자기소개는 공개됩니다. 생년월일은 비공개입니다.|देश और परिचय सार्वजनिक हैं। जन्म तिथि निजी है।|Negara dan Tentang saya bersifat publik. Tanggal lahir tetap pribadi.
-Monthly support|Apoyo mensual|Apoio mensal|Soutien mensuel|Monatliche Unterstützung|Sostegno mensile|Ежемесячная поддержка|每月支持|毎月の支援|월간 후원|मासिक सहयोग|Dukungan bulanan
 Fullscreen|Pantalla completa|Tela cheia|Plein écran|Vollbild|Schermo intero|Полный экран|全屏|全画面|전체 화면|पूर्ण स्क्रीन|Layar penuh
 Move one token|Mover una ficha|Mover uma peça|Déplacer un pion|Einen Stein bewegen|Sposta una pedina|Переместить фишку|移动一枚棋子|コマを1つ動かす|말 하나 이동|एक गोटी चलें|Pindahkan satu bidak
 Block one token|Bloquear una ficha|Bloquear uma peça|Bloquer un pion|Einen Stein blockieren|Blocca una pedina|Заблокировать фишку|封锁一枚棋子|コマを1つ封じる|말 하나 차단|एक गोटी रोकें|Blokir satu bidak
@@ -151,7 +149,6 @@ wins!|gana!|venceu!|gagne !|gewinnt!|vince!|побеждает!|获胜！|の勝
 Infinite|Infinito|Infinito|Infini|Endlos|Infinita|Бескрайнее|无限|無限|무한|अनंत|Tanpa batas
 Live scores|Puntajes visibles|Placar ao vivo|Scores visibles|Live-Punkte|Punti visibili|Очки видны|实时得分|得点表示|점수 표시|लाइव अंक|Skor langsung
 Hidden scores|Puntajes ocultos|Placar oculto|Scores cachés|Punkte verborgen|Punti nascosti|Очки скрыты|隐藏分数|得点非表示|점수 숨김|छिपे अंक|Skor tersembunyi
-Adaptive bots|Bots adaptativos|Bots adaptativos|Robots adaptatifs|Adaptive Bots|Bot adattivi|Адаптивные боты|自适应机器人|適応型ボット|적응형 봇|अनुकूली बॉट|Bot adaptif
 Sides only|Solo lados|Só lados|Côtés seuls|Nur Seiten|Solo lati|Без диагоналей|仅相邻边|縦横のみ|상하좌우|केवल किनारे|Hanya sisi
 Move to capture|Mover para capturar|Mover para capturar|Déplacer pour capturer|Ziehen zum Schlagen|Muovi per catturare|Захват сдвигом|移动吃子|移動して取る|이동해 잡기|चलकर पकड़ें|Geser untuk menangkap
 Add to capture|Añadir para capturar|Adicionar para capturar|Ajouter pour capturer|Setzen zum Schlagen|Aggiungi per catturare|Захват добавлением|添加吃子|追加して取る|추가해 잡기|जोड़कर पकड़ें|Tambah untuk menangkap
@@ -198,7 +195,7 @@ es:[
 'Mira la rueda de arriba con todos los jugadores, incluido tú. Fíjate en el *+* a tu izquierda y el *−* a tu derecha.',
 'Por cada ficha que coloque en el tablero el rival de tu *izquierda*, ganas un punto.',
 'Por cada ficha que coloque en el tablero el rival de tu *derecha*, pierdes un punto.',
-'En el ejemplo, *Minty* está a tu izquierda con 4 fichas. *Coral* está a tu derecha con 5. Tu puntaje es *4 − 5 = −1*.',
+'En el tablero de abajo, *Minty* tiene 4 fichas y *Coral* tiene 5. Entonces tu puntaje es:',
 'Por turnos, cada jugador coloca una ficha.',
 'Después de tu primera jugada, solo puedes colocar una ficha junto a una de las tuyas.',
 'Si la ficha de un rival está junto a la tuya, puedes comerla.',
@@ -208,7 +205,7 @@ pt:[
 'Veja na roda acima todos os jogadores, inclusive você. Observe o *+* à sua esquerda e o *−* à sua direita.',
 'Para cada peça colocada no tabuleiro pelo adversário à sua *esquerda*, você ganha um ponto.',
 'Para cada peça colocada no tabuleiro pelo adversário à sua *direita*, você perde um ponto.',
-'No exemplo, *Minty* está à esquerda com 4 peças e *Coral* à direita com 5. Você tem *4 − 5 = −1* ponto.',
+'No tabuleiro abaixo, *Minty* tem 4 peças e *Coral* tem 5. Sua pontuação é:',
 'Cada jogador coloca uma peça por vez.',
 'Após a primeira jogada, só é possível colocar uma peça ao lado de outra sua.',
 'Se uma peça adversária estiver ao lado da sua, você pode comê-la.',
@@ -218,7 +215,7 @@ fr:[
 'Regardez la roue ci-dessus avec tous les joueurs, vous compris. Remarquez le *+* à votre gauche et le *−* à votre droite.',
 'Pour chaque jeton posé sur le plateau par votre adversaire de *gauche*, vous gagnez un point.',
 'Pour chaque jeton posé sur le plateau par votre adversaire de *droite*, vous perdez un point.',
-'Dans cet exemple, *Minty* à gauche a 4 jetons et *Coral* à droite en a 5. Votre score est de *4 − 5 = −1*.',
+'Sur le plateau ci-dessous, *Minty* a 4 jetons et *Coral* en a 5. Ton score est donc de :',
 'À tour de rôle, chaque joueur pose un jeton.',
 'Après votre premier coup, vous devez poser chaque jeton à côté de l’un des vôtres.',
 'Vous pouvez manger un jeton adverse voisin du vôtre.',
@@ -228,7 +225,7 @@ de:[
 'Schau dir das Rad oben an. Es zeigt alle Spieler, auch dich. Beachte das *+* links und das *−* rechts von dir.',
 'Für jeden Stein, den dein Gegner *links* von dir auf das Brett legt, gewinnst du einen Punkt.',
 'Für jeden Stein, den dein Gegner *rechts* von dir auf das Brett legt, verlierst du einen Punkt.',
-'Im Beispiel hat *Minty* links 4 Steine und *Coral* rechts 5. Dein Punktestand ist *4 − 5 = −1*.',
+'Auf dem Brett unten hat *Minty* 4 Steine und *Coral* hat 5. Deine Punktzahl ist also:',
 'Ihr setzt abwechselnd je einen Stein.',
 'Nach deinem ersten Zug darfst du nur neben einen eigenen Stein setzen.',
 'Du kannst einen gegnerischen Stein neben deinem schlagen.',
@@ -238,7 +235,7 @@ it:[
 'Guarda la ruota qui sopra con tutti i giocatori, te compreso. Nota il *+* alla tua sinistra e il *−* alla tua destra.',
 'Per ogni pedina che il giocatore alla tua *sinistra* mette sul tabellone, guadagni un punto.',
 'Per ogni pedina che il giocatore alla tua *destra* mette sul tabellone, perdi un punto.',
-'Nell’esempio, *Minty* a sinistra ha 4 pedine e *Coral* a destra ne ha 5. Il tuo punteggio è *4 − 5 = −1*.',
+'Sul tabellone qui sotto, *Minty* ha 4 pedine e *Coral* ne ha 5. Il tuo punteggio è quindi:',
 'A turno, ogni giocatore piazza una pedina.',
 'Dopo la prima mossa puoi piazzare una pedina solo accanto a una delle tue.',
 'Puoi mangiare una pedina avversaria accanto alla tua.',
@@ -248,7 +245,7 @@ ru:[
 'Посмотри на колесо выше. На нём все игроки, включая тебя. Обрати внимание на *+* слева и *−* справа от тебя.',
 'За каждую фишку, которую соперник *слева* от тебя ставит на поле, ты получаешь одно очко.',
 'За каждую фишку, которую соперник *справа* от тебя ставит на поле, ты теряешь одно очко.',
-'В примере у *Minty* слева 4 фишки, а у *Coral* справа 5. Ваш счёт *4 − 5 = −1*.',
+'На поле ниже у *Minty* 4 фишки, а у *Coral* — 5. Тогда твой счёт:',
 'Игроки по очереди ставят по одной фишке.',
 'После первого хода ставьте фишку только рядом со своей.',
 'Можно съесть фишку соперника рядом с вашей.',
@@ -258,7 +255,7 @@ zh:[
 '看看上方的转盘，所有玩家都在上面，包括你。注意你左侧的 *+* 和右侧的 *−*。',
 '你*左侧*的对手每在棋盘上放一枚棋子，你就得一分。',
 '你*右侧*的对手每在棋盘上放一枚棋子，你就失去一分。',
-'下图中，左边的 *Minty* 有 4 枚棋子，右边的 *Coral* 有 5 枚。你的得分是 *4 − 5 = −1*。',
+'下方棋盘上，*Minty* 有 4 枚棋子，*Coral* 有 5 枚。你的得分是：',
 '玩家轮流放棋子，每次一枚。',
 '第一步之后，只能在自己的棋子旁边放棋子。',
 '可以吃掉紧邻自己棋子的对方棋子。',
@@ -268,7 +265,7 @@ ja:[
 '上のホイールには、あなたを含む全プレイヤーが表示されています。あなたの左の *+* と右の *−* に注目してください。',
 'あなたの*左隣*の相手が盤面にコマを1つ置くごとに、あなたは1点獲得します。',
 'あなたの*右隣*の相手が盤面にコマを1つ置くごとに、あなたは1点失います。',
-'例では左隣の *Minty* が4個、右隣の *Coral* が5個です。あなたの得点は *4 − 5 = −1* 点です。',
+'下の盤面では *Minty* のコマは4個、*Coral* のコマは5個です。あなたの得点は次のとおりです。',
 '順番にコマを1個ずつ置きます。',
 '最初の手の後は、自分のコマの隣にだけ置けます。',
 '自分のコマの隣にある相手のコマを取れます。',
@@ -278,7 +275,7 @@ ko:[
 '위의 휠에는 나를 포함한 모든 플레이어가 표시됩니다. 내 왼쪽의 *+* 와 오른쪽의 *−* 를 확인하세요.',
 '내 *왼쪽* 상대가 보드에 말을 하나 놓을 때마다 1점을 얻습니다.',
 '내 *오른쪽* 상대가 보드에 말을 하나 놓을 때마다 1점을 잃습니다.',
-'예시에서 왼쪽 *Minty*의 말은 4개, 오른쪽 *Coral*의 말은 5개입니다. 내 점수는 *4 − 5 = −1*점입니다.',
+'아래 보드에서 *Minty*의 말은 4개, *Coral*의 말은 5개입니다. 따라서 내 점수는 다음과 같습니다.',
 '차례대로 말을 하나씩 놓습니다.',
 '첫 수 이후에는 내 말 옆에만 놓을 수 있습니다.',
 '내 말 옆에 있는 상대 말을 잡을 수 있습니다.',
@@ -288,7 +285,7 @@ hi:[
 'ऊपर के पहिए पर अपने समेत सभी खिलाड़ियों को देखें। अपनी बाईं ओर *+* और दाईं ओर *−* पर ध्यान दें।',
 'आपके *बाईं ओर* का प्रतिद्वंद्वी बोर्ड पर जब भी एक गोटी रखता है, आपको एक अंक मिलता है।',
 'आपके *दाईं ओर* का प्रतिद्वंद्वी बोर्ड पर जब भी एक गोटी रखता है, आप एक अंक खोते हैं।',
-'उदाहरण में बाईं ओर *Minty* की 4 और दाईं ओर *Coral* की 5 गोटियाँ हैं। आपके अंक हैं *4 − 5 = −1*।',
+'नीचे दिए गए बोर्ड पर *Minty* के 4 और *Coral* के 5 टोकन हैं। इसलिए आपका स्कोर है:',
 'हर खिलाड़ी बारी-बारी से एक गोटी रखता है।',
 'पहली चाल के बाद आप अपनी किसी गोटी के पास ही नई गोटी रख सकते हैं।',
 'अपनी गोटी के पास की विरोधी गोटी को आप खा सकते हैं।',
@@ -298,7 +295,7 @@ id:[
 'Lihat roda di atas yang menampilkan semua pemain, termasuk Anda. Perhatikan tanda *+* di kiri dan *−* di kanan Anda.',
 'Untuk setiap bidak yang diletakkan di papan oleh lawan di sebelah *kiri* Anda, Anda mendapat satu poin.',
 'Untuk setiap bidak yang diletakkan di papan oleh lawan di sebelah *kanan* Anda, Anda kehilangan satu poin.',
-'Di contoh ini, *Minty* di kiri punya 4 bidak dan *Coral* di kanan punya 5. Skor Anda *4 − 5 = −1*.',
+'Di papan di bawah, *Minty* punya 4 bidak dan *Coral* punya 5. Jadi skor Anda adalah:',
 'Pemain bergiliran meletakkan satu bidak.',
 'Setelah langkah pertama, letakkan bidak di sebelah bidak Anda sendiri.',
 'Anda bisa memakan bidak lawan di sebelah bidak Anda.',

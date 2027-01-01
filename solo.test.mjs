@@ -178,9 +178,12 @@ test('regional defaults, matching UI dictionaries and complete five-step lessons
   for (const copy of Object.values(lessons)) {
     assert.equal(copy.length,9)
     assert.ok(copy[0].includes('*+*') && copy[0].includes('*−*'))
-    assert.ok(copy[3].includes('4 − 5 = −1'))
+    assert.match(copy[3],/\*Minty\*.*4.*\*Coral\*.*5/)
+    assert.ok(!copy[3].includes('−1'))
     assert.ok(copy[3].indexOf('Minty')<copy[3].indexOf('Coral'))
   }
+  const html=await readFile(new URL('./public/index.html',import.meta.url),'utf8')
+  assert.match(html,/class="example-score".*4<\/b> − .*5<\/b> = <b>−1<\/b>/)
   for (const line of lines.trim().split('\n')) assert.ok(line.split('|').every(x=>x.trim()))
 })
 

@@ -1,6 +1,6 @@
 // Local dictionaries are available offline. Other languages use the browser's
 // on-device Translator API when supported. No content goes to a translation site.
-import {lines,lessons} from './phrases.js?v=42'
+import {lines,lessons} from './phrases.js?v=43'
 
 const codes='en es pt fr de it ru zh ja ko hi id'.split(' ')
 const extra='ar bg bn cs da el fa fi he hr hu kn lt mr ms nl no pl ro sk sl sv ta te th tr uk vi zh-Hant'.split(' ')
@@ -152,10 +152,10 @@ export function setupLanguage() {
   const automatic=deviceLanguage(navigator.languages??[navigator.language],Intl.DateTimeFormat().resolvedOptions().timeZone)
   let saved='auto',generation=0
   try {saved=localStorage.getItem(preference)||'auto'} catch {}
+  const symbol=code=>flag(({en:'GB',es:'ES',pt:'BR','zh-Hant':'TW',ar:'SA'})[code]??new Intl.Locale(code).maximize().region)
   function option(code) {
     const name=Intl.DisplayNames?new Intl.DisplayNames([code],{type:'language'}).of(code):code
-    const region=({en:'GB',es:'ES',pt:'BR','zh-Hant':'TW',ar:'SA'})[code]??new Intl.Locale(code).maximize().region
-    const item=new Option(flag(region)||name,code)
+    const item=new Option(name+' '+symbol(code),code)
     item.title=name
     item.setAttribute('aria-label',name)
     select.add(item)
@@ -178,7 +178,8 @@ export function setupLanguage() {
     tasks.clear()
     language=code
     document.documentElement.lang=code
-    select.options[0].textContent=t('Automatic')
+    select.options[0].textContent=t('Automatic')+' '+symbol(automatic)
+    document.getElementById('language-flag').textContent=symbol(code)
     if (!codes.includes(code)) select.value=code===automatic && saved==='auto'?'auto':code
     renderLesson()
     visit(document.body)

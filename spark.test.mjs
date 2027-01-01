@@ -14,8 +14,15 @@ test('bots wait one second for powers and one more second before the next bot',(
     assert.equal(botDelay(round,{lastMove:{bot:true,used:'clean'}}),1000)
     assert.equal(botDelay(round,{lastMove:{bot:true,bonus:'shield'}}),2000)
     assert.equal(botDelay(round,{lastMove:{bonus:'shield'}}),botDelay(round))
+    for (const bonus of ['shield','grow','skip']) {
+      assert.equal(botDelay(round,{revealed:true,lastMove:{bonus,bot:true}}),1000)
+    }
     for (const power of ['again','clean','shift','block']) {
-      for (const forced of [false,true]) assert.equal(botDelay(round,{forced,power}),1000)
+      for (const forced of [false,true]) {
+        assert.equal(botDelay(round,{forced,power}),1000)
+        assert.equal(botDelay(round,{forced,power,revealed:true}),0)
+        assert.equal(botDelay(round,{forced,lastMove:{bot:true,used:power}}),1000)
+      }
     }
   }
 })
@@ -746,4 +753,17 @@ test('level promotion depends on this attempt and stops at level nine',()=>{
   }
   assert.equal(nextStage({room:{...room,stage:9},game:{...game,board:[['Mint']]}}),9)
   assert.equal(nextStage({room:{...room,stage:undefined},game}),null)
+})
+
+test('public room cards report diamonds in both modes without publishing the power layout',async t=>{
+  const {users:[a],code,send,read}=await setup(t,3)
+  await send(a,'leave',{code})
+  for (const mining of ['gradual','gradual-hidden']) {
+    const id=await send(a,'create',{color:'Blue',isPublic:true,mining})
+    const card=await read('sparkPublic',id)
+    assert.equal(card.diamonds,true)
+    assert.equal(card.mining,undefined)
+    assert.equal(card.seed,undefined)
+    await send(a,'leave',{code:id})
+  }
 })

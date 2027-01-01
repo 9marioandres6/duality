@@ -53,7 +53,7 @@ body:has(.landing) {
 #play:has(.landing) {position:relative;isolation:isolate;overflow:hidden;padding:78px 24px 90px}
 #play:has(.landing)::before {
   content:'';position:absolute;top:56%;left:50%;height:min(100%,198vw,1040px);aspect-ratio:941/1672;
-  transform:translate(-50%,-50%) rotate(-11deg) scale(1.2);background:url('landing.webp?v=42') center/contain no-repeat;
+  transform:translate(-50%,-50%) rotate(-11deg) scale(1.2);background:url('landing.webp?v=43') center/contain no-repeat;
   mask-image:linear-gradient(transparent,#000 6%,#000 94%,transparent),linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);
   mask-composite:intersect;z-index:-2;opacity:.84
 }
@@ -375,7 +375,11 @@ dialog:not([open]) {display:none}
 #rules #switch-room {font-size:15px;margin:0 0 10px;text-align:center}
 /* Show the two parts of the same illustration around the scoring rule. */
 #score-wheel,#score-example {container-type:inline-size;width:70%;margin:14px auto 18px;position:relative;overflow:hidden;border-radius:16px}
-#score-wheel {aspect-ratio:1024/564;margin:4px auto 14px}
+#score-wheel {width:84%;aspect-ratio:1024/564;margin:4px auto 14px;isolation:isolate}
+/* Only tint the two pale names in the existing wheel artwork. */
+#score-wheel::before,#score-wheel::after {content:"";position:absolute;top:12%;height:11%;z-index:1;mix-blend-mode:darken}
+#score-wheel::before {left:8%;width:24%;background:#71adff}
+#score-wheel::after {right:14%;width:18%;background:#ffcc55}
 #score-wheel img {display:block;width:100%;height:auto;position:absolute}
 #score-example .board {--gap:2px;box-shadow:none}
 #score-example .example-score {text-align:center;font-size:clamp(21px,10cqw,29px);font-weight:700;word-spacing:.12em;padding-bottom:8px}
@@ -663,8 +667,11 @@ header:has(#room-number:not(:empty)) #actions {gap:3px}
   .power-note::before,.power-note::after {content:none}
   @keyframes power-rise {0%,66.67% {opacity:1} to {opacity:0}}
 }
-.language-picker {display:flex;align-items:center;gap:10px;padding:8px 14px;text-align:left;font-weight:500}
-#language {min-width:0;flex:1;border:1px solid #ffffff30;background:#16152c;border-radius:9px;color:inherit;padding:8px 4px;font:inherit;font-size:14px}
+.language-picker {position:relative;display:flex;align-items:center;gap:10px;padding:10px 14px;font-weight:500;border-radius:12px}
+.language-picker:hover {background:#ffffff13}
+.language-picker:has(:focus-visible) {outline:2px solid var(--accent);outline-offset:-2px}
+#language-flag {font-size:21px;line-height:1.2}
+#language {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font:inherit;color:#faf9ff;background:#211e38}
 #menu {max-height:calc(100dvh - 80px);overflow-y:auto}
 #rules-goal strong {display:inline;font-size:inherit;letter-spacing:normal}
 :lang(es) #brand strong,:lang(pt) #brand strong {gap:5px}
@@ -694,14 +701,11 @@ html:not(:lang(en)) .your-label {position:absolute;display:grid;place-items:cent
 .room-card button.portrait:hover {outline:2px solid var(--accent)}
 .name-line {display:flex;align-items:center;gap:4px;min-width:0}
 .player-country {flex-shrink:0}
-#language {font-size:19px}
-#language:has(option[value=auto]:checked) {font-size:14px}
 #details {display:grid;gap:14px}
 #details label {display:grid;gap:5px;min-width:0;font-weight:600;font-size:15px}
 #details :is(input,select,textarea) {padding:10px 12px;width:100%;min-width:0;background:#15132a;color:inherit;
   font:400 16px/1.45 system-ui,sans-serif;border:1px solid #61587a;border-radius:10px;resize:vertical}
 #details p,#details-status {margin:0;font-size:14px}
-#details .primary {margin:0;min-height:44px}
 #details-status:empty,#public-about:empty {display:none}
 #public-profile {max-width:350px;text-align:center}
 #public-profile small {display:block;margin:8px 0 24px;padding-left:40px}

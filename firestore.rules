@@ -199,7 +199,8 @@ service cloud.firestore {
       function matchesRoom(r,p) {
         return r.get('isPublic',false) && p.playedAt == request.time
           && p.keys().hasOnly(['capacity','shape','size','target','captureMode',
-            'diagonals','hidden','started','seats','playedAt','openAt','picks','round','bots','live','stage'])
+            'diagonals','hidden','started','seats','playedAt','openAt','picks','round','bots','live','stage','diamonds'])
+          && (!('diamonds' in p) || (p.diamonds==true && 'mining' in r))
           && p.get('stage',0)==r.get('stage',0)
           && p.get('live',false)==r.get('live',false)
           && roster(r,p)

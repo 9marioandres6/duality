@@ -268,12 +268,12 @@ export function selectTurn(game) {
   game.over=true
 }
 
-export function act(game,from,to,{capture,autoFinish=true}={}) {
+export function act(game,from,to,{capture,autoFinish=true,onPassive}={}) {
   // Captures in the original move-only logs had no method recorded.
   if (from!==null && capture===undefined && game.captureMode==='move') capture='move'
   const move=moves(game).find(m => m.from === from && m.to === to && m.capture === capture)
   if (!move) return false
-  applyMove(game,move)
+  applyMove(game,move,onPassive)
   if (autoFinish) finishAlone(game)
   return true
 }
@@ -343,7 +343,7 @@ function putToken(board,color,{from,to,capture}) {
   board[to]=[...board[to],color]
 }
 
-function applyMove(game,move) {
+function applyMove(game,move,onPassive) {
   game.turns=(game.turns??0)+1
   const {from,to}=move
   const color=game.seats[game.turn]
@@ -371,6 +371,9 @@ function applyMove(game,move) {
       game.placed.add(color)
       game.placements++
     }
+  }
+  if (onPassive && ['grow','skip','shield'].includes(game.power)) {
+    onPassive({...copyPosition(game),lastMove:{...game.lastMove}})
   }
   if (game.power==='grow') extend(game,true)
   else if (game.target && game.bounds && move.capture!=='clean' && move.capture!=='block') extend(game)

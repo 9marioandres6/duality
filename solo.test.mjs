@@ -192,3 +192,24 @@ test('solo diamond games use the new rules and reject obsolete batch settings',a
   assert.equal(state().game.legacyDiamonds,false)
   assert.equal(replay({...record.doc,version:6}).game.legacyDiamonds,true)
 })
+
+test('solo defaults start at Level 1, keep attempts and advance only on a positive score',async()=>{
+  for (const action of ['quick','create']) {
+    const {send,state}=client()
+    await send(action,action==='quick'?{}:{color:'Pink',tournament:true})
+    assert.equal(state().room.stage,1)
+    await send('auto',{enabled:true})
+    for(let i=0;i<200 && !state().game.over;i++) await send('bot')
+    const {game,room}=state()
+    const score=finalScores(game)[room.players[0].color]
+    const next=await send('again')
+    assert.equal(next.history[0].stage,1)
+    await send('open')
+    assert.equal(state().room.round,1)
+    assert.equal(state().room.stage,score>0?2:1)
+    assert.equal(state().room.shape,score>0?'honeycomb':'square')
+  }
+  const {send,state}=client()
+  await send('create',{color:'Pink',tournament:false})
+  assert.equal(state().room.stage,undefined)
+})

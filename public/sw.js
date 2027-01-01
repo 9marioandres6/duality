@@ -1,7 +1,7 @@
 // Only public game files. Never intercept Firebase, sign-in redirects, or analytics.
-const cacheName='duality-shell-41'
+const cacheName='duality-shell-42'
 const files=['app.js','community.js','game.js','spark.js','solo.js','bots.js','portraits.js','analytics.js','style.css','favicon.svg','landing.webp','scoring.webp','language.js','phrases.js']
-const assets=new Set(files.map(file=>'/'+file+'?v=41'))
+const assets=new Set(files.map(file=>'/'+file+'?v=42'))
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(cacheName).then(cache=>cache.addAll(['/',...assets])))
 })

@@ -1,19 +1,26 @@
-import {t,setupLanguage} from './language.js?v=41'
-import {followAudience,postChat,chatBadge,isCommentOwner,submitComment} from './community.js?v=41'
-import {initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=41'
-import {diamondColors, moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=41'
-import {setupAnalytics,observeRound,settings} from './analytics.js?v=41'
-import {personalities,levelsFor,startingLevel} from './bots.js?v=41'
-import {avatar} from './portraits.js?v=41'
-import {isSolo,openSoloStore} from './solo.js?v=41'
+import {t,setupLanguage,countries,countryName,flag,deviceCountry} from './language.js?v=42'
+import {followAudience,postChat,chatBadge,isCommentOwner,submitComment} from './community.js?v=42'
+import {stageBoard,nextStage,initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=42'
+import {diamondColors, moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=42'
+import {setupAnalytics,observeRound,settings} from './analytics.js?v=42'
+import {personalities,levelsFor,startingLevel} from './bots.js?v=42'
+import {avatar} from './portraits.js?v=42'
+import {isSolo,openSoloStore} from './solo.js?v=42'
 
 let track=()=>{}, acceptNotice=()=>{}
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('brand') && location.search!=='?v=41') location.replace('/?v=41')
+if (!$('brand') && location.search!=='?v=42') location.replace('/?v=42')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#3478fa', Pink:'#ffaddf', Lime:'#aff16a'}
 
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''
+// A position from a five-player Add game. Uppercase means a stack.
+const exampleColors={g:'Gold',c:'Coral',m:'Mint',v:'Violet',b:'Blue'}
+$('score-example').querySelector('.board').innerHTML=[
+  'g..cc...', 'g..c.cc.', 'gg...v..', 'g.....v.',
+  '......v.', '...m.m.v', '....mbbv', '...mB.Vb'
+].join('').split('').map(ch=>
+  `<span class="cell${/[A-Z]/.test(ch)?' full':''}">${token(exampleColors[ch.toLowerCase()])}</span>`).join('')
 const play = $('play')
 // Preserve the English template for new room forms after a language switch.
 const playNotice=$('play-notice').innerHTML
@@ -39,9 +46,11 @@ const botIcon=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
   <rect x="4.5" y="7" width="15" height="13" rx="4"/>
   <path d="M9 12v1m6-1v1m-5 4h4"/>
 </svg>`
-function portrait(id,color) {
+function portrait(id,color,link=false) {
   if (!id && color) return `<span class="portrait robot">${avatar(color,palette[color])}</span>`
   const user=id?`data-user="${encodeURIComponent(id)}"`:''
+  if (link && id) return `<button type="button" class="portrait" ${user} aria-haspopup="dialog" aria-label="Player profile">
+    ${personIcon}${token(color)}</button>`
   return `<span class="portrait${id?'':' robot'}" ${user} aria-hidden="true">
     ${id?personIcon:botIcon}${color?token(color):''}
   </span>`
@@ -70,6 +79,12 @@ function displayPlayer(el,id,entry) {
   showPhoto(el,entry.photo)
   const label=el.nextElementSibling
   if (!label?.classList.contains('player-label')) return
+  const country=label.querySelector('.player-country')
+  if (country) {
+    country.textContent=flag(entry.country)
+    country.title=countryName(entry.country)
+    el.setAttribute('aria-label',t('Player profile')+' · '+(entry.name??label.querySelector('.card-name').textContent))
+  }
   const score=label.querySelector('.career-score')
   if (score) score.textContent=Number.isSafeInteger(entry.totalScore)?String(entry.totalScore):'—'
   if (id!==uid && entry.name) label.querySelector('.card-name').textContent='@'+entry.name
@@ -100,6 +115,10 @@ function watchPhoto(id) {
     entry.photo=data?.photo??null
     entry.totalScore=data?.totalScore
     entry.name=data?.name
+    entry.country=data?.country
+    entry.about=data?.about
+    if ($('public-profile').open && $('public-profile').dataset.player===id) renderPublicProfile(id)
+    if (id===uid && $('profile').open && $('details').dataset.waiting && !snap.metadata?.fromCache) fillDetails()
     entry.loaded=!snap.metadata?.fromCache
     if(id===uid) syncOwnCard()
     if(id===uid && data?.photo===undefined && googlePicture && !entry.initializing) {
@@ -554,9 +573,52 @@ $('account').onclick=()=>{
   displayPortraits()
   updatePhotoButtons()
   $('username').value=profile.name
+  fillDetails()
   updatePoints()
   $('name-error').textContent=$('name-status').textContent=''
   pageDialog('profile')
+}
+function fillDetails() {
+  const data=portraits.get(uid)
+  const region=data?.country??deviceCountry(navigator.languages??[navigator.language])
+  const names=new Map(countries.map(code=>[code,countryName(code)]))
+  const sorted=[...countries].sort((a,b)=>names.get(a).localeCompare(names.get(b),document.documentElement.lang))
+  $('country').replaceChildren(new Option('—',''),...sorted.map(id=>new Option(names.get(id)+' '+flag(id),id)))
+  $('country').value=region
+  $('birthdate').max=new Date().toISOString().slice(0,10)
+  $('birthdate').value=profile.birthdate??''
+  $('about').value=data?.about??''
+  $('details-status').textContent=''
+  $('details').dataset.waiting=data?.loaded?'':'yes'
+  $('save-details').disabled=!data?.loaded || offline()
+}
+$('details').onsubmit=async event=>{
+  event.preventDefault()
+  const current=session
+  $('save-details').disabled=true
+  $('details-status').textContent=t('Saving…')
+  try {
+    await sendCommand({action:'details',country:$('country').value,
+      about:$('about').value,birthdate:$('birthdate').value})
+    if (current===session) $('details-status').textContent=t('Saved')
+  } catch(err) {
+    if (current===session) $('details-status').textContent=err instanceof RoomError?err.message:'Could not save. Try again.'
+  } finally {
+    if (current===session) $('save-details').disabled=false
+  }
+}
+
+function renderPublicProfile(id) {
+  const entry=portraits.get(id)
+  $('public-photo').innerHTML=portrait(id)
+  showPhoto($('public-photo').firstElementChild,entry?.photo)
+  $('public-name').textContent=entry?.name?'@'+entry.name:t('Player')
+  $('public-country').textContent=[countryName(entry?.country),flag(entry?.country)].join(' ').trim()
+  $('public-about').textContent=entry?.about??''
+}
+$('public-profile').onclose=()=>{
+  $('public-photo').replaceChildren()
+  displayPortraits()
 }
 async function saveName() {
   clearTimeout(nameTimer)
@@ -636,7 +698,8 @@ function disconnect() {
   play.inert=false
   $('room-number').textContent=''
   play.textContent=''
-  menu(false)
+  roomHeader(false)
+  stopReminders()
   document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close())
   notice('')
 }
@@ -700,7 +763,25 @@ async function loadSolo(current) {
   }
 }
 
+function roomHeader(inRoom) {
+  menu(false)
+  $('more').hidden=inRoom
+  $('fullscreen').hidden=!inRoom || !document.fullscreenEnabled
+  if (!inRoom && document.fullscreenElement) document.exitFullscreen().catch(()=>{})
+}
+$('fullscreen').onclick=async()=>{
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen()
+    else await document.documentElement.requestFullscreen({navigationUI:'hide'})
+  } catch {notice('Fullscreen is unavailable on this device.')}
+}
+document.addEventListener('fullscreenchange',()=>{
+  $('fullscreen').setAttribute('aria-pressed',String(!!document.fullscreenElement))
+})
+
 function switchRoom(id,landing=false) {
+  roomHeader(!!id)
+  stopReminders()
   stopSocial()
   stopPublic()
   cancelFill()
@@ -862,7 +943,7 @@ function scheduleTurn(id,entry) {
       if (rooms.get(id)!==entry || code!==id || leaving || (!isSolo(id) && offline())) return
       if (busy) return scheduleTurn(id,entry)
       send('move',{revision:room.revision,...forced})
-    },1000)
+    },entry.beforePower?2000:1000)
     return
   }
   if (!isSolo(id) && id!==profile.room && !game.auto.has(me?.color)) return
@@ -878,7 +959,7 @@ function scheduleTurn(id,entry) {
       if (isSolo(id) || id!==code || err instanceof RoomError) return
     }
     if (rooms.get(id)===entry) scheduleTurn(id,entry)
-  },botDelay(room.round,{forced,power:game.power})+rank*400)
+  },botDelay(room.round,{forced,power:game.power,lastMove:game.lastMove})+rank*400)
 }
 
 const bell=`<svg class="bell" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -923,7 +1004,8 @@ $('accept-rematch').onclick=()=>{
 for (const dialog of document.querySelectorAll('dialog:not(#rematch)')) dialog.addEventListener('close',updateInvitation)
 
 function nextRoundLabel(button,requester) {
-  const label='Round '+(room.round+2)
+  const stage=nextStage({room,game})
+  const label=stage?(stage===room.stage?'Play again':'Level '+stage):'Round '+(room.round+2)
   button.innerHTML=(requester?bell:'')+label
   if (requester) {
     button.title='@'+requester.name+' wants to play again'
@@ -960,6 +1042,23 @@ function showFill(final) {
   filling.timer=setTimeout(next,200)
 }
 
+// Show a passive bot pickup for one second before revealing its effect.
+// Replay stays atomic and later moves supersede the transient frame.
+function drawTurn(state,animate,finished) {
+  if (animate && state.beforePower) {
+    const preview=game=state.beforePower
+    draw(true)
+    setTimeout(()=>{
+      if (game!==preview) return
+      game=state.game
+      drawTurn(state,false,finished)
+    },1000)
+    return
+  }
+  if (!watching && finished && game.beforeFill && game.filled) showFill(game)
+  draw(animate,finished && !filling)
+}
+
 function showActive() {
   const entry=rooms.get(code)
   const viewed=isSolo(code)?entry?.room.round:(profile.round??0)
@@ -978,8 +1077,7 @@ function showActive() {
   selected=null
   playRoute()
   if (!game) return lobby(entry.doc)
-  if (finishedNow && game.beforeFill && game.filled) showFill(game)
-  draw(animate,finishedNow && !filling)
+  drawTurn(state,animate,finishedNow)
   if (quickStart && code!==quickStart.from) finishQuickStart()
   displayPortraits()
   if(entry.requester) $('result')?.remove()
@@ -1209,15 +1307,15 @@ const boardLabel=({shape='square',size=defaultSize(shape),expanding})=>expanding
   (shape==='square'?'Infinite square':'Infinite honeycomb'):shape==='square'?`${size} × ${size}`:`Honeycomb ${size} × ${size}`
 const roomSettings=room=>`${boardLabel(room)} · ${goal(room.target)} · ${captureRule(room.captureMode)} · ${room.hidden?'Hidden scores':'Live scores'}${room.capacity>room.players.length?' · Adaptive bots':''}${directionRule(room)}${room.mining?' · Diamonds':''}`
 
-function cardRow({id,color,name,anonymousSeat=false,career=false,auto=false,open=false,points='—',total='—'}) {
+function cardRow({id,color,name,publicCard=false,anonymousSeat=false,career=false,auto=false,open=false,points='—',total='—'}) {
   const self=id===uid
   const label=self?'You':name?'@'+name:(id || anonymousSeat)?'Player':
     color?personalities[color].name:open?'Open seat':'Bot'
   const face=open?'<span class="portrait empty-seat"></span>':
-    anonymousSeat?`<span class="portrait">${personIcon}</span>`:portrait(id,color)
+    anonymousSeat?`<span class="portrait">${personIcon}</span>`:portrait(id,color,publicCard)
   return `<span class="score-row${self?' self':''}${open?' open':''}">
     <span>${face}<span class="player-label">
-      <span><span class="card-name">${label}</span>${auto?' · auto':''}</span>
+      <span class="name-line"><span class="card-name">${label}</span>${publicCard && id?'<span class="player-country" translate="no"></span>':''}${auto?' · auto':''}</span>
       ${career && id?`<span class="career-score" title="Career points">—</span>`:''}
     </span></span>${career || open?'':`<span>${points}</span><b>${total}</b>`}
   </span>`
@@ -1225,7 +1323,7 @@ function cardRow({id,color,name,anonymousSeat=false,career=false,auto=false,open
 
 function cardContents(entry) {
   const {game,totals,listing}=entry
-  const room=listing?entry.doc:entry.room
+  const room=listing?stageBoard(entry.doc):entry.room
   const hex=room.shape==='honeycomb'
   const shapeIcon=hex?'<path d="M6 3h12l5 9-5 9H6l-5-9Z"/>':'<rect x="3" y="3" width="18" height="18" rx="2"/>'
   const joinable=listing && !room.started && room.seats<room.capacity
@@ -1235,7 +1333,7 @@ function cardContents(entry) {
     rows=Array.from({length:room.capacity},(_,index)=>{
       if (index<room.seats) {
         const [id,color]=players[index]??[]
-        return cardRow({id,color,anonymousSeat:!id,career:joinable})
+        return cardRow({id,color,publicCard:true,anonymousSeat:!id,career:joinable})
       }
       return cardRow({open:!room.started,color:room.bots?.[index-room.seats]})
     })
@@ -1244,12 +1342,12 @@ function cardContents(entry) {
     const hide=game.hidden && !game.over
     rows=cardSeats(game.seats,totals).map(color=>{
       const p=room.players.find(p=>p.color===color)
-      return cardRow({id:p?.uid,color,name:p?.name,auto:!game.over && game.auto.has(color),
+      return cardRow({id:p?.uid,color,publicCard:!!entry.doc?.isPublic,name:p?.name,auto:!game.over && game.auto.has(color),
         points:hide?'—':values[game.seats.indexOf(color)],total:totals[color]})
     })
   }
   const bots=listing?room.started && room.capacity>room.seats:game.bots.size
-  const round=room.started && room.round==null?'Round':'Round '+((room.round??0)+1)
+  const round=room.stage?'Level '+room.stage:room.started && room.round==null?'Round':'Round '+((room.round??0)+1)
   return `<span class="card-table${joinable?' unstarted':''}">
     <span class="score-row headings"><span>Player</span>${joinable?'':`<span>${round}</span><span>Total</span>`}</span>
     ${rows.join('')}
@@ -1328,19 +1426,34 @@ function updateCards(changed) {
       card=null
     }
     if(!card) {
-      card=document.createElement(kind==='summary'?'article':'button')
-      if (kind!=='summary') card.type='button'
+      card=document.createElement('article')
       card.id='card-'+id
       card.className='room-card'
       card.dataset.room=id
       card.dataset.kind=kind
-      card.innerHTML=`<span class="card-header"><b>${isSolo(id)?'Solo · '+id.slice(5):'Room '+id}</b>
-        ${joinable || watchable?`<span class="join-seat">${joinable?'Join':'Watch'}</span>`:'<small></small>'}</span>
-        <span class="stats"></span>`
+      const heading=document.createElement(kind==='summary'?'span':'button')
+      heading.className='card-header'
+      heading.innerHTML=`<b>${isSolo(id)?'Solo · '+id.slice(5):'Room '+id}</b>
+        ${joinable || watchable?`<span class="join-seat">${joinable?'Join':'Watch'}</span>`:'<small></small>'}`
+      card.append(heading)
+      card.insertAdjacentHTML('beforeend','<span class="stats"></span>')
       if (isSolo(id)) card.title='Saved on this device'
-      if (joinable) card.onclick=()=>preview(id,true)
-      else if (watchable) card.onclick=()=>watchGame(id)
-      else if (!listing) card.onclick=()=>send('open',{code:id})
+      if (kind!=='summary') {
+        heading.classList.add('card-open')
+        heading.setAttribute('aria-label',t(joinable?'Join':watchable?'Watch':'Room')+' '+id)
+        heading.onclick=()=>joinable?preview(id,true):watchable?watchGame(id):send('open',{code:id})
+      }
+      card.addEventListener('click',event=>{
+        const face=event.target.closest('button.portrait[data-user]')
+        if (!face) {
+          if (kind!=='summary' && !heading.contains(event.target)) heading.click()
+          return
+        }
+        const player=decodeURIComponent(face.dataset.user)
+        $('public-profile').dataset.player=player
+        renderPublicProfile(player)
+        $('public-profile').showModal()
+      })
       list.append(card)
     }
     if(list.children[index]!==card) list.insertBefore(card,list.children[index]??null)
@@ -1358,7 +1471,7 @@ function updateCards(changed) {
     const pending=entry.requester
     const last=pending && entry.history[entry.room.round-1]?.state
     if (pending) card.querySelector('small').innerHTML=bell+'Rematch'
-    card.querySelector('.stats').innerHTML=cardContents(last?{...last,totals:entry.totals}:entry)
+    card.querySelector('.stats').innerHTML=cardContents(last?{...last,doc:entry.doc,totals:entry.totals}:entry)
   }
   displayPortraits()
   updateInvitation()
@@ -1661,6 +1774,7 @@ function configure(invite,options,previous,settings) {
   if(!invite) {
     networkControls()
     setupBoard(fields)
+    $('advanced').addEventListener('change',()=>{$('config').dataset.custom='true'})
     $('win-info').onclick=()=>$('win-help').showModal()
     $('capture-info').onclick=()=>$('capture-help').showModal()
   }
@@ -1673,7 +1787,7 @@ function configure(invite,options,previous,settings) {
       stopPreview=null
       send('join',{code:invite,color,publicOnly:settings.isPublic===true})
     }
-    else send('create',{solo:offline(),isPublic:!offline() && fields.isPublic.checked,capacity:Number(fields.count.value),hidden:fields.hide.checked,color,
+    else send('create',{tournament:!$('config').dataset.custom,solo:offline(),isPublic:!offline() && fields.isPublic.checked,capacity:Number(fields.count.value),hidden:fields.hide.checked,color,
       ...(fields.mining.checked?{mining:fields.powers.checked?'gradual':'gradual-hidden'}:{}),
       shape:fields.shape.value,size:Number(fields.size.value),
       diagonals:fields.diagonals.checked,captureMode:fields.captureMode.value,target:Number(fields.target.value)})
@@ -1717,6 +1831,7 @@ function wheel(me,points,winners,match=game,round=room.round+1,nameFor=playerNam
   const step=2*Math.PI/seats.length
   const origin=seats.indexOf(me)
   const playing=!over && !paused(match)
+  const displayRound=room.stage??round
   const prior=round>1 && !watching ? roomTotals(rooms.get(code).history,round-1) : null
   const rim=match===game?'wheel-rim':'example-rim'
   const angleFor=i=>Math.PI/2+(i-origin)*step
@@ -1763,7 +1878,7 @@ function wheel(me,points,winners,match=game,round=room.round+1,nameFor=playerNam
       ${winners.map(color=>`<path class="needle" transform="rotate(${angleFor(seats.indexOf(color))*180/Math.PI})"
         d="M0 -2 L22 -2 22 -5 33 0 22 5 22 2 0 2Z"><title>${nameFor(color)}</title></path>`).join('')}
       <circle r="4"/>
-    </g>`:`<text class="round-number" aria-label="Round ${round}" font-size="${round<100?25:18}">${round}</text>`}
+    </g>`:`<text class="round-number" aria-label="${room.stage?'Level':'Round'} ${displayRound}" font-size="${displayRound<100?25:18}">${displayRound}</text>`}
     <g class="signs">
       ${[-1,1].map(side=>`<g class="sign" transform="translate(${side*80*Math.sin(step/2)},${80*Math.cos(step/2)})">
         <circle r="11"/><text>${side<0?'+':'−'}</text>
@@ -1802,7 +1917,7 @@ function resultPopup(points,winners) {
       <path d="M17 16H7Q7 33 20 33M47 16H57Q57 33 44 33M32 42V53M21 55H43"/>
       <path d="M32 17L34 22L40 22L35 26L37 32L32 28L27 32L29 26L24 22L30 22Z" fill="currentColor" stroke="none"/>
     </svg>
-    <small>Round ${room.round+1} complete</small>
+    <small>${room.stage?'Level '+room.stage:'Round '+(room.round+1)+' complete'}</small>
     <h3 id="result-title">${title}</h3>
     ${game.cancelled?'':`<b>${high} ${high===1?'point':'points'}</b>`}
   </div>`
@@ -1827,7 +1942,7 @@ function renderTotals() {
   const history=rooms.get(code).history
   const levels=levelsFor(game,history,room.round)
   const totals=roomTotals(history,room.round)
-  $('totals-note').textContent=room.round===1?'Round 1 only.':'Rounds 1–'+room.round+' only.'
+  $('totals-note').textContent=room.stage?'Previous attempts':room.round===1?'Round 1 only.':'Rounds 1–'+room.round+' only.'
   $('ranking').innerHTML=cardSeats(game.seats,totals).map(color=>{
     const p=room.players.find(player=>player.color===color)
     const name=p?.uid===uid?'You':playerName(color)
@@ -2102,6 +2217,7 @@ function watchGame(id) {
   stopPreview=null
   stopPublic()
   code=id
+  roomHeader(true)
   watching=true
   playRoute()
   loading()
@@ -2115,7 +2231,7 @@ function watchGame(id) {
     if (room?.round!==next.room.round || !next.game.over) reviewed=null
     room=next.room
     game=next.game
-    draw(animate,finished)
+    drawTurn(next,animate,finished)
     displayPortraits()
   },()=>{
     if (!valid()) return
@@ -2152,6 +2268,7 @@ function showDiamondHelp() {
     block:'Stop one opposing single token from moving or enabling moves for two turns.',
     again:'Play one more move.'
   }
+  if (game.diamondVersion>=11 && game.target) delete descriptions.grow
   if (old) {
     delete descriptions.skip
     delete descriptions.grow
@@ -2295,6 +2412,26 @@ function showPower(power,move,earned) {
   }
 }
 
+let reminderKey,reminderTimer
+function stopReminders() {
+  clearInterval(reminderTimer)
+  reminderKey=null
+}
+function remindTurn(active) {
+  const key=active?[code,room.round,room.restartAt,game.turns??0].join('/'):null
+  if (key===reminderKey) return
+  stopReminders()
+  if (!active) return
+  reminderKey=key
+  reminderTimer=setInterval(()=>{
+    if (document.hidden || document.querySelector('dialog[open]') || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    for (const piece of document.querySelectorAll('#position .cell i')) {
+      piece.animate([{transform:'translateX(0)'},{transform:'translateX(-1.6px)'},
+        {transform:'translateX(1.6px)'},{transform:'translateX(0)'}],{duration:125,iterations:4})
+    }
+  },10000)
+}
+
 function draw(animate=false,finishedNow=false) {
   const {seats,turn,over,board,lastMove}=game
   const me=watching?seats[0]:room.players.find(p=>p.uid===uid).color
@@ -2302,6 +2439,7 @@ function draw(animate=false,finishedNow=false) {
   const auto=game.auto.has(me)
   const {sources,destinations}=boardActions(!watching && !filling && seats[turn]===me && !auto?moves(game):[],selected)
   const waiting=paused(game)
+  remindTurn(!over && !filling && !auto && !waiting && !watching && seats[turn]===me)
   $('room-number').textContent=isSolo(code)?'/ Solo':'/ '+code
   const winners=winnerColors(game,points)
   // Keep the controls mounted while the board changes. A bot move can

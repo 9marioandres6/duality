@@ -689,7 +689,7 @@ test('automatic end filling clears diamonds before the first frame and stops new
 
 test('at most two Mint diamonds spawn per round, even when left uncollected',()=>{
   // In the original seven-power stream seed 210 would drop a third Mint at 36.
-  for (const version of [8,9,10]) for (const shape of ['square','honeycomb']) {
+  for (const version of [8,9,10,11]) for (const shape of ['square','honeycomb']) {
     for (const target of [0,15]) for (const mode of ['gradual','gradual-hidden']) {
       const g=enableMining(start(['A','B','C'],false,()=>.33,target,'move','basic',true,shape,8),mode,210,version)
       const drops=[]
@@ -698,9 +698,9 @@ test('at most two Mint diamonds spawn per round, even when left uncollected',()=
         assert.ok(act(g,null,move.to))
         if ([...g.diamonds.values()].filter(p=>p==='grow').length>drops.length) drops.push(turn)
       }
-      assert.deepEqual(drops,version===8?[14,26,36]:[14,26])
+      assert.deepEqual(drops,target && version>=11?[]:version===8?[14,26,36]:[14,26])
       assert.equal(g.diamonds.size,5)
-      if (version>=9) assert.equal(copyPosition(g).growthDrops,2)
+      if (version>=9) assert.equal(copyPosition(g).growthDrops,target && version>=11?0:2)
     }
   }
 })
@@ -938,4 +938,32 @@ test('Mint at a Points edge adds a single complete ring and later edges still gr
   g.board[index]=[g.seats[g.turn]]
   assert.ok(act(g,null,2))
   assert.deepEqual(g.bounds,{x0:-1,y0:-2,cols:12,rows:13})
+})
+
+test('a ten-wide Full Board reserves its last ring for just one Mint diamond',()=>{
+  for (const shape of ['square','honeycomb']) {
+    const g=enableMining(start(['A','B','C'],false,()=>.33,0,'move','basic',true,shape,10),'gradual',210,11)
+    for (let turn=1;turn<=36;turn++) {
+      const move=moves(g).find(m=>m.from===null && !g.diamonds.has(m.to))
+      assert.ok(act(g,null,move.to))
+    }
+    assert.equal(g.growthDrops,1)
+    assert.equal([...g.diamonds.values()].filter(p=>p==='grow').length,1)
+  }
+})
+
+test('passive bot powers can show the landing without revealing the effect early',()=>{
+  for (const power of ['grow','shield','skip']) {
+    const g=seven()
+    g.diamonds.set(1,power)
+    let landing
+    assert.ok(act(g,null,1,{onPassive:frame=>{landing=frame}}))
+    assert.deepEqual(landing.board[1],['A'])
+    assert.equal(landing.lastMove.to,1)
+    assert.equal(landing.board.length,64)
+    assert.equal(landing.shields.size+landing.skips.size+landing.diamonds.size,0)
+    if (power==='grow') assert.equal(g.board.length,100)
+    if (power==='shield') assert.ok(g.shields.has('A'))
+    if (power==='skip') assert.ok(g.skips.has('A'))
+  }
 })

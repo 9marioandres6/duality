@@ -1,10 +1,28 @@
 // Local dictionaries are available offline. Other languages use the browser's
 // on-device Translator API when supported. No content goes to a translation site.
-import {lines,lessons} from './phrases.js?v=41'
+import {lines,lessons} from './phrases.js?v=42'
 
 const codes='en es pt fr de it ru zh ja ko hi id'.split(' ')
 const extra='ar bg bn cs da el fa fi he hr hu kn lt mr ms nl no pl ro sk sl sv ta te th tr uk vi zh-Hant'.split(' ')
 const languages=[...codes,...extra]
+export const countries='AW AF AO AI AX AL AD AE AR AM AS AQ TF AG AU AT AZ BI BE BJ BQ BF BD BG BH BS BA BL BY BZ BM BO BR BB BN BT BV BW CF CA CC CH CL CN CI CM CD CG CK CO KM CV CR CU CW CX KY CY CZ DE DJ DM DK DO DZ EC EG ER EH ES EE ET FI FJ FK FR FO FM GA GB GE GG GH GI GN GP GM GW GQ GR GD GL GT GF GU GY HK HM HN HR HT HU ID IM IN IO IE IR IQ IS IL IT JM JE JO JP KZ KE KG KH KI KN KR KW LA LB LR LY LC LI LK LS LT LU LV MO MF MA MC MD MG MV MX MH MK ML MT MM ME MN MP MZ MR MS MQ MU MW MY YT NA NC NE NF NG NI NU NL NO NP NR NZ OM PK PA PN PE PH PW PG PL PR KP PT PY PS PF QA RE RO RU RW SA SD SN SG GS SH SJ SB SL SV SM SO PM RS SS ST SR SK SI SE SZ SX SC SY TC TD TG TH TJ TK TM TL TO TT TN TR TV TW TZ UG UA UM UY US UZ VA VC VE VG VI VN VU WF WS YE ZA ZM ZW'.split(' ')
+export function flag(region) {
+  if (!countries.includes(region)) return ''
+  return String.fromCodePoint(...[...region].map(c=>127397+c.charCodeAt(0)))
+}
+export function deviceCountry(locales) {
+  for (const tag of locales) {
+    try {
+      const region=new Intl.Locale(tag).region
+      if (countries.includes(region)) return region
+    } catch {}
+  }
+  return ''
+}
+export function countryName(code) {
+  if (!countries.includes(code)) return ''
+  return Intl.DisplayNames?new Intl.DisplayNames([language],{type:'region'}).of(code):code
+}
 const catalog=new Map(lines.trim().split('\n').map(row=>{
   const values=row.split('|')
   if (values.length!==codes.length) throw Error('Missing translation for '+values[0])
@@ -46,6 +64,7 @@ const lookup=s=>catalog.get(s)?.[codes.indexOf(language)] || translated.get(s) |
 export function t(s) {
   if (language==='en') return s
   if (catalog.has(s) || translated.has(s)) return lookup(s)
+  if (/^Level [1-9]$/.test(s)) return lookup('Level')+' '+s.at(-1)
   if (s==='Full Board') return lookup('Full board')
   if (s==='Points') return lookup('points')
   if (s.startsWith('Infinite ')) return lookup('Infinite')+' · '+lookup(s.endsWith('square')?'Square':'Honeycomb')
@@ -135,7 +154,11 @@ export function setupLanguage() {
   try {saved=localStorage.getItem(preference)||'auto'} catch {}
   function option(code) {
     const name=Intl.DisplayNames?new Intl.DisplayNames([code],{type:'language'}).of(code):code
-    select.add(new Option(name[0].toLocaleUpperCase(code)+name.slice(1),code))
+    const region=({en:'GB',es:'ES',pt:'BR','zh-Hant':'TW',ar:'SA'})[code]??new Intl.Locale(code).maximize().region
+    const item=new Option(flag(region)||name,code)
+    item.title=name
+    item.setAttribute('aria-label',name)
+    select.add(item)
   }
   for (const code of codes) option(code)
   const observer=new MutationObserver(changes=>{

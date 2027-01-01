@@ -1,5 +1,5 @@
-import {chooseBot,observeMove,levelsFor} from './bots.js?v=41'
-import {start, enableMining, miningModes, colors, captureModes, botLevels, trainedLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=41'
+import {chooseBot,observeMove,levelsFor} from './bots.js?v=42'
+import {start, enableMining, miningModes, colors, captureModes, botLevels, trainedLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=42'
 
 export const roomDefaults={shape:'square',capacity:3,captureMode:'add',botLevel:'basic',diagonals:true}
 export const targets=[6,9,12,15]
@@ -153,7 +153,7 @@ export function replay(doc) {
     if (doc.mining) enableMining(board,doc.mining,seed+round,doc.version??6)
     return {...board,bots,away:new Set()}
   }
-  let game=newBoard(random)
+  let game=newBoard(random),beforePower
   game.legacyMoves=!(doc.version>=6)
   game.legacyEnd=!(doc.version>=5)
   if (round) game.away=new Set(humans)
@@ -223,7 +223,9 @@ export function replay(doc) {
     if (bot && !doc.botVersion) playBot()
     else if (bot || (event.kind==='move' && color===turn && !automatic(game))) {
       const before=game.turn
-      if (act(game,event.from,event.to,{capture:event.capture,autoFinish:false}) && doc.botVersion) {
+      // A transient frame for the last bot landing, never written to Firebase.
+      const onPassive=bot && index===log.length-1 ? frame=>{beforePower=frame}:undefined
+      if (act(game,event.from,event.to,{capture:event.capture,autoFinish:false,onPassive}) && doc.botVersion) {
         if (bot && (game.lastMove.bonus || game.lastMove.used)) game.lastMove.bot=true
         if (event.capture!=='clean' && event.capture!=='shift' && event.capture!=='block') observeMove(game,game.lastMove,before)
         // In older rounds a final fill can pause at a diamond. Reconstruct that same pause
@@ -241,7 +243,7 @@ export function replay(doc) {
   delete game.legacyMoves
   // Replay recorded moves first so pre-upgrade results never change.
   if (!game.mining) finishAlone(game,true)
-  return {room,game}
+  return {room,game,...(beforePower?{beforePower}:{})}
 }
 
 // Public summaries never enter the member map, replay, bot scheduling or

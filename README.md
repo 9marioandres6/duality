@@ -87,7 +87,7 @@ The room screens use `#/join/123456`, `#/lobby/123456`, `#/play/123456` and
 the signed-in player's own seat or open a live game as a viewer. Access is
 enforced by Firestore. Closing a policy restores the underlying screen.
 A room keeps one history entry across rounds. Back, the Duality logo and
-Leave return to Main. The heart offers Mercado Pago and Binance Pay. The inline QR encodes the
+Leave return to Main. The heart offers Mercado Pago, Patreon and Binance Pay. The inline QR encodes the
 same public Binance Pay link as the button. Verify both together when
 changing the recipient. Payment takes place on the provider’s site or app.
 
@@ -130,15 +130,16 @@ Guests get a unique anonymous handle. They can choose a name on Main
 and save it with Enter, the checkmark or by leaving the field.
 Registration replaces the default handle
 with the part of the Google email before the @ sign, preserving custom names.
-A suffix breaks ties. Edits in My profile autosave. The Google profile picture
+A suffix breaks ties. Name edits in My profile autosave. The Google profile picture
 is used when available. Uploading or removing a picture overrides this default,
 including on later sign-ins. Use Google photo restores the Google picture.
 
 Room cards and lobbies show an avatar and color badge. A person icon is the
 fallback for humans. Each bot has its own vector portrait. Uploads are cropped to a
-128 × 128 JPEG in the browser. Only the thumbnail, a Google picture URL or
-an explicit removal is saved in `sparkAvatars`. Signed-in users with a user ID
-can read that avatar, the player name and the current career score. Only the owner can update it. Listing avatars is blocked
+128 × 128 JPEG in the browser. Players can save country and About me alongside the name, career score and
+photo in `sparkAvatars`. Tapping a human avatar on a public card opens their
+public profile. Country defaults to the browser locale region when available.
+Birthdate is stored only in the owner's private `sparkProfiles` document. Only the owner can update it. Listing avatars is blocked
 and private profile documents remain owner-only. No Cloud Storage is required.
 
 Create Room shows the seat count (3–7), your color and Make Public.
@@ -236,23 +237,37 @@ their original fixed boards. Each recorded index uses the dimensions just
 before that action. Replay reconstructs the bounds and keeps the original
 honeycomb column parity when the left edge grows.
 
+### Solo levels
+
+Quick play and new rooms started by one human with untouched Advanced options
+use levels 1–9. Public rooms remain online for spectators. Any change inside
+Advanced opts out, even if the player later restores the default. A positive
+score advances one level, capped at nine. Otherwise Play again repeats the
+same level. Attempt numbers still drive archives, seeds and bot adaptation.
+`stageBoard` applies the level settings during replay and to public summaries.
+
+On supported browsers, tap Fullscreen in the room header. Installing Duality
+on the home screen also allows it to run in a standalone window. While waiting
+for the local human to move, tokens shake for 500 ms every ten seconds unless
+reduced motion is enabled, a dialog is open or the tab is hidden.
+
 ### Diamonds
 
-Diamonds are opt-in under Advanced. The room stores a single immutable
-`mining` mode. Its seed and round determine the layout and powers across
+Diamonds are opt-in under Advanced or included in levels 5–8.
+Custom rooms store a single immutable `mining` mode. Its seed and round determine the layout and powers across
 all devices. Hidden mode masks every gem in gray. Bots can see diamond locations
 but cannot predict a hidden power or future drop during lookahead.
 
 One diamond appears on an available empty cell every five to ten normal
 moves. Target selections do not advance the counter. Existing rounds
-retain their original rules. New rounds and rematches use version 10.
+retain their original rules. New diamond rounds and rematches use version 11.
 
 * Coral skips the next turn. The player's visible tokens dim.
 * Pink cleans any occupied cell, including a stack.
 * Gold protects the player's tokens from captures through the next two
   turns. A white ring marks protection. Cleaning and blocking are separate from capture.
-* Mint adds one ring. At most two Mint diamonds can appear per round,
-  including any left on the board. Full Board fits up to ten cells per side and pans
+* Mint adds one ring on Full Board only. At most two can appear per round,
+  including any left uncollected, and only one on a 10×10 board to cap growth at 12×12. Full Board fits up to ten cells per side and pans
   beyond ten. Repeat Mint drops become rarer as a finite board grows,
   with relative probability 1 / (1 + rings already added) squared.
 * Blue moves a free single token of any color to a neighboring empty cell
@@ -265,8 +280,7 @@ retain their original rules. New rounds and rematches use version 10.
 Extra actions share a turn. A skipped turn advances timers. Automatic
 filling clears all diamonds before the first automatic token and stops further drops. The announcement stays anchored to
 the cell for a two-second rise and one-second fade. Human players can act
-immediately. Bots use the normal delay for the current round, even with
-one legal target. Visible games include a diamond guide in the action bar.
+immediately. Bots apply a power after one second. If a bot moves next, it waits another second. Visible games include a diamond guide in the action bar.
 Powers visible is checked by default when Diamonds is enabled. The last
 move marker starts fading in after one second without another move. The
 marker, new move dots and new diamonds each fade in over one second.

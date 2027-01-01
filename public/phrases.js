@@ -1,5 +1,15 @@
 // English | Spanish | Portuguese | French | German | Italian | Russian | Chinese | Japanese | Korean | Hindi | Indonesian
 export const lines=`
+Level|Nivel|Nível|Niveau|Level|Livello|Уровень|关卡|レベル|레벨|स्तर|Level
+Previous attempts|Intentos anteriores|Tentativas anteriores|Essais précédents|Bisherige Versuche|Tentativi precedenti|Прошлые попытки|之前的尝试|過去の挑戦|이전 시도|पिछले प्रयास|Percobaan sebelumnya
+Country|País|País|Pays|Land|Paese|Страна|国家或地区|国・地域|국가|देश|Negara
+Birthdate|Fecha de nacimiento|Data de nascimento|Date de naissance|Geburtsdatum|Data di nascita|Дата рождения|出生日期|生年月日|생년월일|जन्म तिथि|Tanggal lahir
+About me|Sobre mí|Sobre mim|À propos de moi|Über mich|Su di me|Обо мне|关于我|自己紹介|자기소개|मेरे बारे में|Tentang saya
+Save profile|Guardar perfil|Salvar perfil|Enregistrer le profil|Profil speichern|Salva profilo|Сохранить профиль|保存资料|プロフィールを保存|프로필 저장|प्रोफ़ाइल सहेजें|Simpan profil
+Player profile|Perfil del jugador|Perfil do jogador|Profil du joueur|Spielerprofil|Profilo giocatore|Профиль игрока|玩家资料|プレイヤー情報|플레이어 프로필|खिलाड़ी की प्रोफ़ाइल|Profil pemain
+Country and About me are public. Your birthdate stays private.|El país y «Sobre mí» son públicos. Tu fecha de nacimiento es privada.|O país e “Sobre mim” são públicos. Sua data de nascimento é privada.|Le pays et « À propos de moi » sont publics. Votre date de naissance reste privée.|Land und „Über mich“ sind öffentlich. Dein Geburtsdatum bleibt privat.|Paese e “Su di me” sono pubblici. La data di nascita resta privata.|Страна и раздел «Обо мне» видны всем. Дата рождения скрыта.|国家或地区和自我介绍公开显示。出生日期保密。|国・地域と自己紹介は公開されます。生年月日は非公開です。|국가와 자기소개는 공개됩니다. 생년월일은 비공개입니다.|देश और परिचय सार्वजनिक हैं। जन्म तिथि निजी है।|Negara dan Tentang saya bersifat publik. Tanggal lahir tetap pribadi.
+Monthly support|Apoyo mensual|Apoio mensal|Soutien mensuel|Monatliche Unterstützung|Sostegno mensile|Ежемесячная поддержка|每月支持|毎月の支援|월간 후원|मासिक सहयोग|Dukungan bulanan
+Fullscreen|Pantalla completa|Tela cheia|Plein écran|Vollbild|Schermo intero|Полный экран|全屏|全画面|전체 화면|पूर्ण स्क्रीन|Layar penuh
 Move one token|Mover una ficha|Mover uma peça|Déplacer un pion|Einen Stein bewegen|Sposta una pedina|Переместить фишку|移动一枚棋子|コマを1つ動かす|말 하나 이동|एक गोटी चलें|Pindahkan satu bidak
 Block one token|Bloquear una ficha|Bloquear uma peça|Bloquer un pion|Einen Stein blockieren|Blocca una pedina|Заблокировать фишку|封锁一枚棋子|コマを1つ封じる|말 하나 차단|एक गोटी रोकें|Blokir satu bidak
 Clear one cell|Vaciar una casilla|Limpar uma casa|Vider une case|Ein Feld räumen|Svuota una casella|Очистить клетку|清空一格|1マス空ける|한 칸 비우기|एक खाना खाली करें|Kosongkan satu petak

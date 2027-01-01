@@ -3,9 +3,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Duality</title>
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=41">
-<link rel="stylesheet" href="style.css?v=41">
-<link rel="preload" href="landing.webp?v=41" as="image">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#0d0e1c">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=42">
+<link rel="stylesheet" href="style.css?v=42">
+<link rel="preload" href="landing.webp?v=42" as="image">
 <body>
 <section id="app">
   <header>
@@ -20,6 +25,11 @@
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M12 21 3.4 12.6C-2 7.2 5.6-.9 12 5.5 18.4-.9 26 7.2 20.6 12.6Z"/></svg>
       </button>
       <button id="register" hidden title="Sign up or sign in with Google">Sign Up</button>
+      <button id="fullscreen" hidden aria-label="Fullscreen" title="Fullscreen" aria-pressed="false">
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/>
+        </svg>
+      </button>
       <button id="more" aria-label="Menu" aria-expanded="false" aria-controls="menu">
         <svg width="6" height="24" fill="currentColor" aria-hidden="true"><circle cx="3" cy="4" r="2"/><circle cx="3" cy="12" r="2"/><circle cx="3" cy="20" r="2"/></svg>
       </button>
@@ -72,6 +82,7 @@
       <h3>Guest and Google accounts</h3>
       <p>When you visit, Firebase creates or restores a sign-in session. Guests get an account ID and a generated name. If you choose Google sign-in, Firebase receives your Google account details. Duality may use the part of your email before the @ sign as your player name and show your Google photo. You can change both in My profile.</p>
       <h3>What other players can see</h3>
+      <p>Country, birthdate and About me are optional. The device’s regional setting suggests a country. Saving your profile makes the country and About me visible to other players. You can clear either field. Your birthdate is stored in your private profile and is never shown to other players.</p>
       <p>Players in your room see names, colors, pictures, moves and results. People with a room code can see lobby details, including player names, account IDs and starting difficulty levels, before the game starts. Signed-in players, including guests, can look up a player’s name, picture and career score if they know the account ID.</p>
       <p>Public rooms appear on Main for all players, including guests. The listing shows the room code, game settings, seat count, activity time and whether play has started. Listings can include seat colors and account IDs to show names, pictures and career scores. Public games started with live viewing enabled stay online even with just one human. Viewers can read the current round, including moves, player details and results. Hiding scores changes their display, but scores can be calculated from the board. Archived rounds are for participants only.</p>
       <h3>Viewers and chat</h3>
@@ -79,7 +90,7 @@
       <h3>Private comments</h3>
       <p>When you leave a comment, Firebase stores your message, player name, account ID and the time you sent it. Only the game owner can read comments in Duality. Please leave out sensitive information. You can request deletion by email.</p>
       <h3>Donations</h3>
-      <p>The heart offers two ways to support Duality. Mercado Pago or Binance Pay handles your payment. Duality does not collect card or wallet details.</p>
+      <p>You can support Duality through Mercado Pago, Binance Pay or a recurring Patreon membership. Your chosen provider handles the payment. Duality does not collect card or wallet details.</p>
       <h3>Saved games and browser storage</h3>
       <p>Firebase stores your profile and online rooms, including their members, settings, moves and scores. Online rooms and results can remain after you leave. Solo boards and moves stay in this browser. To keep your career score up to date, your private profile stores the total, a random browser ID, and the combined solo points and number of completed rounds for that browser. Offline results count when you reconnect. This browser remembers when you last read each room chat and your language choice. Automatic language selection uses your browser settings and time zone. Some languages use the browser’s on-device translator. Your combined score determines a difficulty level from 1 to 5. Online lobbies share this level. Only public room cards with open seats display career scores. Duality caches game files and remembers your last player ID and a score summary for offline play. Clearing site data deletes local games. Your browser stores sign-in information, session state, whether you accepted the current terms and your analytics choice. Clearing site data can disconnect a guest account and does not delete saved games from Firebase.</p>
       <h3>Google Analytics</h3>
@@ -117,6 +128,22 @@
       <div id="name-status" role="status"></div>
     </form>
     <p id="points"></p>
+    <form id="details">
+      <label><span>Country</span><select id="country" translate="no"></select></label>
+      <label><span>Birthdate</span><input id="birthdate" type="date" min="1900-01-01" autocomplete="bday"></label>
+      <label><span>About me</span><textarea id="about" maxlength="400" rows="3"></textarea></label>
+      <p>Country and About me are public. Your birthdate stays private.</p>
+      <button class="primary" id="save-details">Save profile</button>
+      <div id="details-status" role="status"></div>
+    </form>
+  </dialog>
+  <dialog id="public-profile" aria-labelledby="public-name">
+    <form method="dialog"><button aria-label="Close">×</button></form>
+    <small>Player profile</small>
+    <div id="public-photo"></div>
+    <h2 id="public-name" translate="no"></h2>
+    <div id="public-country" translate="no"></div>
+    <p id="public-about" dir="auto" translate="no"></p>
   </dialog>
   <dialog id="comments" aria-labelledby="comments-title">
     <form method="dialog" class="comments-heading">
@@ -163,6 +190,10 @@
     </form>
     <div class="providers">
       <a href="https://link.mercadopago.com.ar/mariochalita" target="_blank" rel="noopener noreferrer" translate="no">Mercado Pago <svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13 13 3M4 3h9v9"/></svg></a>
+      <a id="patreon" href="https://www.patreon.com/c/Dualidad" target="_blank" rel="noopener noreferrer">
+        <span translate="no">Patreon</span> · <span>Monthly support</span>
+        <svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13 13 3M4 3h9v9"/></svg>
+      </a>
       <a id="binance-pay" href="https://app.binance.com/uni-qr/AvtrzThc" target="_blank" rel="noopener noreferrer">
         <span translate="no">Binance Pay <svg aria-hidden="true" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13 13 3M4 3h9v9"/></svg></span>
         <img width="185" height="185" alt="Binance Pay QR" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAN4AAADeAQAAAAB6HIMaAAABhElEQVR42u2YQYrkMAxFn8eGWjrQB5ijqG5WZ5obOAcaUJYNCn8WdjKrmW2roUwISbQRytf7sov45zp/8J/1Dr6DXxdEmso1+pAD1HmXImW2VZIbmKTA5DY/Rs7CH6VBwLntD6dBKc+USmj300MUXueGjm8g6s9SYK8aibusAXRxAMSHl0L9jWYgMROq31daJjRAf6u8R6N2ZeZtdQKiS24Bcos+0vJ2LrAqzS6rSXk73WFUR05gga3XrO4Qxyu6zp+jXbZLV14m9PX3pUEfy3/T6tYnxwy4VZFWt3TdTFhFTpytHGnMhKsvMqTtsrJZKS/6mC12bpxbXneQW5UkRR/RVTUC0nbZ9LKph3tayMsErZJWKaA6SpztzDCw6Iu9ZObtnBP6NTpKmXeRV5IjuoDqthwtJcGmHYA9fJfbJYa88211k8/JdpU3M8Gqr0Hx6jWl3enMdW6/Pj/URItdxzOvEjT3OHbBYWTusrOUstHY2/FsRwHmgVi+2pb3afM7+A2DfwBhTHjz+xJKpgAAAABJRU5ErkJggg==">
@@ -212,7 +243,7 @@
     </form>
     <div id="instructions" tabindex="0">
       <figure id="score-wheel">
-        <img width="1024" height="1536" src="scoring.webp?v=41" alt="You are violet, with Minty on your left and Coral on your right.">
+        <img width="1024" height="1536" src="scoring.webp?v=42" alt="You are violet, with Minty on your left and Coral on your right.">
         <span class="your-label" aria-hidden="true">You</span>
       </figure>
       <ol class="steps">
@@ -223,8 +254,9 @@
             <li>For each token placed on the board by the opponent to your <b class="minus">right</b>, you lose one point.</li>
           </ul>
           <p>In the example below, <b class="mint">Minty</b> is on your left with 4 tokens. <b class="coral">Coral</b> is on your right with 5. Your score is <b>4 − 5 = −1</b>.</p>
-          <figure id="score-example">
-            <img width="1024" height="1536" src="scoring.webp?v=41" alt="Minty has four tokens and Coral has five. Your score is minus one.">
+          <figure id="score-example" role="img" aria-label="Minty has four tokens and Coral has five. Your score is minus one.">
+            <div class="example-score" aria-hidden="true"><b class="mint">4</b> − <b class="coral">5</b> = <b>−1</b></div>
+            <div class="board square" style="--width:8;--height:8" aria-hidden="true"></div>
           </figure>
           <dl class="score-guide">
             <dt>Player on your left</dt><dd class="plus">+1 per token</dd>
@@ -250,6 +282,6 @@
   </dialog>
 </section>
 <div id="notice" role="alert"></div>
-<script type="module" src="app.js?v=41"></script>
+<script type="module" src="app.js?v=42"></script>
 </body>
 </html>

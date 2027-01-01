@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {roomDirectory,commands,replay,automatic,botDelay,defaultName,guestName,cardSeats,roomCards,roomTotals,standings,finalScores,readRound,rematchRequester,retiredHexagon,removeRetiredRoom} from './public/spark.js'
+import {roomDirectory,commands,replay,automatic,botDelay,nextStage,defaultName,guestName,cardSeats,roomCards,roomTotals,standings,finalScores,readRound,rematchRequester,retiredHexagon,removeRetiredRoom} from './public/spark.js'
 import {audienceIds,postChat,isCommentOwner,chatBadge} from './public/community.js'
 import {scores,moves,paused} from './public/game.js'
 
@@ -736,4 +736,14 @@ test('chat badge ignores own posts and distinguishes repeated messages in a full
   assert.equal(chatBadge(data,'me',100).unread,false)
   assert.equal(chatBadge(data,'other',90).unread,false)
   assert.equal(chatBadge({...data,at:101},'me',100).unread,true)
+})
+
+test('level promotion depends on this attempt and stops at level nine',()=>{
+  const game={seats:['Violet','Mint','Coral'],over:true}
+  const room={players:[{color:'Violet'}],stage:5,round:20}
+  for(const [board,level] of [[[['Mint']],6],[[['Mint'],['Coral']],5],[[['Coral']],5]]) {
+    assert.equal(nextStage({room,game:{...game,board}}),level)
+  }
+  assert.equal(nextStage({room:{...room,stage:9},game:{...game,board:[['Mint']]}}),9)
+  assert.equal(nextStage({room:{...room,stage:undefined},game}),null)
 })

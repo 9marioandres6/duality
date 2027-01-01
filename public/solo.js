@@ -20,10 +20,10 @@ export async function soloTurn(uid,name,saved,data) {
     runTransaction:(_,work)=>work({
       get:key=>({data:()=>key==='sparkProfiles'?profile:doc}),
       set:(key,value)=>{
-        if (key==='sparkRooms') doc={...value,started:true,version:value.mining?10:6,playedAt:Date.now()}
+        if (key==='sparkRooms') doc={...value,started:true,version:value.mining?11:6,playedAt:Date.now()}
         else if (key==='archive') {
           const result=finalScores(replay(doc).game)
-          history=[...history,{round:value.round,version:value.version,result}]
+          history=[...history,{round:value.round,version:value.version,result,...(value.stage?{stage:value.stage}:{})}]
         } else throw new RoomError('Unavailable in a solo game.')
       },
       update:(key,fields)=>{

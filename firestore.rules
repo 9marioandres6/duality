@@ -61,7 +61,11 @@ service cloud.firestore {
       }
       allow get: if signed();
       allow create, update: if signed() && me() == uid
-        && request.resource.data.keys().hasOnly(['photo','name','totalScore'])
+        && request.resource.data.keys().hasOnly(['photo','name','totalScore','country','about'])
+        && request.resource.data.get('country','') is string
+        && request.resource.data.get('country','').matches('^([A-Z]{2})?$')
+        && request.resource.data.get('about','') is string
+        && request.resource.data.get('about','').size() <= 400
         && validPhoto(request.resource.data.get('photo',null))
         && (!request.resource.data.keys().hasAny(['name','totalScore'])
           || (request.resource.data.name == getAfter(profile()).data.name
@@ -138,6 +142,8 @@ service cloud.firestore {
             && p.legacy == {'room':old.room,'round':old.get('round',0)}
             && (changed.hasOnly(['legacy']) || (p.room == null && p.round == 0)))
           : (changed.hasOnly(['performance']) ? performanceChange(old,p.performance)
+            : changed.hasOnly(['birthdate']) ? (p.birthdate is string
+              && p.birthdate.matches('^([0-9]{4}-[0-9]{2}-[0-9]{2})?$'))
             : changed.hasOnly(['name']) ? rename(old,p)
             : (changed.hasOnly(['room','round']) && p.round is int
               && (old.room == null ? enter(old,p) : exitRoom(old,p))));
@@ -193,7 +199,8 @@ service cloud.firestore {
       function matchesRoom(r,p) {
         return r.get('isPublic',false) && p.playedAt == request.time
           && p.keys().hasOnly(['capacity','shape','size','target','captureMode',
-            'diagonals','hidden','started','seats','playedAt','openAt','picks','round','bots','live'])
+            'diagonals','hidden','started','seats','playedAt','openAt','picks','round','bots','live','stage'])
+          && p.get('stage',0)==r.get('stage',0)
           && p.get('live',false)==r.get('live',false)
           && roster(r,p)
           && (!r.started && r.members.size()<r.capacity ? p.openAt == request.time : !('openAt' in p))
@@ -251,7 +258,9 @@ service cloud.firestore {
       }
       function createRoom(r) {
         return code.matches('^[0-9]{6}$')
-          && r.keys().hasOnly(['players','capacity','members','seed','hidden','log','started','picks','target','captureMode','botLevel','diagonals','shape','size','zigzag','version','playedAt','botVersion','expanding','isPublic','publicRoster','mining'])
+          && r.keys().hasOnly(['players','capacity','members','seed','hidden','log','started','picks','target','captureMode','botLevel','diagonals','shape','size','zigzag','version','playedAt','botVersion','expanding','isPublic','publicRoster','mining','tournament'])
+          && (!('tournament' in r) || (r.tournament==true && !r.started && r.shape=='square'
+            && r.size==8 && r.target==0 && r.captureMode=='add' && r.diagonals && !r.hidden && !('mining' in r)))
           && (!('mining' in r) || (!r.started && r.botVersion==1
             && r.mining in ['gradual','gradual-hidden']))
           && (!('publicRoster' in r) || (r.publicRoster == true && r.isPublic == true))
@@ -271,8 +280,9 @@ service cloud.firestore {
       function lobby(old,r) {
         let i = old.players.size();
         let changed = r.diff(old).affectedKeys();
-        return (me() == old.members[0] && changed.hasOnly(['started','version','playedAt','live'])
-              && (!('live' in r) || (old.get('isPublic',false) && r.live==true)) && r.playedAt == request.time && r.started == true && r.version == ('mining' in r ? 10 : 6))
+        return (me() == old.members[0] && changed.hasOnly(['started','version','playedAt','live','stage'])
+              && (old.get('tournament',false) && old.members.size()==1 ? r.stage==1 : !('stage' in r))
+              && (!('live' in r) || (old.get('isPublic',false) && r.live==true)) && r.playedAt == request.time && r.started == true && r.version == ('mining' in r || r.get('stage',0) in [5,6,7,8] ? 11 : 6))
           || (changed.hasOnly(['players','members','picks'])
             && validPicks(r) && r.picks.diff(old.picks).affectedKeys().hasOnly([me()])
             && !(me() in old.members) && i < old.capacity
@@ -290,20 +300,23 @@ service cloud.firestore {
       }
       function cell(n,count) { return n is int && n>=0 && n<count; }
       function validMove(event,r) {
-        let mode = r.get('captureMode','move');
-        let size = r.get('size',8);
+        let stage = r.get('stage',0);
+        let mode = stage in [4,9] ? 'move' : (stage in [5,8] ? 'choose' : r.get('captureMode','move'));
+        let infinite = r.get('expanding',false) || stage in [3,6,7];
+        let mining = 'mining' in r || stage in [5,6,7,8];
+        let size = infinite ? 10 : (stage in [8,9] ? 6 : r.get('size',8));
         // Mint adds two rows and columns. A single recorded action can
         // also trigger automatic end filling. Replay checks exact bounds.
         let side = r.get('version',0)>=8 ? size+2*r.log.size()
-          : (r.get('expanding',false) ? size+r.log.size() : size);
+          : (infinite ? size+r.log.size() : size);
         let count = side*side;
         let capture = event.get('capture','move');
         return event.keys().hasOnly(['uid','rules','kind','from','to','capture'])
-          && (!r.get('expanding',false) || r.log.size()>0 ||
+          && (!infinite || r.log.size()>0 ||
             (event.to>=10 && event.to<90 && event.to%10!=0 && event.to%10!=9))
           && cell(event.to,count) && (event.from == null
-            ? (!('capture' in event) || ('mining' in r && (capture=='clean' || (r.get('version',0)>=8 && capture=='block'))))
-            : (cell(event.from,count) && (('mining' in r && capture=='shift' && event.from!=event.to)
+            ? (!('capture' in event) || (mining && (capture=='clean' || (r.get('version',0)>=8 && capture=='block'))))
+            : (cell(event.from,count) && ((mining && capture=='shift' && event.from!=event.to)
               || (capture in ['move','add'] && (mode == 'choose' ? 'capture' in event : capture == mode)))));
       }
       function linked(r) {
@@ -312,7 +325,7 @@ service cloud.firestore {
       }
       function append(old,r) {
         let event = r.log[old.log.size()];
-        return event.uid == me() && event.rules==7 && (old.get('expanding',false) || old.log.size()<1024)
+        return event.uid == me() && event.rules==7 && (old.get('expanding',false) || old.get('stage',0) in [3,6,7] || old.log.size()<1024)
           && r.playedAt == request.time
           && (event.kind=='away' ? leaving() : (linked(r)
             || (event.kind=='bot' && old.log.hasAny([{'uid':me(),'rules':7,'kind':'auto','enabled':true}]))))
@@ -331,7 +344,9 @@ service cloud.firestore {
         let id = string(old.get('round',0));
         let history = /databases/$(database)/documents/sparkRooms/$(code)/rounds/$(id);
         return r.round == old.get('round',0)+1
-          && linked(r) && r.version == ('mining' in r ? 10 : 6)
+          && ('stage' in old ? (r.stage is int && r.stage<=9 && r.stage>=old.stage && r.stage<=old.stage+1)
+            : !('stage' in r))
+          && linked(r) && r.version == ('mining' in r || r.get('stage',0) in [5,6,7,8] ? 11 : 6)
           && (old.get('version',0)<4 || old.log.size()>=old.get('capacity',3))
           && r.playedAt == request.time
           && r.log == [{'uid':me(),'kind':'back','rules':7}]
@@ -339,9 +354,9 @@ service cloud.firestore {
       }
       function play(old,r) {
         let changed=r.diff(old).affectedKeys();
-        return me() in old.members && changed.hasOnly(['log','round','names','version','playedAt'])
+        return me() in old.members && changed.hasOnly(['log','round','names','version','playedAt','stage'])
           && (!changed.hasAny(['names']) || updateName(old,r))
-          && (changed.hasAny(['round']) ? rematch(old,r) : (!changed.hasAny(['version']) && append(old,r)));
+          && (changed.hasAny(['round']) ? rematch(old,r) : (!changed.hasAny(['version','stage']) && append(old,r)));
       }
       function updateName(old,r) {
         return me() in old.members && getAfter(profile()).data.room == code
@@ -401,7 +416,8 @@ service cloud.firestore {
       match /rounds/{id} {
         function archive(data) {
           let before=get(room(code)).data;
-          return me() in before.members && data.keys().hasOnly(['round','log','version'])
+          return me() in before.members && data.keys().hasOnly(['round','log','version','stage'])
+            && data.get('stage',0)==before.get('stage',0)
             && data.version==before.get('version',0)
             && data.round==before.get('round',0) && id==string(data.round)
             && data.log==before.log && getAfter(room(code)).data.round==data.round+1;

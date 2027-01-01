@@ -116,7 +116,10 @@ function drawPower(game) {
   if (game.diamondVersion<8) return powers[drawNumber(game,game.legacyDiamonds?3:4)]
   // Grow is last. Count drops, including unclaimed diamonds, so a
   // player cannot stockpile more than two expansions in a round.
-  const count=game.growthDrops>=2?powers.length-1:powers.length
+  // Reserve space for unclaimed Mint diamonds too. An infinite board
+  // already expands on border moves and never needs this power.
+  const limit=game.diamondVersion>=11?(game.target?0:Math.min(2,(12-game.size)/2)):2
+  const count=game.growthDrops>=limit?powers.length-1:powers.length
   const power=powers[drawNumber(game,count)]
   // On a finite board each extra ring creates more opportunities for
   // another ring. Taper repeat growth so Full Board games can still end.
@@ -134,7 +137,7 @@ function drawNumber(game,count) {
   game.gemSeed=(Math.imul(game.gemSeed,1664525)+1013904223)>>>0
   return Math.floor(game.gemSeed/4294967296*count)
 }
-export function enableMining(game,mode,seed,version=10) {
+export function enableMining(game,mode,seed,version=11) {
   if (!miningModes.includes(mode)) throw new RangeError('Invalid diamond settings.')
   // Pre-v7 rounds retain their original stream, drop schedule and targets.
   game.diamondVersion=version

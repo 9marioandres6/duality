@@ -4,7 +4,7 @@ import * as fs from 'firebase/firestore'
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 import {postChat,submitComment} from './public/community.js'
-import {moves,paused} from './public/game.js'
+import {moves,paused,act,scoringNeighbors} from './public/game.js'
 import {initializePerformance,settleRoom,settleSolo,roomDirectory,publicDirectory,commands,replay,automatic,removeRetiredRoom} from './public/spark.js'
 
 assert.match(process.env.FIRESTORE_EMULATOR_HOST ?? '',/^(127\.0\.0\.1|localhost):\d+$/)
@@ -488,7 +488,7 @@ try {
   await arrive(third,publicSolo)
   const withBots=(await fs.getDoc(fs.doc(db[third],'sparkRooms',publicSolo))).data()
   assert.equal(replay(withBots).game.bots.size,2)
-  assert.equal(withBots.version,10)
+  assert.equal(withBots.version,11)
   assert.equal(withBots.mining,'gradual-hidden')
   const miningRef=fs.doc(db[visitor],'sparkRooms',publicSolo)
   await assertFails(fs.updateDoc(miningRef,{mining:'gradual'}))
@@ -501,6 +501,53 @@ try {
     batch.update(summary(publicSolo),{playedAt:fs.serverTimestamp()})
     await batch.commit()
     assert.equal(replay((await fs.getDoc(miningRef)).data()).game.turns,undefined)
+  }
+  // Private data cannot be copied to the signed-in directory.
+  const tour='tourplayer'
+  db[tour]=env.authenticatedContext(tour).firestore()
+  await send(tour,'register',{name:tour})
+  await send(tour,'details',{country:'AR',about:'Hello',birthdate:'1992-02-29'})
+  const face=fs.doc(db[tour],'sparkAvatars',tour)
+  assert.equal((await fs.getDoc(face)).data().country,'AR')
+  assert.ok(!('birthdate' in (await fs.getDoc(face)).data()))
+  await assertFails(fs.getDoc(fs.doc(db.bob,'sparkProfiles',tour)))
+  await assertFails(fs.updateDoc(face,{birthdate:'1992-02-29'}))
+  await assertFails(fs.updateDoc(face,{about:'x'.repeat(401)}))
+  await assertFails(fs.updateDoc(face,{country:'Argentina'}))
+  await send(tour,'details',{country:'',about:'',birthdate:''})
+  const challenge=await send(tour,'create',{color:'Violet',tournament:true,isPublic:true})
+  await send(tour,'start',{code:challenge})
+  assert.equal((await published(challenge)).stage,1)
+  const tourRef=fs.doc(db[tour],'sparkRooms',challenge)
+  await assertFails(fs.updateDoc(tourRef,{stage:2}))
+  // Build a completed attempt with the same replay code, then test the
+  // real archive, stage transition, summary and first move as the owner.
+  const tourStart=(await fs.getDoc(tourRef)).data()
+  for(const stage of [1,2,3,4,5,6,7,8,9]) {
+    const seed=[0,1,1,124,2,1,10,12,1,4][stage]
+    const sample={...tourStart,seed,round:stage-1,stage,version:stage>=5 && stage<=8?11:6,
+      log:[{uid:tour,rules:7,kind:'back'},{uid:tour,rules:7,kind:'auto',enabled:true}]}
+    const g=replay(sample).game
+    const [,right]=scoringNeighbors(g.seats,g.seats.indexOf('Violet'))
+    while(!g.over && sample.log.length<220) {
+      const legal=moves(g)
+      const move=stage===3 ? legal[((sample.log.length-1)*13+seed*7)%legal.length]
+        : legal.find(m=>g.board[m.to][0]===right)
+          ??legal.find(m=>g.board[m.to][0]==='Violet' && g.seats[g.turn]===right)
+          ??legal.find(m=>!g.board[m.to].length && !g.diamonds?.has(m.to))??legal[0]
+      sample.log.push({uid:tour,rules:7,kind:'bot',...move})
+      assert.ok(act(g,move.from,move.to,{capture:move.capture}))
+    }
+    assert.ok(g.over)
+    await env.withSecurityRulesDisabled(ctx=>fs.setDoc(fs.doc(ctx.firestore(),'sparkRooms',challenge),sample))
+    await send(tour,'again',{code:challenge,round:stage-1})
+    const next=(await fs.getDoc(tourRef)).data()
+    assert.equal(next.stage,(await published(challenge)).stage)
+    assert.equal(next.stage,Math.min(9,stage+1))
+    const action={code:challenge,round:stage,revision:1}
+    const board=replay(next).game
+    if (automatic(board)) await commands(fs,db[tour],tour,()=>Array.from({length:stage},()=>({result:{}})))({...action,action:'bot'})
+    else await send(tour,'move',{...action,...moves(board)[0]})
   }
   const ownerEmail='mario.chalita@mi.unc.edu.ar'
   const inbox=(email,verified)=>env.authenticatedContext('moderator',{email,email_verified:verified}).firestore()

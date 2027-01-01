@@ -8,11 +8,14 @@ test('bot delay drops by 200 ms each round until it reaches 400 ms',()=>{
   assert.deepEqual([0,1,2,3,4,20].map(round=>botDelay(round)),[1000,800,600,400,400,400])
 })
 
-test('bots use the normal round delay for optional and forced diamond actions',()=>{
+test('bots wait one second for powers and one more second before the next bot',()=>{
   for (const round of [0,1,2,3,5]) {
     assert.equal(botDelay(round,{forced:true}),1000)
+    assert.equal(botDelay(round,{lastMove:{bot:true,used:'clean'}}),1000)
+    assert.equal(botDelay(round,{lastMove:{bot:true,bonus:'shield'}}),2000)
+    assert.equal(botDelay(round,{lastMove:{bonus:'shield'}}),botDelay(round))
     for (const power of ['again','clean','shift','block']) {
-      for (const forced of [false,true]) assert.equal(botDelay(round,{forced,power}),botDelay(round))
+      for (const forced of [false,true]) assert.equal(botDelay(round,{forced,power}),1000)
     }
   }
 })

@@ -102,7 +102,37 @@ export async function removeRetiredRoom(fs,db,uid,code) {
   } while(first!==null)
 }
 
+// The attempt counter remains monotonic for archives, score totals and
+// adaptive bots. Only the separate stage determines tournament settings.
+const stages=[
+  null,
+  {},
+  {shape:'honeycomb'},
+  {shape:'honeycomb',target:9},
+  {captureMode:'move'},
+  {captureMode:'choose',mining:'gradual'},
+  {shape:'honeycomb',target:12,mining:'gradual'},
+  {target:15,mining:'gradual-hidden'},
+  {size:6,captureMode:'choose',hidden:true,mining:'gradual-hidden'},
+  {size:6,shape:'honeycomb',captureMode:'move',hidden:true}
+]
+export function stageBoard(doc) {
+  if (!doc.stage) return doc
+  const board={...doc,shape:'square',target:0,hidden:false,size:8,captureMode:'add',...stages[doc.stage]}
+  board.diagonals=board.shape==='square'
+  board.expanding=board.target>0
+  if (board.expanding) board.size=10
+  return board
+}
+
+export function nextStage({room,game}) {
+  if (!room.stage) return null
+  const score=finalScores(game)?.[room.players[0].color]
+  return score>0?Math.min(room.stage+1,stages.length-1):room.stage
+}
+
 export function replay(doc) {
+  doc=stageBoard(doc)
   const {roles, hidden, seed, log, capacity, round=0, target=0, captureMode='move',diagonals=true,
     shape='square',size=defaultSize(shape)} = doc
   const humans = roles ? colors.filter((c,i)=>roles[i]==='Human') : doc.players.map(p=>doc.picks[p.uid])
@@ -111,7 +141,7 @@ export function replay(doc) {
     ? botLevels[Math.min(...players.map(p=>p.level??3))-1]
     : doc.botLevel??'basic'
   const expanding=doc.expanding===true && target>0
-  const room = {players, ...(doc.mining?{mining:doc.mining}:{}), expanding, target, captureMode, botLevel, diagonals, shape, size, capacity:capacity ?? roles.filter(r=>r!=='Off').length, hidden, revision:log.length, round}
+  const room = {players,...(doc.stage?{stage:doc.stage}:{}), ...(doc.mining?{mining:doc.mining}:{}), expanding, target, captureMode, botLevel, diagonals, shape, size, capacity:capacity ?? roles.filter(r=>r!=='Off').length, hidden, revision:log.length, round}
   if (roles ? players.length < humans.length : !doc.started) return {room,game:null}
 
   const random = stream(seed+round)
@@ -194,6 +224,7 @@ export function replay(doc) {
     else if (bot || (event.kind==='move' && color===turn && !automatic(game))) {
       const before=game.turn
       if (act(game,event.from,event.to,{capture:event.capture,autoFinish:false}) && doc.botVersion) {
+        if (bot && (game.lastMove.bonus || game.lastMove.used)) game.lastMove.bot=true
         if (event.capture!=='clean' && event.capture!=='shift' && event.capture!=='block') observeMove(game,game.lastMove,before)
         // In older rounds a final fill can pause at a diamond. Reconstruct that same pause
         // before checking the following power action in a saved round.
@@ -240,7 +271,7 @@ export function roomCards(rooms,limit,publicRooms=new Map(),filter='all') {
 function publicSummary(room,playedAt) {
   const {capacity,shape,size,target,captureMode,diagonals,hidden,started}=room
   return {capacity,shape,size,target,captureMode,diagonals,hidden,started,
-    seats:room.members.length,playedAt,...(room.live?{live:true}:{}),
+    seats:room.members.length,playedAt,...(room.stage?{stage:room.stage}:{}),...(room.live?{live:true}:{}),
     ...(room.publicRoster?{picks:room.picks,round:room.round??0,
       bots:started?opponents(room.seed,Object.values(room.picks)).slice(0,capacity-room.members.length):[]}:{}),
     ...(!started && room.members.length<capacity?{openAt:playedAt}:{})}
@@ -332,9 +363,12 @@ export function readRound(doc,saved) {
 }
 
 // Firestore stores the first round as zero.
-export function botDelay(round,{forced,power}={}) {
-  // A diamond action keeps the normal cadence even with just one target.
-  if (forced && !power) return 1000
+export function botDelay(round,{forced,power,lastMove}={}) {
+  // Active powers are separate moves. Passive powers take effect visually
+  // one second after landing, then the following bot waits another second.
+  if (power) return 1000
+  if (lastMove?.bonus && lastMove.bot) return 2000
+  if (forced || (lastMove?.used && lastMove.bot)) return 1000
   return [1000,800,600][round] ?? 400
 }
 
@@ -378,6 +412,19 @@ export function commands(fs,db,uid,historyFor=()=>[]) {
       shape=roomDefaults.shape,size=defaultSize(shape)}=data
     const code = action==='create' ? inviteCode() : data.code
     return fs.runTransaction(db,async tx=>{
+      if (action==='details') {
+        const {country,about,birthdate}=data
+        requireThat(typeof country==='string' && /^([A-Z]{2})?$/.test(country) &&
+          typeof about==='string' && about.length<=400,'Check your profile details.')
+        requireThat(birthdate==='' || (typeof birthdate==='string' && /^\d{4}-\d{2}-\d{2}$/.test(birthdate) &&
+          Number.isFinite(Date.parse(birthdate)) && new Date(birthdate).toISOString().slice(0,10)===birthdate &&
+          birthdate>='1900-01-01' && Date.parse(birthdate)<=Date.now()),'Check your birthdate.')
+        const person=(await tx.get(profile)).data()
+        if (person.birthdate!==birthdate) tx.update(profile,{birthdate})
+        tx.set(fs.doc(db,'sparkAvatars',uid),{country,about:about.trim(),name:person.name,
+          totalScore:person.performance.totalScore},{merge:true})
+        return
+      }
       if (action==='photo') {
         requireThat(validPhoto(data.photo),'Choose a smaller photo or a different image.')
         const avatar=fs.doc(db,'sparkAvatars',uid)
@@ -461,7 +508,7 @@ export function commands(fs,db,uid,historyFor=()=>[]) {
           tx.update(profile,{room:null,round:0})
           return {solo:doc}
         }
-        edit({started:true,version:doc.mining?10:6,playedAt:timestamp(),...(doc.isPublic?{live:true}:{})})
+        edit({started:true,...(doc.tournament && doc.members.length===1?{stage:1}:{}),version:doc.mining?11:6,playedAt:timestamp(),...(doc.isPublic?{live:true}:{})})
         promote(true)
         return
       }
@@ -549,6 +596,11 @@ export function commands(fs,db,uid,historyFor=()=>[]) {
           // A quick match starts in the same write, so nobody can join its bot seats.
           const status=quick?{started:true,version:6,playedAt:timestamp()}:{started:false}
           const next={capacity,hidden,target,captureMode,botLevel,botVersion:1,...board,seed,players:[player],members:[uid],log:[],...status,picks:{[uid]:data.color}}
+          if ((data.tournament || (quick && fs.local)) && !hidden && !target && shape==='square' &&
+              size===8 && diagonals && captureMode==='add' && !board.mining) {
+            next.tournament=true
+            if (fs.local) next.stage=1
+          }
           if (data.isPublic===true && !quick && !fs.local) Object.assign(next,{isPublic:true,publicRoster:true})
           tx.set(ref,next)
           publish(next)
@@ -603,8 +655,10 @@ export function commands(fs,db,uid,historyFor=()=>[]) {
       const back={uid,kind:'back',rules:7}
       if (current.game.over) {
         if (!fs.local) promote()
-        tx.set(archived(fs,db,code,round),{round,log:doc.log,version:doc.version??0})
-        edit({...names,playedAt:timestamp(),version:doc.mining?10:6,round:round+1,log:[back]})
+        const stage=nextStage(current)
+        tx.set(archived(fs,db,code,round),{round,log:doc.log,version:doc.version??0,...(stage?{stage:doc.stage}:{})})
+        edit({...names,playedAt:timestamp(),version:doc.mining || stage>=5 && stage<=8?11:6,
+          ...(stage?{stage}:{}),round:round+1,log:[back]})
         tx.update(profile,{room:code,round:round+1})
       } else {
         edit({...names,playedAt:timestamp(),log:[...doc.log,back]})

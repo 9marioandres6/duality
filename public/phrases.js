@@ -1,5 +1,11 @@
 // English | Spanish | Portuguese | French | German | Italian | Russian | Chinese | Japanese | Korean | Hindi | Indonesian
 export const lines=`
+Watch other players|Ver a otros jugadores|Assistir a outros jogadores|Regarder les autres joueurs|Anderen zusehen|Guarda gli altri giocatori|Смотреть за игрой других|观看其他玩家|他のプレイヤーを観戦|다른 플레이어 관전|अन्य खिलाड़ियों को देखें|Tonton pemain lain
+No games to watch right now.|No hay partidas para ver ahora.|Não há partidas para assistir agora.|Aucune partie à regarder pour le moment.|Gerade gibt es keine Spiele zum Zuschauen.|Al momento non ci sono partite da guardare.|Сейчас нет игр для просмотра.|目前没有可观看的对局。|現在観戦できるゲームはありません。|지금은 관전할 게임이 없습니다.|अभी देखने के लिए कोई खेल नहीं है।|Saat ini tidak ada permainan untuk ditonton.
+Block any two tokens|Bloquear dos fichas cualesquiera|Bloquear duas peças à escolha|Bloquer deux pions au choix|Zwei beliebige Steine blockieren|Blocca due pedine a scelta|Заблокировать любые две фишки|封锁任意两枚棋子|好きな駒を2つ封じる|원하는 말 두 개 봉쇄|कोई भी दो मोहरे रोकें|Blokir dua bidak pilihanmu
+Protect your tokens|Proteger tus fichas|Proteger suas peças|Protéger vos pions|Deine Steine schützen|Proteggi le tue pedine|Защитить свои фишки|保护你的棋子|自分の駒を守る|내 말 보호|अपने मोहरों को बचाएँ|Lindungi bidakmu
+Clear any two cells|Vaciar dos casillas cualesquiera|Limpar duas casas à escolha|Vider deux cases au choix|Zwei beliebige Felder räumen|Svuota due caselle a scelta|Очистить любые две клетки|清空任意两格|好きな2マスを空にする|원하는 두 칸 비우기|कोई भी दो खाने खाली करें|Kosongkan dua petak pilihanmu
+Move any token|Mover cualquier ficha|Mover qualquer peça|Déplacer un pion au choix|Einen beliebigen Stein bewegen|Sposta una pedina a scelta|Переместить любую фишку|移动任意棋子|好きな駒を動かす|원하는 말 이동|कोई भी मोहरा चलें|Pindahkan bidak mana saja
 Block two tokens|Bloquear dos fichas|Bloquear duas peças|Bloquer deux pions|Zwei Steine blockieren|Blocca due pedine|Блокировать две фишки|封锁两枚棋子|駒を2つ封じる|말 두 개 봉쇄|दो मोहरे रोकें|Blokir dua bidak
 Clear two cells|Vaciar dos casillas|Limpar duas casas|Vider deux cases|Zwei Felder räumen|Svuota due caselle|Очистить две клетки|清空两格|2マス消す|두 칸 비우기|दो खाने खाली करें|Kosongkan dua petak
 Lose three turns|Perder tres turnos|Perder três turnos|Passer trois tours|Drei Züge aussetzen|Salta tre turni|Пропустить три хода|跳过三回合|3回休み|세 턴 건너뛰기|तीन बारी छोड़ें|Lewati tiga giliran

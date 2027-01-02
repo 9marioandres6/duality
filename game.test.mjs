@@ -1049,8 +1049,8 @@ test('Mint reserves at most two rings from 6×6, one from 8×8 and none from 10�
   }
 })
 
-function modern(power,seed=17) {
-  const g=enableMining(fixture(),'gradual',seed)
+function modern(power,seed=17,version) {
+  const g=enableMining(fixture(),'gradual',seed,version)
   g.board[0]=['A']
   g.board[7]=['B']
   g.board[63]=['C']
@@ -1155,18 +1155,18 @@ test('Lime offers every empty cell and no captures, including a distant chained 
   assert.deepEqual(g.board[61],['A'])
 })
 
-test('Mint adds one row and column in all four combinations and caps both layouts at 12',()=>{
+for (const [version,cap] of [[13,12],[14,10]]) test('Mint grows in four directions and caps both layouts at '+cap,()=>{
   for (const shape of ['square','honeycomb']) {
     const directions=new Set()
     for (let seed=0;seed<36;seed++) {
-      const g=modern('grow',seed*997)
+      const g=modern('grow',seed*997,version)
       g.shape=shape
       for(let i=0;i<5;i++){
         const m=i?moves(g).find(m=>!m.capture):{from:null,to:1}
         g.diamonds.set(m.to,'grow')
         const label=geometry(g).cells[m.to].label
         assert.ok(act(g,null,m.to))
-        const size=Math.min(12,9+i)
+        const size=Math.min(cap,9+i)
         assert.equal(g.board.length,size*size)
         assert.equal(geometry(g).cells[g.lastMove.to].label,label)
         if (!i) directions.add([g.bounds.x0,g.bounds.y0].join())
@@ -1185,7 +1185,8 @@ test('early and late diamond draws stay random and reverse their bias in both mo
         const g=modern('again',i*7919)
         g.diamonds.clear()
         g.target=target
-        g.nextDrop=1
+        g.placements=3
+        g.nextDrop=4
         if (late) {
           if (target) for(let j=10;j<17;j++) g.board[j]=['B']
           else for (let j=10;j<60;j++) g.board[j]=['C','A']
@@ -1200,5 +1201,55 @@ test('early and late diamond draws stay random and reverse their bias in both mo
     }
     assert.ok(totals[0].block>totals[1].block && totals[1].again>totals[0].again)
     if (!target) assert.ok(totals[1].grow>totals[0].grow)
+  }
+})
+
+test('repeat discounts include uncollected drops and reset with each new round',()=>{
+  function sample(prior,lastDrop,placements=4) {
+    const counts={}
+    for (let i=0;i<600;i++) {
+      const g=modern('again',i*7919)
+      g.diamonds.clear()
+      g.placements=placements-1
+      g.nextDrop=placements
+      if (prior) g.dropCounts.block=prior
+      g.lastDrop=lastDrop
+      const next=simulate(g,{from:null,to:1})
+      const [power]=next.diamonds.values()
+      assert.equal(next.lastDrop,power)
+      assert.equal(next.dropCounts[power],(g.dropCounts[power]??0)+1)
+      assert.equal(g.dropCounts.block,prior||undefined)
+      counts[power]=(counts[power]??0)+1
+    }
+    return counts
+  }
+  const fresh=sample(0)
+  const seen=sample(1,'shield')
+  const consecutive=sample(1,'block')
+  assert.ok(fresh.block>seen.block && seen.block>consecutive.block)
+  assert.ok(consecutive.block>0)
+  assert.ok(fresh.clean>0)
+  for (const n of [1,2,3]) assert.equal(sample(0,undefined,n).clean,undefined)
+  const g=modern('again')
+  g.placements=3
+  g.nextDrop=4
+  assert.ok(act(g,null,1))
+  assert.equal(Object.keys(g.dropCounts).length,1)
+  enableMining(g,'gradual',580)
+  assert.deepEqual(g.dropCounts,{})
+  assert.equal(g.lastDrop,undefined)
+})
+
+test('new rounds reserve room for every unclaimed Mint within ten cells per side',()=>{
+  for (const shape of ['square','honeycomb']) for (const size of [6,8,10]) {
+    const g=enableMining(start(['A','B','C'],false,()=>.33,0,'add','basic',true,shape,size),'gradual',19)
+    g.dropCounts={block:100,shield:100,skip:100,clean:100,shift:100,again:100}
+    for (let i=0;i<10;i++) {
+      g.nextDrop=g.placements+1
+      const m=moves(g).find(m=>m.from===null && !g.diamonds.has(m.to))
+      assert.ok(act(g,null,m.to))
+    }
+    assert.equal(g.growthDrops,10-size)
+    assert.equal([...g.diamonds.values()].filter(p=>p==='grow').length,10-size)
   }
 })

@@ -137,8 +137,7 @@ including on later sign-ins. Use Google photo restores the Google picture.
 Room cards and lobbies show an avatar and color badge. A person icon is the
 fallback for humans. Each bot has its own vector portrait. Uploads are cropped to a
 128 × 128 JPEG in the browser. Country, birthdate and About me autosave after edits. Public details appear alongside the name, career score and
-photo in `sparkAvatars`. Tapping a human avatar on a public card opens their
-public profile. Country defaults to the browser locale region when available. Editing the birthdate alone never publishes that suggestion.
+photo in `sparkAvatars`. Tapping another player's name on the room wheel opens their public profile. Avatars on room cards follow the same action as the card. Country defaults to the browser locale region when available. Editing the birthdate alone never publishes that suggestion.
 Birthdate is stored only in the owner's private `sparkProfiles` document. Only the owner can update it. Listing avatars is blocked
 and private profile documents remain owner-only. No Cloud Storage is required.
 
@@ -148,7 +147,7 @@ room with bots keeps the room in Firestore. A participating browser still
 schedules bot turns. There is no dedicated bot worker.
 
 Main mixes your rooms with public listings, newest activity first. The filter
-offers All, Private (including solo), Public and Open to join. An open-seat
+offers All, Private (including solo), Public, Open to join and Watch other players. The last filter excludes your own seats, lobbies, paused games and completed games. An open-seat
 card shows names, career scores, settings and open seats, with no round or
 total columns. Other cards omit career scores. Joining ends at first start.
 
@@ -193,7 +192,7 @@ totals by color. A finished round is added to the displayed total once.
 Older summaries are upgraded once when a member loads the room, retaining
 their original activity timestamp. Listings without public rosters keep their
 original privacy settings. Only joinable rooms have an `openAt`
-timestamp. Both orderings use automatic single-field indexes. Queries are
+timestamp. Public games publish a `watchAt` timestamp only while play is ongoing. All orderings use automatic single-field indexes. Queries are
 limited to five summaries per page and listeners stop when Main is hidden.
 Each public room activity also writes its summary, so active listings cost
 additional Firestore reads and writes. Keep participant-only logs out of
@@ -245,8 +244,7 @@ honeycomb column parity when the left edge grows.
 
 Quick play and new rooms started by one human with untouched Advanced options
 use levels 1–9. Public rooms remain online for spectators. Any change inside
-Advanced opts out, even if the player later restores the default. A positive
-score advances one level, capped at nine. Otherwise Play again repeats the
+Advanced opts out, even if the player later restores the default. A first-place finish, including a tie for first, advances one level, capped at nine. Otherwise Play again repeats the
 same level. Attempt numbers still drive archives, seeds and bot adaptation.
 `stageBoard` applies the level settings during replay and to public summaries.
 
@@ -264,7 +262,7 @@ but cannot predict a hidden power or future drop during lookahead.
 
 One diamond appears on an available empty cell every five to ten normal
 moves. Target selections do not advance the counter. Existing rounds
-retain their original rules. New diamond rounds and rematches use version 13.
+retain their original rules. New diamond rounds and rematches use version 14.
 
 * Violet blocks two different opposing singles for three turns of each owner.
 * Gold prevents captures of the player's tokens for three turns. A white ring
@@ -277,12 +275,16 @@ retain their original rules. New diamond rounds and rematches use version 13.
   adjacent empty cell. Any diamond goes to the player using Blue.
 * Lime places one extra token in any empty cell.
 * Mint adds one column at random on the left or right and one row at random
-  above or below. Unclaimed Mint diamonds reserve space within the 12×12 cap.
+  above or below. Unclaimed Mint diamonds reserve space within the 10×10 cap.
   Mint never appears in Points games.
 
 The weights in this order change linearly from 7 through 1 to 1 through 7.
 Progress uses occupied cells divided by board area or the leading score divided
 by the Points goal. Ineligible powers are excluded from the draw.
+Pink is ineligible before the fourth placement. Each power's weight is divided
+by the square of one plus its prior appearance count, then by four again for
+the most recent color. Counts include unclaimed diamonds and start fresh in
+every round. The guide lists eligible powers in color order without descriptions.
 
 Extra actions share a turn. A skipped turn advances timers. Automatic
 filling clears all diamonds before the first automatic token and stops further drops. The announcement stays anchored to

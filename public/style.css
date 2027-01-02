@@ -53,7 +53,7 @@ body:has(.landing) {
 #play:has(.landing) {position:relative;isolation:isolate;overflow:hidden;padding:78px 24px 90px}
 #play:has(.landing)::before {
   content:'';position:absolute;top:56%;left:50%;height:min(100%,198vw,1040px);aspect-ratio:941/1672;
-  transform:translate(-50%,-50%) rotate(-11deg) scale(1.2);background:url('landing.webp?v=46') center/contain no-repeat;
+  transform:translate(-50%,-50%) rotate(-11deg) scale(1.2);background:url('landing.webp?v=47') center/contain no-repeat;
   mask-image:linear-gradient(transparent,#000 6%,#000 94%,transparent),linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);
   mask-composite:intersect;z-index:-2;opacity:.84
 }
@@ -135,7 +135,7 @@ legend {text-align:left;font-size:15px;font-weight:600;color:#d2cce6;margin-bott
 .slice[role=button]:focus {outline:none}
 .slice[role=button]:focus-visible path {stroke:#fff;stroke-width:2px}
 .seat-name {display:flex;flex-wrap:wrap;align-items:center;align-content:center;column-gap:4px;height:100%;color:#edebff;font-size:17px;font-weight:620;line-height:19px}
-.seat-name span:only-child {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.seat-name :is(span,.wheel-profile):only-child {white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .seat-name span:not(:only-child) {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .seat-total {color:#d1c5fa;font-size:15px;font-variant-numeric:tabular-nums}
 .slice .score {fill:white;paint-order:stroke;stroke:#100d3055;stroke-width:2px;font-size:24px;font-weight:800;text-anchor:middle}
@@ -227,7 +227,7 @@ dialog:not([open]) {display:none}
   color:#d8cbff;background:#bdaaff12;border:1px solid #bdaaff4d;border-radius:14px}
 #room-filter:is(:hover,[aria-expanded=true]) {background:#bdaaff29;border-color:#bdaaff90}
 #room-filter[aria-expanded=true] svg:last-child {transform:rotate(180deg)}
-#filters {position:absolute;z-index:3;right:0;top:calc(100% + 7px);width:min(236px,85vw);
+#filters {position:absolute;z-index:3;right:0;top:calc(100% + 7px);width:min(268px,85vw);
   padding:7px;border-radius:20px;background:#211f3a;border:1px solid #ffffff26;box-shadow:0 12px 42px #070514a6}
 #filters.up {top:auto;bottom:calc(100% + 7px)}
 #filters button {display:flex;align-items:center;text-align:left;width:100%;gap:12px;min-height:46px;padding:9px 13px;font-size:16px}
@@ -625,8 +625,7 @@ header:has(#room-number:not(:empty)) #actions {gap:3px}
 #diamond-list {list-style:none;margin:0;padding:0 18px 10px;overflow-y:auto;overscroll-behavior:contain}
 #diamond-list li {display:grid;grid-template-columns:32px 1fr;gap:14px;align-items:center;padding:11px 0;line-height:1.35}
 #diamond-list li+li {border-top:1px solid var(--line)}
-#diamond-list b {display:block;color:color-mix(in srgb,var(--glow) 78%,white);margin-bottom:2px}
-#diamond-list span {color:#fff;font-size:15px;display:block}
+#diamond-list b {display:block;color:color-mix(in srgb,var(--glow) 78%,white)}
 #diamond-list .gem {position:static;translate:none;width:100%}
 .gem {pointer-events:none;position:absolute;width:calc(57% + 3px);top:50%;left:50%;translate:-50% -50%;filter:drop-shadow(0 0 4px color-mix(in srgb,currentColor 38%,transparent))}
 .gem {color:var(--glow);--cue-delay:-1s}
@@ -702,8 +701,11 @@ html:not(:lang(en)) .your-label {position:absolute;display:grid;place-items:cent
 
 .room-card:has(.card-open) {cursor:pointer}
 .room-card .card-open {padding:0;border:0;font-weight:inherit}
-.room-card button.portrait {z-index:2;padding:0;border:none}
-.room-card button.portrait:hover {outline:2px solid var(--accent)}
+button.wheel-profile {font:inherit;max-width:100%;padding:0 1px;line-height:19px;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap;border:0;border-radius:4px;text-decoration:underline;
+  text-underline-offset:3px;text-decoration-color:#bbb2ee88}
+button.wheel-profile:focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
+button.wheel-profile:hover {text-decoration-color:currentColor}
 .name-line {display:flex;align-items:center;gap:4px;min-width:0}
 .player-country {flex-shrink:0}
 #details {display:grid;gap:14px}

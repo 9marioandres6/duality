@@ -191,12 +191,12 @@ test('solo diamond games use the new rules and reject obsolete batch settings',a
   const {send,state}=client()
   await assert.rejects(send('create',{color:'Blue',mining:'batch'}),/Invalid diamond settings/)
   const record=await send('create',{color:'Blue',mining:'gradual-hidden'})
-  assert.equal(record.doc.version,13)
+  assert.equal(record.doc.version,14)
   assert.equal(state().game.legacyDiamonds,false)
   assert.equal(replay({...record.doc,version:6}).game.legacyDiamonds,true)
 })
 
-test('solo defaults start at Level 1, keep attempts and advance only on a positive score',async()=>{
+test('solo defaults start at Level 1, keep attempts and advance only on a top score',async()=>{
   for (const action of ['quick','create']) {
     const {send,state}=client()
     await send(action,action==='quick'?{}:{color:'Pink',tournament:true})
@@ -204,13 +204,14 @@ test('solo defaults start at Level 1, keep attempts and advance only on a positi
     await send('auto',{enabled:true})
     for(let i=0;i<200 && !state().game.over;i++) await send('bot')
     const {game,room}=state()
-    const score=finalScores(game)[room.players[0].color]
+    const results=finalScores(game)
+    const won=results[room.players[0].color]===Math.max(...Object.values(results))
     const next=await send('again')
     assert.equal(next.history[0].stage,1)
     await send('open')
     assert.equal(state().room.round,1)
-    assert.equal(state().room.stage,score>0?2:1)
-    assert.equal(state().room.shape,score>0?'honeycomb':'square')
+    assert.equal(state().room.stage,won?2:1)
+    assert.equal(state().room.shape,won?'honeycomb':'square')
   }
   const {send,state}=client()
   await send('create',{color:'Pink',tournament:false})

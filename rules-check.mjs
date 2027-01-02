@@ -434,6 +434,9 @@ try {
   assert.equal(Object.keys(updated.points).length,3)
   assert.equal(updated.prior.Gold,0)
   assert.equal(updated.finished,false)
+  const activeQuery=fs.query(publicList,fs.orderBy('watchAt','desc'),fs.limit(5))
+  assert.deepEqual((await fs.getDocs(activeQuery)).docs.map(d=>d.id),[publicCode])
+  assert.ok(updated.watchAt.isEqual(updated.playedAt))
   // Simulate a pre-upgrade listing and ensure a member can backfill it without
   // changing the last activity time.
   await env.withSecurityRulesDisabled(async ctx=>{
@@ -443,9 +446,13 @@ try {
   })
   await send(host,'scorecard',{code:publicCode,round:0})
   assert.deepEqual(await published(publicCode),updated)
+  await send(secondPlayer,'away',{code:publicCode,round:0})
+  assert.equal((await fs.getDocs(activeQuery)).size,0)
+  await send(secondPlayer,'back',{code:publicCode})
+  assert.equal((await fs.getDocs(activeQuery)).size,1)
   await assertFails(fs.setDoc(presence(visitor),{seen:fs.Timestamp.now(),name:'extra'}))
   await arrive(visitor)
-  assert.equal((await fs.getDoc(publicRoom)).data().log.length,1)
+  assert.deepEqual((await fs.getDoc(publicRoom)).data().log.slice(1).map(e=>e.kind),['away','back'])
   assert.equal((await fs.getDocs(fs.query(viewers(host),fs.where('seen','>',new Date(0))))).size,1)
   await assertFails(fs.updateDoc(publicRoom,{log:[],playedAt:fs.serverTimestamp()}))
   await assertFails(fs.getDoc(fs.doc(publicRoom,'rounds','0')))
@@ -494,7 +501,7 @@ try {
     await batch.commit()
   })
   let pageIds=[],hasNext
-  const feed=publicDirectory(fs,guest,true,(items,next,loading)=>{
+  const feed=publicDirectory(fs,guest,'open',(items,next,loading)=>{
     if (!loading) {pageIds=[...items.keys()];hasNext=next}
   },err=>errors.push(err))
   async function expectListings(ids,next) {
@@ -526,7 +533,7 @@ try {
   await arrive(third,publicSolo)
   const withBots=(await fs.getDoc(fs.doc(db[third],'sparkRooms',publicSolo))).data()
   assert.equal(replay(withBots).game.bots.size,2)
-  assert.equal(withBots.version,13)
+  assert.equal(withBots.version,14)
   assert.equal(withBots.mining,'gradual-hidden')
   const miningRef=fs.doc(db[visitor],'sparkRooms',publicSolo)
   await assertFails(fs.updateDoc(miningRef,{mining:'gradual'}))
@@ -536,16 +543,16 @@ try {
     const log=(await fs.getDoc(miningRef)).data().log
     const batch=fs.writeBatch(db[visitor])
     batch.update(miningRef,{playedAt:fs.serverTimestamp(),log:[...log,{uid:visitor,rules:7,kind:'move',...event}]})
-    batch.update(summary(publicSolo),{playedAt:fs.serverTimestamp()})
+    batch.update(summary(publicSolo),{playedAt:fs.serverTimestamp(),watchAt:fs.serverTimestamp()})
     await batch.commit()
     assert.equal(replay((await fs.getDoc(miningRef)).data()).game.turns,undefined)
   }
-  // New finite diamond games cannot address a thirteenth row.
+  // New finite diamond games cannot address an eleventh row.
   const limited=await fs.getDoc(miningRef)
   const tooFar=fs.writeBatch(db[visitor])
   tooFar.update(miningRef,{playedAt:fs.serverTimestamp(),log:[...limited.data().log,
-    {uid:visitor,rules:7,kind:'move',from:null,to:144}]})
-  tooFar.update(summary(publicSolo),{playedAt:fs.serverTimestamp()})
+    {uid:visitor,rules:7,kind:'move',from:null,to:100}]})
+  tooFar.update(summary(publicSolo),{playedAt:fs.serverTimestamp(),watchAt:fs.serverTimestamp()})
   await assertFails(tooFar.commit())
   // Private data cannot be copied to the signed-in directory.
   const tour='tourplayer'
@@ -575,7 +582,7 @@ try {
   // real archive, stage transition, summary and first move as the owner.
   const tourStart=(await fs.getDoc(tourRef)).data()
   for(const stage of [1,2,3,4,5,6,7,8,9]) {
-    const seed=[0,1,1,124,2,1,10,12,1,4][stage]
+    const seed=[0,1,1,25,2,1,10,12,1,4][stage]
     const sample={...tourStart,seed,round:stage-1,stage,version:stage>=5 && stage<=8?11:6,
       log:[{uid:tour,rules:7,kind:'back'},{uid:tour,rules:7,kind:'auto',enabled:true}]}
     const g=replay(sample).game

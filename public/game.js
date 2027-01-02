@@ -108,25 +108,39 @@ export function boardActions(legal,selected=null) {
 
 // A diamond layout is derived from a separate, replayable random stream.
 // The action log only needs the power's target (and source when moving).
-export const diamondVersion=13
+export const diamondVersion=14
 export const miningModes=['batch','batch-hidden','gradual','gradual-hidden']
 // The first three / four entries also define the v6 / v7 draw order.
 export const diamondColors={again:'Lime',clean:'Pink',shift:'Blue',shield:'Gold',skip:'Coral',block:'Violet',grow:'Mint'}
 const powers=Object.keys(diamondColors)
 // Linear weights go from 7..1 to 1..7, with equal odds at halfway.
 // Reserve one row and column for every Mint already on the board.
-const progression=['block','shield','skip','clean','shift','again','grow']
+export const progression=['block','shield','skip','clean','shift','again','grow']
 function weightedPower(game) {
   const progress=game.target?Math.max(...scores(game))/game.target:
     game.board.filter(cell=>cell.length).length/game.board.length
-  const count=game.target || game.size+game.growthDrops>=12?6:7
-  const weights=progression.slice(0,count).map((_,i)=>(7-i)*(1-progress)+(i+1)*progress)
+  const cap=game.diamondVersion===13?12:10
+  const count=game.target || game.size+game.growthDrops>=cap?6:7
+  const weights=progression.slice(0,count).map((power,i)=>{
+    const weight=(7-i)*(1-progress)+(i+1)*progress
+    if (!game.dropCounts) return weight
+    if (power==='clean' && game.placements<4) return 0
+    // Count appearances, even unclaimed ones. Discount the most recent
+    // color again, so a streak is unlikely without forbidding repeats.
+    const seen=game.dropCounts[power]??0
+    return weight/((1+seen)**2 * (power===game.lastDrop?4:1))
+  })
   let ticket=gemRandom(game)*weights.reduce((sum,n)=>sum+n,0)
   for (let i=0;i<count;i++) {
     ticket-=weights[i]
     if (ticket<0 || i===count-1) {
-      if (progression[i]==='grow') game.growthDrops++
-      return progression[i]
+      const power=progression[i]
+      if (power==='grow') game.growthDrops++
+      if (game.dropCounts) {
+        game.dropCounts[power]=(game.dropCounts[power]??0)+1
+        game.lastDrop=power
+      }
+      return power
     }
   }
 }
@@ -165,6 +179,10 @@ export function enableMining(game,mode,seed,version=diamondVersion) {
   // Pre-v7 rounds retain their original stream, drop schedule and targets.
   game.diamondVersion=version
   if (version>=9) game.growthDrops=0
+  if (version>=14) {
+    game.dropCounts={}
+    delete game.lastDrop
+  }
   game.legacyDiamonds=version<7
   if (version>=8) {
     game.blocks=new Map()
@@ -428,7 +446,7 @@ function applyMove(game,move,onPassive) {
     onPassive({...copyPosition(game),lastMove:{...game.lastMove}})
   }
   if (game.power==='grow') {
-    const cap=game.diamondVersion>=13?12:10
+    const cap=game.diamondVersion===13?12:10
     if (game.diamondVersion<12 || (!game.target && (game.bounds?.cols??game.size)<cap)) extend(game,true)
   } else if (game.target && game.bounds && move.capture!=='clean' && move.capture!=='block') extend(game)
   if (game.power==='grow' || ['clean','shift','again'].includes(game.lastMove.used)) wakePlayers(game)
@@ -604,6 +622,7 @@ export function leaveSeat(game,color) {
 // can be shared until the next move. Elimination mutates its set in place.
 export function copyPosition(game) {
   return {...game,board:game.board.slice(),eliminated:new Set(game.eliminated),
+    ...(game.dropCounts?{dropCounts:{...game.dropCounts}}:{}),
     ...(game.mining?{diamonds:new Map(game.diamonds),placed:new Set(game.placed),shields:new Set(game.shields)}:{}),
     ...(game.blocks?{blocks:new Map(game.blocks),skips:game.diamondVersion>=13?new Map(game.skips):new Set(game.skips),shieldTurns:new Map(game.shieldTurns)}:{})}
 }

@@ -1,5 +1,5 @@
-import {chooseBot,observeMove,levelsFor} from './bots.js?v=46'
-import {start, diamondVersion, enableMining, miningModes, colors, captureModes, botLevels, trainedLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, selectTurn, paused, finishAlone} from './game.js?v=46'
+import {chooseBot,observeMove,levelsFor} from './bots.js?v=47'
+import {start, diamondVersion, enableMining, miningModes, colors, captureModes, botLevels, trainedLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, winnerColors, selectTurn, paused, finishAlone} from './game.js?v=47'
 
 export const roomDefaults={shape:'square',capacity:3,captureMode:'add',botLevel:'basic',diagonals:true}
 export const targets=[6,9,12,15]
@@ -127,8 +127,8 @@ export function stageBoard(doc) {
 
 export function nextStage({room,game}) {
   if (!room.stage) return null
-  const score=finalScores(game)?.[room.players[0].color]
-  return score>0?Math.min(room.stage+1,stages.length-1):room.stage
+  const won=winnerColors(game).includes(room.players[0].color)
+  return won?Math.min(room.stage+1,stages.length-1):room.stage
 }
 
 export function replay(doc) {
@@ -254,16 +254,21 @@ export function replay(doc) {
 
 // Public summaries never enter the member map, replay, bot scheduling or
 // career totals. A member's full card takes precedence over the listing.
-export function roomCards(rooms,limit,publicRooms=new Map(),filter='all') {
+export function canWatch(doc,uid) {
+  return !!(doc.started && doc.live && doc.watchAt && !doc.finished && !doc.picks?.[uid])
+}
+
+export function roomCards(rooms,limit,publicRooms=new Map(),filter='all',uid) {
   const cards=new Map()
   if (filter!=='private') {
     for (const [id,doc] of publicRooms) {
+      if (filter==='watch' && (rooms.has(id) || !canWatch(doc,uid))) continue
       if (filter==='open' && (doc.started || doc.seats>=doc.capacity)) continue
       cards.set(id,{listing:true,doc})
     }
   }
   for (const [id,entry] of rooms) {
-    if (filter==='open' || !entry.game || !entry.totals) continue
+    if (filter==='open' || filter==='watch' || !entry.game || !entry.totals) continue
     if (filter==='private' && entry.doc.isPublic) continue
     if (filter==='public' && !entry.doc.isPublic) continue
     cards.set(id,entry)
@@ -276,27 +281,29 @@ export function roomCards(rooms,limit,publicRooms=new Map(),filter='all') {
 
 // Only rooms created with public rosters share seat identities. Never
 // publish a game log, seed or a member's private profile.
-function scoreFields(doc) {
+function scoreFields(doc,playedAt) {
   if (!doc.started || !doc.publicRoster || !doc.prior) return {}
   const {game}=replay(doc)
   const values=scores(game)
   const points=Object.fromEntries(game.seats.map((c,i)=>[c,values[i]]))
-  return {...(game.hidden && !game.over?{}:{points}),prior:doc.prior,finished:game.over && !game.cancelled}
+  const ongoing=doc.live && !game.over && !paused(game)
+  return {...(game.hidden && !game.over?{}:{points}),prior:doc.prior,finished:game.over && !game.cancelled,
+    ...(ongoing?{watchAt:playedAt}:{})}
 }
 function publicSummary(room,playedAt) {
   const {capacity,shape,size,target,captureMode,diagonals,hidden,started}=room
-  return {capacity,shape,size,target,captureMode,diagonals,hidden,started,...scoreFields(room),
+  return {capacity,shape,size,target,captureMode,diagonals,hidden,started,...scoreFields(room,playedAt),
     seats:room.members.length,playedAt,...(room.mining?{diamonds:true}:{}),...(room.stage?{stage:room.stage}:{}),...(room.live?{live:true}:{}),
     ...(room.publicRoster?{picks:room.picks,round:room.round??0,
       bots:started?opponents(room.seed,Object.values(room.picks)).slice(0,capacity-room.members.length):[]}:{}),
     ...(!started && room.members.length<capacity?{openAt:playedAt}:{})}
 }
 
-// A public page contains up to five summaries. Ordering by openAt also
-// excludes closed lobbies since they do not have this field. Only subscribe
+// A public page contains up to five summaries. Sparse timestamps exclude
+// ineligible rooms before the five-document limit. Only subscribe
 // on Main, and move the next page's cursor if the preceding boundary changes.
-export function publicDirectory(fs,db,openOnly,onPage,onError,initialPages=1) {
-  const field=openOnly?'openAt':'playedAt'
+export function publicDirectory(fs,db,filter,onPage,onError,initialPages=1) {
+  const field=filter==='open'?'openAt':filter==='watch'?'watchAt':'playedAt'
   const ordered=fs.query(fs.collection(db,'sparkPublic'),fs.orderBy(field,'desc'))
   const pages=[]
   let wanted=initialPages,stopped=false

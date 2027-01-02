@@ -962,3 +962,37 @@ test('public standings show live scores only when visible and carry completed to
     for (const c of game.seats) assert.equal(next.prior[c],result[c])
   }
 })
+
+test('a positive second place repeats the level, a tied win advances',()=>{
+  const room={players:[{color:'Violet'}],stage:4}
+  const game={seats:['Violet','Mint','Coral'],over:true}
+  // V, M, C have 1, 2, and -3 points.
+  game.board=[['Mint'],['Mint'],['Mint'],['Coral'],['Coral']]
+  assert.deepEqual(scores(game),[1,2,-3])
+  assert.equal(nextStage({room,game}),4)
+  game.board.pop()
+  game.board.shift()
+  assert.deepEqual(scores(game),[1,1,-2])
+  assert.equal(nextStage({room,game}),5)
+  game.cancelled=true
+  assert.equal(nextStage({room,game}),4)
+})
+
+test('watch other players only lists ongoing public rounds outside my seats',async t=>{
+  const {users:[a,b],code:lobby,send,read}=await setup(t,2)
+  await send(a,'leave',{code:lobby})
+  const code=await send(a,'create',{isPublic:true,color:'Blue'})
+  const card=()=>read('sparkPublic',code)
+  const visible=(doc,user=b)=>roomCards(new Map(),5,new Map([[code,doc]]),'watch',user).visible.length
+  assert.equal(visible(await card()),0)
+  await send(a,'start',{code})
+  assert.equal(visible(await card()),1)
+  assert.equal(visible(await card(),a),0)
+  await send(a,'away',{code,round:0})
+  assert.equal(visible(await card()),0)
+  await send(a,'back',{code})
+  assert.equal(visible(await card()),1)
+  await finish(()=>read('sparkRooms',code),send,code,a)
+  assert.ok((await card()).finished)
+  assert.equal(visible(await card()),0)
+})

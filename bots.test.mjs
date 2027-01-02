@@ -228,7 +228,7 @@ test('introductory bots use the original simple and one-ply policies',async()=>{
   }
 })
 
-for (const version of [6,7,8,9,10,11,12,13]) test('all bot levels replay diamond actions in version '+version,()=>{
+for (const version of [6,7,8,9,10,11,12,13,14]) test('all bot levels replay diamond actions in version '+version,()=>{
   const powers=new Set()
   for (const [i,botLevel] of botLevels.entries()) {
     const saved={...doc,botVersion:1,botLevel,seed:100+i,shape:i%2?'honeycomb':'square',
@@ -243,7 +243,7 @@ for (const version of [6,7,8,9,10,11,12,13]) test('all bot levels replay diamond
       const restored=replay(saved).game
       assert.deepEqual(restored.board,state.board)
       assert.deepEqual(restored.diamonds,state.diamonds)
-      for (const key of ['shields','shieldTurns','growthDrops','blocks','skips','bounds','powerLeft']) {
+      for (const key of ['shields','shieldTurns','growthDrops','blocks','skips','bounds','powerLeft','dropCounts','lastDrop']) {
         assert.deepEqual(restored[key],state[key])
       }
       assert.equal(restored.power,state.power)

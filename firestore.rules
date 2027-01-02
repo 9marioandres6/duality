@@ -205,7 +205,8 @@ service cloud.firestore {
         return r.get('isPublic',false) && (p.playedAt == request.time ||
           (r.started && p.playedAt == r.playedAt && resource != null && resource.data.playedAt == p.playedAt))
           && p.keys().hasOnly(['capacity','shape','size','target','captureMode',
-            'diagonals','hidden','started','seats','playedAt','openAt','picks','round','bots','live','stage','diamonds','prior','points','finished'])
+            'diagonals','hidden','started','seats','playedAt','openAt','picks','round','bots','live','stage','diamonds','prior','points','finished','watchAt'])
+          && (!('watchAt' in p) || (r.started && r.live && r.publicRoster && !p.finished && p.watchAt==p.playedAt))
           && (!p.keys().hasAny(['prior','points','finished']) || (r.started && r.publicRoster
             && p.prior==r.prior && p.finished is bool && (!('points' in p) || scoreMap(p.points))))
           && (!('diamonds' in p) || (p.diamonds==true && 'mining' in r))
@@ -292,7 +293,7 @@ service cloud.firestore {
         return (me() == old.members[0] && changed.hasOnly(['started','version','playedAt','live','stage','prior'])
               && (!('prior' in r) || scoreMap(r.prior))
               && (old.get('tournament',false) && old.members.size()==1 ? r.stage==1 : !('stage' in r))
-              && (!('live' in r) || (old.get('isPublic',false) && r.live==true)) && r.playedAt == request.time && r.started == true && r.version == ('mining' in r || r.get('stage',0) in [5,6,7,8] ? 13 : 6))
+              && (!('live' in r) || (old.get('isPublic',false) && r.live==true)) && r.playedAt == request.time && r.started == true && r.version == ('mining' in r || r.get('stage',0) in [5,6,7,8] ? 14 : 6))
           || (changed.hasOnly(['players','members','picks'])
             && validPicks(r) && r.picks.diff(old.picks).affectedKeys().hasOnly([me()])
             && !(me() in old.members) && i < old.capacity
@@ -318,7 +319,7 @@ service cloud.firestore {
         // Older Mint rings added two lines per axis. Replay checks exact bounds.
         let side = r.get('version',0)>=13 ? size+r.log.size() :
           (r.get('version',0)>=8 ? size+2*r.log.size() : (infinite ? size+r.log.size() : size));
-        let cap = r.get('version',0)==12 ? 10 : 12;
+        let cap = r.get('version',0)==13 ? 12 : 10;
         let count = mining && !infinite && r.get('version',0)>=12 && side>cap ? cap*cap : side*side;
         let capture = event.get('capture','move');
         return event.keys().hasOnly(['uid','rules','kind','from','to','capture'])
@@ -356,7 +357,7 @@ service cloud.firestore {
         return r.round == old.get('round',0)+1
           && ('stage' in old ? (r.stage is int && r.stage<=9 && r.stage>=old.stage && r.stage<=old.stage+1)
             : !('stage' in r))
-          && linked(r) && r.version == ('mining' in r || r.get('stage',0) in [5,6,7,8] ? 13 : 6)
+          && linked(r) && r.version == ('mining' in r || r.get('stage',0) in [5,6,7,8] ? 14 : 6)
           && (old.get('version',0)<4 || old.log.size()>=old.get('capacity',3))
           && r.playedAt == request.time
           && r.log == [{'uid':me(),'kind':'back','rules':7}]

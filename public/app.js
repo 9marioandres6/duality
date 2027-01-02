@@ -1,17 +1,17 @@
-import {t,setupLanguage,countries,countryName,flag,deviceCountry} from './language.js?v=46'
-import {followAudience,postChat,chatBadge,isCommentOwner,submitComment} from './community.js?v=46'
-import {stageBoard,nextStage,initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=46'
-import {diamondColors, moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=46'
-import {setupAnalytics,observeRound,settings} from './analytics.js?v=46'
-import {personalities,levelsFor,startingLevel} from './bots.js?v=46'
-import {avatar} from './portraits.js?v=46'
-import {isSolo,openSoloStore} from './solo.js?v=46'
-import {boardPlayback} from './playback.js?v=46'
+import {t,setupLanguage,countries,countryName,flag,deviceCountry} from './language.js?v=47'
+import {followAudience,postChat,chatBadge,isCommentOwner,submitComment} from './community.js?v=47'
+import {canWatch,stageBoard,nextStage,initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=47'
+import {progression,diamondColors, moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=47'
+import {setupAnalytics,observeRound,settings} from './analytics.js?v=47'
+import {personalities,levelsFor,startingLevel} from './bots.js?v=47'
+import {avatar} from './portraits.js?v=47'
+import {isSolo,openSoloStore} from './solo.js?v=47'
+import {boardPlayback} from './playback.js?v=47'
 
 let track=()=>{}, acceptNotice=()=>{}
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('brand') && location.search!=='?v=46') location.replace('/?v=46')
+if (!$('brand') && location.search!=='?v=47') location.replace('/?v=47')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#3478fa', Pink:'#ffaddf', Lime:'#aff16a'}
 
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''
@@ -47,11 +47,9 @@ const botIcon=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke
   <rect x="4.5" y="7" width="15" height="13" rx="4"/>
   <path d="M9 12v1m6-1v1m-5 4h4"/>
 </svg>`
-function portrait(id,color,link=false) {
+function portrait(id,color) {
   if (!id && color) return `<span class="portrait robot">${avatar(color,palette[color])}</span>`
   const user=id?`data-user="${encodeURIComponent(id)}"`:''
-  if (link && id) return `<button type="button" class="portrait" ${user} aria-haspopup="dialog" aria-label="Player profile">
-    ${personIcon}${token(color)}</button>`
   return `<span class="portrait${id?'':' robot'}" ${user} aria-hidden="true">
     ${id?personIcon:botIcon}${color?token(color):''}
   </span>`
@@ -84,7 +82,6 @@ function displayPlayer(el,id,entry) {
   if (country) {
     country.textContent=flag(entry.country)
     country.title=countryName(entry.country)
-    el.setAttribute('aria-label',t('Player profile')+' · '+(entry.name??label.querySelector('.card-name').textContent))
   }
   const score=label.querySelector('.career-score')
   if (score) score.textContent=Number.isSafeInteger(entry.totalScore)?String(entry.totalScore):'—'
@@ -835,6 +832,7 @@ function switchRoom(id,landing=false) {
   $('capture-help').close()
   $('win-help').close()
   $('diamond-help').close()
+  $('public-profile').close()
   notice('')
   room=game=selected=reviewed=null
   $('room-number').textContent=''
@@ -1397,7 +1395,7 @@ function cardRow({id,color,name,publicCard=false,anonymousSeat=false,career=fals
   const label=self?'You':name?'@'+name:(id || anonymousSeat)?'Player':
     color?personalities[color].name:open?'Open seat':'Bot'
   const face=open?'<span class="portrait empty-seat"></span>':
-    anonymousSeat?`<span class="portrait">${personIcon}</span>`:portrait(id,color,publicCard)
+    anonymousSeat?`<span class="portrait">${personIcon}</span>`:portrait(id,color)
   return `<span class="score-row${self?' self':''}${open?' open':''}">
     <span>${face}<span class="player-label">
       <span class="name-line"><span class="card-name">${label}</span>${publicCard && id?'<span class="player-country" translate="no"></span>':''}${auto?' · auto':''}</span>
@@ -1455,7 +1453,7 @@ function cardContents(entry) {
   </span>`
 }
 
-const roomFilters={all:'Playing Rooms',private:'Private Rooms',public:'Public Rooms',open:'Open to join'}
+const roomFilters={all:'Playing Rooms',private:'Private Rooms',public:'Public Rooms',open:'Open to join',watch:'Watch other players'}
 let roomFilter='all',publicFeed,publicRooms=new Map(),publicMore=false,publicLoading=false
 let publicError=false
 function stopPublic() {
@@ -1469,7 +1467,7 @@ function refreshPublic() {
   if (!$('rooms')) return
   if (roomFilter!=='private' && !offline() && !document.hidden) {
     publicLoading=true
-    publicFeed=publicDirectory(fs,db,roomFilter==='open',(items,more,loading)=>{
+    publicFeed=publicDirectory(fs,db,roomFilter,(items,more,loading)=>{
       publicRooms=items
       publicMore=more
       publicLoading=loading
@@ -1491,7 +1489,7 @@ document.addEventListener('visibilitychange',()=>{
 function updateCards(changed) {
   const list=$('rooms')
   if (!list) return
-  const {visible,hasMore}=roomCards(rooms,roomLimit,publicRooms,roomFilter)
+  const {visible,hasMore}=roomCards(rooms,roomLimit,publicRooms,roomFilter,uid)
   const mine=roomFilter==='private' || roomFilter==='all'
   const more=hasMore || publicMore || (mine && moreRooms)
   $('load-more').hidden=!more
@@ -1500,6 +1498,7 @@ function updateCards(changed) {
     :offline() && !mine?'Connect to see public rooms.'
     :publicLoading || !receivedRooms?'Loading rooms…'
     :roomFilter==='open'?'No open seats right now.'
+    :roomFilter==='watch'?'No games to watch right now.'
     :roomFilter==='private' && moreRooms?'Load older rooms to look for private games.'
     :roomFilter==='private'?'No private rooms to show.'
     :roomFilter==='public'?'No public rooms yet.':'No rooms yet.'
@@ -1510,7 +1509,7 @@ function updateCards(changed) {
     const {doc,listing}=entry
     if (listing && doc.started && (!doc.picks || doc.picks[uid]) && moreRooms && !rooms.has(id)) directory?.watchIfMember(id)
     const joinable=listing && !doc.started && doc.seats<doc.capacity
-    const watchable=listing && doc.live && doc.started && !doc.picks?.[uid]
+    const watchable=listing && canWatch(doc,uid)
     const kind=listing?(joinable?'join':watchable?'watch':'summary'):'member'
     let card=$('card-'+id)
     if (card && card.dataset.kind!==kind) {
@@ -1536,15 +1535,7 @@ function updateCards(changed) {
         heading.onclick=()=>joinable?preview(id,true):watchable?watchGame(id):send('open',{code:id})
       }
       card.addEventListener('click',event=>{
-        const face=event.target.closest('button.portrait[data-user]')
-        if (!face) {
-          if (kind!=='summary' && !heading.contains(event.target)) heading.click()
-          return
-        }
-        const player=decodeURIComponent(face.dataset.user)
-        $('public-profile').dataset.player=player
-        renderPublicProfile(player)
-        $('public-profile').showModal()
+        if (kind!=='summary' && !heading.contains(event.target)) heading.click()
       })
       list.append(card)
     }
@@ -1552,7 +1543,9 @@ function updateCards(changed) {
     if (listing) {
       if (card.listing===doc) continue
       card.listing=doc
-      if (!joinable && !watchable) card.querySelector('small').textContent=doc.started?'Started':'Full'
+      card.classList.toggle('finished',!!doc.finished)
+      if (!joinable && !watchable) card.querySelector('small').textContent=!doc.started?'Full':
+        doc.finished?'Finished':doc.watchAt?'In play':doc.live && doc.picks?'Paused':'Started'
       card.querySelector('.stats').innerHTML=cardContents(entry)
       continue
     }
@@ -1595,7 +1588,8 @@ const filterChoices={
   all:['All','M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z'],
   private:['Private','M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3'],
   public:['Public','M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0 M3 12h18 M12 3c-5 4-5 14 0 18 5-4 5-14 0-18'],
-  open:['Open to join','M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M2 20a7 6 0 0 1 14 0 M19 8v6m-3-3h6']
+  open:['Open to join','M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M2 20a7 6 0 0 1 14 0 M19 8v6m-3-3h6'],
+  watch:['Watch other players','M2 12Q12 -3 22 12Q12 27 2 12Z M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0']
 }
 function setupRoomFilter() {
   const toggle=$('room-filter'),panel=$('filters'),group=toggle.parentElement
@@ -1951,6 +1945,9 @@ function wheel(me,points,winners,match=game,round=room.round+1,nameFor=playerNam
       const name=color===me && !(watching && match===game)?'You':nameFor(color)
       const bot=match.bots?.has(color)
       const face=bot?avatar(color,palette[color]):''
+      const player=match===game && room.players.find(p=>p.color===color && p.uid!==uid)
+      const label=player?`<button class="wheel-profile" type="button" data-user="${encodeURIComponent(player.uid)}"
+        aria-haspopup="dialog" aria-controls="public-profile">${name}</button>`:`<span>${name}</span>`
       const total=prior?`(${prior[color]>0?'+':''}${prior[color]})`:''
       const score=over||!hidden?points[i]:''
       const center=Math.abs(x)<0.1
@@ -1967,10 +1964,10 @@ function wheel(me,points,winners,match=game,round=room.round+1,nameFor=playerNam
           <path d="${arc}" fill="${palette[color]}" stroke="url(#${rim})"/>
           <text x="${x*53}" y="${y*53}" class="score" ${String(score).length>2?'textLength="35" lengthAdjust="spacingAndGlyphs"':''}>${score}</text>
         </g>
-        <foreignObject x="${left}" y="${top}" width="${width}" height="40">
-          <div class="seat-name${bot?' bot-seat':''}" style="text-align:${align};justify-content:${align}">${face}<span>${name}</span>${prior?` <span class="seat-total">${total}</span>`:''}</div>
-        </foreignObject>
-      </g>`
+      </g>
+      <foreignObject x="${left}" y="${top}" width="${width}" height="40">
+        <div class="seat-name${bot?' bot-seat':''}" style="text-align:${align};justify-content:${align}">${face}${label}${prior?` <span class="seat-total">${total}</span>`:''}</div>
+      </foreignObject>`
     }).join('')}
     ${winners.length?`<g class="needles" aria-label="Winners">
       ${winners.map(color=>`<path class="needle" transform="rotate(${angleFor(seats.indexOf(color))*180/Math.PI})"
@@ -2348,42 +2345,28 @@ function diamond(power,hidden) {
   </svg>`
 }
 
-// The saved round format determines the powers and legal destinations.
+// Match the saved round's available powers and number of targets.
 function showDiamondHelp() {
-  const old=game.diamondVersion<8
-  const modern=game.diamondVersion>=13
-  const titles={...powerLabels(),shift:'Move one token',...(!modern?{clean:'Clear one cell',block:'Block one token'}:{})}
-  const descriptions={
-    skip:'Miss your next turn.',
-    clean:'Clear any cell, including a stack.',
-    shield:old?'Prevent captures until your next move.':'Protect all your tokens from capture for two turns.',
-    grow:'Add one row or column on every side.',
-    shift:game.legacyDiamonds?'Move any single token to any empty cell.':
-      old?'Move a single token onto an adjacent single of another color.':
-      'Move any single token to an adjacent empty cell or onto a single of another color.',
-    block:'Stop one opposing single token from moving or enabling moves for two turns.',
-    again:'Play one more move.'
+  const v=game.diamondVersion
+  const titles={
+    block:v>=13?'Block any two tokens':'Block one token',
+    shield:'Protect your tokens',
+    skip:v>=13?'Lose three turns':'Lose a turn',
+    clean:v>=13?'Clear any two cells':'Clear one cell',
+    shift:v>=13?'Move any token':'Move one token',
+    again:v>=13?'Add one more token':'Play again',
+    grow:'Expand board'
   }
-  if (modern) Object.assign(descriptions,{
-    block:'Block two opposing single tokens for three turns each.',
-    shield:'Protect all your tokens from capture for three turns.',
-    skip:'Miss your next three turns.',
-    clean:'Clear two occupied cells, including stacks.',
-    shift:'Move a single token to an adjacent empty cell or onto a single of another color. A stack can only move to an adjacent empty cell.',
-    again:'Place one token on any empty cell.',
-    grow:'Add one row and one column on random sides, up to 12×12.'
-  })
-  if ((game.diamondVersion>=11 && game.target) ||
-      (game.diamondVersion>=12 && (game.bounds?.cols??game.size)>=(modern?12:10))) delete descriptions.grow
-  if (old) {
-    delete descriptions.skip
-    delete descriptions.grow
-    delete descriptions.block
-    if (game.legacyDiamonds) delete descriptions.shield
+  const size=game.bounds?.cols??game.size
+  if ((v>=11 && game.target) || (v>=12 && size>=(v===13?12:10))) delete titles.grow
+  if (v<8) {
+    delete titles.skip
+    delete titles.grow
+    delete titles.block
+    if (game.legacyDiamonds) delete titles.shield
   }
-  $('diamond-list').innerHTML=Object.entries(descriptions).map(([power,description])=>
-    `<li style="--glow:${glow(power)}">${diamond(power,false)}
-      <div><b>${titles[power]}</b><span>${description}</span></div></li>`).join('')
+  $('diamond-list').innerHTML=progression.filter(power=>titles[power]).map(power=>
+    `<li style="--glow:${glow(power)}">${diamond(power,false)}<b>${titles[power]}</b></li>`).join('')
   $('diamond-help').showModal()
   $('diamond-list').scrollTop=0
 }
@@ -2592,6 +2575,15 @@ function draw(animate=false,finishedNow=false,pendingPower=false) {
     </section>`
     $('leave').onclick=leaveRoom
     $('open-chat').onclick=openChat
+    $('turn-order').onclick=event=>{
+      const button=event.target.closest('.wheel-profile')
+      if (!button) return
+      const player=decodeURIComponent(button.dataset.user)
+      $('public-profile').dataset.player=player
+      renderPublicProfile(player)
+      $('public-profile').showModal()
+      displayPortraits()
+    }
     $('diamond-info').onclick=showDiamondHelp
     $('show-totals').onclick=()=>{
       if (!room.round || game.over || (watching && !room.prior)) return

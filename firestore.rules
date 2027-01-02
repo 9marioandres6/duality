@@ -293,7 +293,7 @@ service cloud.firestore {
         return (me() == old.members[0] && changed.hasOnly(['started','version','playedAt','live','stage','prior'])
               && (!('prior' in r) || scoreMap(r.prior))
               && (old.get('tournament',false) && old.members.size()==1 ? r.stage==1 : !('stage' in r))
-              && (!('live' in r) || (old.get('isPublic',false) && r.live==true)) && r.playedAt == request.time && r.started == true && r.version == ('mining' in r || r.get('stage',0) in [5,6,7,8] ? 14 : 6))
+              && (!('live' in r) || (old.get('isPublic',false) && r.live==true)) && r.playedAt == request.time && r.started == true && r.version == ('mining' in r || r.get('stage',0) in [5,6,7,8] ? 15 : 6))
           || (changed.hasOnly(['players','members','picks'])
             && validPicks(r) && r.picks.diff(old.picks).affectedKeys().hasOnly([me()])
             && !(me() in old.members) && i < old.capacity
@@ -357,7 +357,7 @@ service cloud.firestore {
         return r.round == old.get('round',0)+1
           && ('stage' in old ? (r.stage is int && r.stage<=9 && r.stage>=old.stage && r.stage<=old.stage+1)
             : !('stage' in r))
-          && linked(r) && r.version == ('mining' in r || r.get('stage',0) in [5,6,7,8] ? 14 : 6)
+          && linked(r) && r.version == ('mining' in r || r.get('stage',0) in [5,6,7,8] ? 15 : 6)
           && (old.get('version',0)<4 || old.log.size()>=old.get('capacity',3))
           && r.playedAt == request.time
           && r.log == [{'uid':me(),'kind':'back','rules':7}]

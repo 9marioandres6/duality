@@ -1,17 +1,17 @@
-import {t,setupLanguage,countries,countryName,flag,deviceCountry} from './language.js?v=47'
-import {followAudience,postChat,chatBadge,isCommentOwner,submitComment} from './community.js?v=47'
-import {canWatch,stageBoard,nextStage,initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=47'
-import {progression,diamondColors, moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=47'
-import {setupAnalytics,observeRound,settings} from './analytics.js?v=47'
-import {personalities,levelsFor,startingLevel} from './bots.js?v=47'
-import {avatar} from './portraits.js?v=47'
-import {isSolo,openSoloStore} from './solo.js?v=47'
-import {boardPlayback} from './playback.js?v=47'
+import {t,setupLanguage,countries,countryName,flag,deviceCountry} from './language.js?v=48'
+import {followAudience,postChat,chatBadge,isCommentOwner,submitComment} from './community.js?v=48'
+import {canWatch,stageBoard,nextStage,initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=48'
+import {progression,diamondColors, moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=48'
+import {setupAnalytics,observeRound,settings} from './analytics.js?v=48'
+import {personalities,levelsFor,startingLevel} from './bots.js?v=48'
+import {avatar} from './portraits.js?v=48'
+import {isSolo,openSoloStore} from './solo.js?v=48'
+import {boardPlayback} from './playback.js?v=48'
 
 let track=()=>{}, acceptNotice=()=>{}
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('brand') && location.search!=='?v=47') location.replace('/?v=47')
+if (!$('brand') && location.search!=='?v=48') location.replace('/?v=48')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#3478fa', Pink:'#ffaddf', Lime:'#aff16a'}
 
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''
@@ -2520,8 +2520,9 @@ function remindTurn(active) {
     if (document.hidden || document.querySelector('dialog[open]') || matchMedia('(prefers-reduced-motion: reduce)').matches) return
     for (const piece of document.querySelectorAll('#position .cell i')) {
       const angle=Math.random()*Math.PI*2
-      const dx=1.6*Math.cos(angle),dy=1.6*Math.sin(angle)
-      piece.animate([0,-1,1,0].map(k=>({translate:`${k*dx}px ${k*dy}px`})),{duration:125,iterations:4})
+      // Keep the centering translate intact during the reminder.
+      const dx=0.8*Math.cos(angle),dy=0.8*Math.sin(angle)
+      piece.animate([0,-1,1,0].map(k=>({transform:`translate(${k*dx}px,${k*dy}px)`})),{duration:250,iterations:2,easing:'ease-in-out'})
     }
   },10000)
 }

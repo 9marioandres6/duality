@@ -250,7 +250,7 @@ same level. Attempt numbers still drive archives, seeds and bot adaptation.
 
 On phones the entry tap requests fullscreen where supported. The header also has a manual fullscreen toggle. Installing Duality
 on the home screen also allows it to run in a standalone window. While waiting
-for the local human to move, tokens shake in individual random directions for 500 ms every ten seconds unless
+for the local human to move, tokens move up to 0.8 pixels in individual random directions for 500 ms every ten seconds unless
 reduced motion is enabled, a dialog is open or the tab is hidden.
 
 ### Diamonds
@@ -262,7 +262,7 @@ but cannot predict a hidden power or future drop during lookahead.
 
 One diamond appears on an available empty cell every five to ten normal
 moves. Target selections do not advance the counter. Existing rounds
-retain their original rules. New diamond rounds and rematches use version 14.
+retain their original rules. New diamond rounds and rematches use version 15.
 
 * Violet blocks two different opposing singles for three turns of each owner.
 * Gold prevents captures of the player's tokens for three turns. A white ring
@@ -286,8 +286,8 @@ by the square of one plus its prior appearance count, then by four again for
 the most recent color. Counts include unclaimed diamonds and start fresh in
 every round. The guide lists eligible powers in color order without descriptions.
 
-Extra actions share a turn. A skipped turn advances timers. Automatic
-filling clears all diamonds before the first automatic token and stops further drops. The announcement stays anchored to
+Extra actions share a turn. A skipped turn advances timers. The last active player keeps taking normal turns,
+including new diamond drops and power selections. The announcement stays anchored to
 the cell for a two-second rise and one-second fade. Smoke appears on pickup.
 After one second, automatic effects apply and selectable powers unlock for
 humans or are used by bots. The next bot waits another second.
@@ -396,11 +396,10 @@ Restarts and rematches keep the capture rule.
 
 A player without a legal move on their turn becomes inactive and their
 tokens dim. In diamond rounds, powers that open a legal move restore the
-player to the original turn order and remove the dimming. The game checks
-for returning players before automatically filling the remaining cells. The seating
+player to the original turn order and remove the dimming. The seating
 circle, tokens and scores stay in play. Even an eliminated player can win. A single legal move plays
 automatically after one second. Multiple origins for the same Add count
-as one choice. When only one player remains, the game settles their legal
+as one choice. In games without diamonds, when only one player remains, the game settles their legal
 moves in one transaction, preferring placements and checking the win
 condition after each move. Viewers see one token every 200 ms. Reopening
 a completed round shows the final position immediately.

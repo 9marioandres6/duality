@@ -108,7 +108,7 @@ export function boardActions(legal,selected=null) {
 
 // A diamond layout is derived from a separate, replayable random stream.
 // The action log only needs the power's target (and source when moving).
-export const diamondVersion=14
+export const diamondVersion=15
 export const miningModes=['batch','batch-hidden','gradual','gradual-hidden']
 // The first three / four entries also define the v6 / v7 draw order.
 export const diamondColors={again:'Lime',clean:'Pink',shift:'Blue',shield:'Gold',skip:'Coral',block:'Violet',grow:'Mint'}
@@ -347,6 +347,17 @@ export function onlyMove(game) {
   return null
 }
 
+// A diamond can reopen moves for another seat. Only earlier diamond
+// logs depend on reconstructing unrecorded final placements.
+export function usesAutoFill(game) {
+  return !game.mining || game.diamondVersion<15
+}
+
+function canAutoFill(game) {
+  return usesAutoFill(game) && !game.over && !game.power &&
+    !paused(game) && game.eliminated.size===game.seats.length-1
+}
+
 // Once placements become automatic, the last player cannot choose
 // whether to take a power. Older logs still need their original drops.
 function stopFinalDrops(game) {
@@ -357,7 +368,7 @@ function stopFinalDrops(game) {
 }
 
 export function finishStep(game) {
-  if (game.over || game.power || paused(game) || game.eliminated.size!==game.seats.length-1) return false
+  if (!canAutoFill(game)) return false
   const legal=options(game)
   if (!legal.length) {
     selectTurn(game)
@@ -372,7 +383,7 @@ export function finishStep(game) {
 // Settle the result atomically. During live play the client can walk the
 // exact same sequence from this snapshot without writing per-token events.
 export function finishAlone(game,remember=false) {
-  if (game.over || game.power || paused(game) || game.eliminated.size!==game.seats.length-1) return
+  if (!canAutoFill(game)) return
   stopFinalDrops(game)
   if (remember) game.beforeFill=copyPosition(game)
   while (finishStep(game)) {}

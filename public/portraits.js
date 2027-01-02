@@ -1,5 +1,5 @@
 // Small vector helmets are drawn inline so saved games need no avatar requests.
-import {personalities} from './bots.js?v=47'
+import {personalities} from './bots.js?v=48'
 
 const ink='#15132b'
 const faces={

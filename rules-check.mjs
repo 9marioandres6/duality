@@ -533,7 +533,7 @@ try {
   await arrive(third,publicSolo)
   const withBots=(await fs.getDoc(fs.doc(db[third],'sparkRooms',publicSolo))).data()
   assert.equal(replay(withBots).game.bots.size,2)
-  assert.equal(withBots.version,14)
+  assert.equal(withBots.version,15)
   assert.equal(withBots.mining,'gradual-hidden')
   const miningRef=fs.doc(db[visitor],'sparkRooms',publicSolo)
   await assertFails(fs.updateDoc(miningRef,{mining:'gradual'}))

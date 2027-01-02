@@ -1,5 +1,5 @@
-import {chooseBot,observeMove,levelsFor} from './bots.js?v=47'
-import {start, diamondVersion, enableMining, miningModes, colors, captureModes, botLevels, trainedLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, winnerColors, selectTurn, paused, finishAlone} from './game.js?v=47'
+import {chooseBot,observeMove,levelsFor} from './bots.js?v=48'
+import {start, diamondVersion, enableMining, miningModes, colors, captureModes, botLevels, trainedLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, winnerColors, selectTurn, paused, usesAutoFill, finishAlone} from './game.js?v=48'
 
 export const roomDefaults={shape:'square',capacity:3,captureMode:'add',botLevel:'basic',diagonals:true}
 export const targets=[6,9,12,15]
@@ -236,7 +236,7 @@ export function replay(doc) {
         if (event.capture!=='clean' && event.capture!=='shift' && event.capture!=='block') observeMove(game,game.lastMove,before)
         // In older rounds a final fill can pause at a diamond. Reconstruct that same pause
         // before checking the following power action in a saved round.
-        if (game.mining && game.eliminated.size===game.seats.length-1) {
+        if (game.mining && usesAutoFill(game) && game.eliminated.size===game.seats.length-1) {
           delete game.beforeFill
           game.filled=0
           finishAlone(game,true)

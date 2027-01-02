@@ -658,10 +658,43 @@ test('new rounds drop just one diamond every 5–10 normal moves',()=>{
   assert.deepEqual(powers,new Set(['again','clean','shift','shield','skip','grow','block']))
 })
 
-test('automatic end filling clears diamonds before the first frame and stops new drops',()=>{
+test('the last active player keeps choosing moves, collecting powers and getting new drops',()=>{
+  for (const mode of ['gradual','gradual-hidden']) {
+    for (const g of [fixture(),infinite(),infinite('honeycomb')]) {
+      enableMining(g,mode,210)
+      const active=g.seats[g.turn]
+      g.eliminated=new Set(g.seats.filter(c=>c!==active))
+      g.placed=new Set(g.seats)
+      g.board[44]=[active]
+      const first=moves(g)[0]
+      g.diamonds.set(first.to,'again')
+      g.diamonds.set(21,'shield')
+      g.nextDrop=1
+      const before=copyPosition(g)
+      finishAlone(g,true)
+      assert.equal(finishStep(g),false)
+      assert.deepEqual(g,before)
+      const predicted=simulate(g,first)
+      assert.ok(act(g,first.from,first.to))
+      assert.deepEqual(g,predicted)
+      assert.equal(g.power,'again')
+      assert.equal(g.diamonds.size,2)
+      assert.equal(g.diamonds.get(21),'shield')
+      assert.ok(Number.isFinite(g.nextDrop))
+      const bonus=moves(g).find(m=>m.to===24 || m.to===25)
+      assert.ok(act(g,bonus.from,bonus.to,{capture:bonus.capture}))
+      assert.equal(g.seats[g.turn],active)
+      assert.equal(g.placements,2)
+      assert.equal(g.diamonds.get(21),'shield')
+      assert.ok(!g.over && !g.filled && !g.beforeFill && moves(g).length>1)
+    }
+  }
+})
+
+test('legacy automatic end filling clears diamonds before the first frame and stops new drops',()=>{
   for (const mode of ['gradual','gradual-hidden']) {
     for (const g of [fixture(),infinite('honeycomb')]) {
-      enableMining(g,mode,210)
+      enableMining(g,mode,210,14)
       g.eliminated=new Set(g.seats.filter(c=>c!==g.seats[g.turn]))
       g.board[11]=[g.seats[g.turn]]
       g.diamonds.set(moves(g)[0].to,'clean')

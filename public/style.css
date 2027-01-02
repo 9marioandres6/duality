@@ -53,7 +53,7 @@ body:has(.landing) {
 #play:has(.landing) {position:relative;isolation:isolate;overflow:hidden;padding:78px 24px 90px}
 #play:has(.landing)::before {
   content:'';position:absolute;top:56%;left:50%;height:min(100%,198vw,1040px);aspect-ratio:941/1672;
-  transform:translate(-50%,-50%) rotate(-11deg) scale(1.2);background:url('landing.webp?v=49') center/contain no-repeat;
+  transform:translate(-50%,-50%) rotate(-11deg) scale(1.2);background:url('landing.webp?v=50') center/contain no-repeat;
   mask-image:linear-gradient(transparent,#000 6%,#000 94%,transparent),linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);
   mask-composite:intersect;z-index:-2;opacity:.84
 }
@@ -376,7 +376,8 @@ dialog:not([open]) {display:none}
 #instructions:focus-visible {outline-offset:-3px}
 #rules footer {flex:none;padding:12px 20px 16px;border-top:1px solid #ffffff12;background:#201e37}
 #rules #play-now {margin:0;min-height:50px;font-size:20px}
-#play-now:disabled:before {content:'';height:15px;width:15px;border-radius:50%;border:2px solid #30154740;border-top-color:currentColor;animation:spin .75s linear infinite}
+#play-now:disabled:not([aria-busy]) {opacity:.45;box-shadow:none}
+#play-now[aria-busy]:before {content:'';height:15px;width:15px;border-radius:50%;border:2px solid #30154740;border-top-color:currentColor;animation:spin .75s linear infinite}
 #rules #switch-room {font-size:15px;margin:0 0 10px;text-align:center}
 /* Show the two parts of the same illustration around the scoring rule. */
 #score-wheel,#score-example {container-type:inline-size;width:70%;margin:14px auto 18px;position:relative;overflow:hidden;border-radius:16px}
@@ -726,18 +727,22 @@ button.wheel-profile:hover {text-decoration-color:currentColor}
 #rules:not([data-view=menu]) #rules-title {text-align:center}
 #rules .rules-heading button {flex:none;width:38px;height:38px;padding:0;line-height:1}
 #rules #rules-menu {font-size:30px;padding-bottom:5px}
-#rules-options {display:grid;gap:12px;padding:8px 20px 24px}
-#rules-options button {display:flex;align-items:center;gap:14px;padding:16px;font-size:18px;line-height:1.25;text-align:start;
-  background:#302c50;border:1px solid #ffffff20;border-radius:16px}
-#rules-options button:hover {background:#41396a}
-#rules-options svg {width:26px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linejoin:round;color:var(--accent)}
-#rules-options #watch-tutorial svg {color:#68ecd0}
+#rules-options {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:10px 18px 22px}
+#rules-options button {display:grid;grid-template-rows:55% 1fr;justify-items:center;align-items:center;
+  width:100%;aspect-ratio:1;padding:9% 4% 5%;font-size:clamp(14px,4.1vw,17px);line-height:1.18;
+  text-align:center;text-wrap:balance;background:linear-gradient(155deg,#38345a,#292643);border:1px solid #ffffff25;border-radius:18px}
+#rules-options button:hover {background:#41396a;border-color:var(--accent)}
+#rules-options svg {width:64%;max-height:100%;filter:drop-shadow(0 5px 6px #0b082b52)}
+#rules-options span {align-self:center}
+@media(max-width:355px) {
+  #rules-options {gap:9px;padding:8px 12px 16px}
+  #rules[data-view=menu] #rules-title {font-size:19px}
+}
 #rules[data-view=lesson] {height:min(94dvh,824px)}
 #lesson {display:flex;flex-direction:column;align-items:stretch;flex:1;--tone:var(--accent);padding:0 18px 12px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;text-align:center}
 #lesson>* {flex:none}
 #lesson .lesson-grid {flex:1;min-height:194px;container-type:size;display:grid;place-items:center;grid-template-columns:100%}
-#lesson .round-number,#lesson.complete .lesson-actions {display:none}
-#lesson.complete #lesson-wheel {width:min(100%,30dvh,290px)}
+#lesson .round-number {display:none}
 #lesson[data-focus=Coral] {--tone:#ff958f}
 #lesson[data-focus=Mint] {--tone:#68ecd0}
 #lesson-progress {height:4px;border-radius:4px;background:#ffffff15;margin:3px 0 10px;overflow:hidden}
@@ -761,7 +766,9 @@ button.wheel-profile:hover {text-decoration-color:currentColor}
 #lesson-equation {font-size:22px;line-height:1.3;font-variant-numeric:tabular-nums;word-spacing:4px;margin-top:4px}
 #lesson-board {width:min(100%,100cqh,344px);--gap:2px;background:#383553}
 #lesson-board .cell:not(.marked,.pick,.changed) i {opacity:.34}
+#lesson[data-focus=quiz] #lesson-board .cell:not(.pick,.changed) i {opacity:.75}
 #lesson-board .marked i {box-shadow:0 0 9px var(--tone),inset 0 2px 3px #fff9}
+#lesson-board .dot::after {opacity:1;background:#d9c4ff;width:21%;left:39.5%}
 #lesson-board .pick {box-shadow:inset 0 0 0 2px white;z-index:1}
 #lesson-board .pick:hover {background:#655e91}
 #lesson-board .pointer::after {top:10%;right:112%;rotate:90deg;z-index:1;filter:drop-shadow(0 0 2px #090712)}
@@ -786,7 +793,6 @@ button.wheel-profile:hover {text-decoration-color:currentColor}
   #lesson-progress {margin-bottom:4px}
   #lesson .lesson-prompt {margin:5px 0 8px;padding:7px 6px}
   #lesson-wheel {width:min(100%,37dvh)}
-  #lesson.complete #lesson-wheel {display:none}
   #lesson .lesson-actions {margin-top:7px}
 }
 @media(max-height:500px) {
@@ -804,4 +810,16 @@ button.wheel-profile:hover {text-decoration-color:currentColor}
   #lesson #lesson-text {font-size:14px}
   #lesson-equation {font-size:19px;margin-top:1px}
   #lesson .lesson-grid {min-height:183px}
+}
+@media (max-width:375px) {
+  #lesson {padding-inline:10px}
+  .lesson-actions {gap:6px}
+  .lesson-actions button {font-size:14px;padding-inline:4px}
+  #lesson-step {padding-inline:0}
+}
+@media (min-height:501px) and (max-height:620px) {
+  #rules[data-view=lesson] footer {padding-block:6px 8px}
+  #rules[data-view=lesson] #play-now {min-height:44px;padding-block:5px}
+  #rules[data-view=lesson] .agreement {margin-top:5px;line-height:1.3}
+  #lesson[data-focus=quiz] .lesson-grid {min-height:165px}
 }

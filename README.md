@@ -8,6 +8,13 @@ is required by the Spark version.
 
 See [Analytics](ANALYTICS.md) for the analytics notice, reporting setup and verification steps.
 
+The public address is [dualitygame.app](https://dualitygame.app/). Keep it in
+Firebase Authentication → Settings → Authorized domains for Google sign-in.
+Hosting retains both built-in Firebase URLs. Fresh online visits there forward
+to the custom domain with their route and query intact. Returning browsers
+with local data, installed games, offline sessions and solo links remain on
+their original address so that their local saves are still accessible.
+
 ## Automated releases
 
 From an authorized Google Cloud Shell in the release checkout, run
@@ -77,7 +84,9 @@ open. Guests can enter a code, select How to play or follow Playing Rooms to Mai
 How to play and Rules both offer Read instructions and Watch tutorial.
 The interactive lesson uses a temporary board with the same position as the
 written rules. Players can retry the capture without recording a move, opening
-a room or changing career points. Completing it unlocks Play now, which starts
+a room or changing career points. Step 6 replaces the wheel with the score
+calculation. Cover a neighbor or place an adjacent token. Any attempt
+unlocks Play now, including after a retry. Starting from the tutorial opens
 an empty Level 1 board with the same five colors and Violet moving first.
 
 Play now is immediately available in the written instructions and

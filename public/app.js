@@ -1,18 +1,18 @@
-import {setupRules} from './tutorial.js?v=49'
-import {t,setupLanguage,countries,countryName,flag,deviceCountry} from './language.js?v=49'
-import {followAudience,postChat,chatBadge,isCommentOwner,submitComment} from './community.js?v=49'
-import {canWatch,stageBoard,nextStage,initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=49'
-import {progression,diamondColors, moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=49'
-import {setupAnalytics,observeRound,settings} from './analytics.js?v=49'
-import {personalities,levelsFor,startingLevel} from './bots.js?v=49'
-import {avatar} from './portraits.js?v=49'
-import {isSolo,openSoloStore} from './solo.js?v=49'
-import {boardPlayback} from './playback.js?v=49'
+import {setupRules} from './tutorial.js?v=50'
+import {t,setupLanguage,countries,countryName,flag,deviceCountry} from './language.js?v=50'
+import {followAudience,postChat,chatBadge,isCommentOwner,submitComment} from './community.js?v=50'
+import {canWatch,stageBoard,nextStage,initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=50'
+import {progression,diamondColors, moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=50'
+import {setupAnalytics,observeRound,settings} from './analytics.js?v=50'
+import {personalities,levelsFor,startingLevel} from './bots.js?v=50'
+import {avatar} from './portraits.js?v=50'
+import {isSolo,openSoloStore} from './solo.js?v=50'
+import {boardPlayback} from './playback.js?v=50'
 
 let track=()=>{}, acceptNotice=()=>{}
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('brand') && location.search!=='?v=49') location.replace('/?v=49')
+if (!$('brand') && location.search!=='?v=50') location.replace('/?v=50')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#3478fa', Pink:'#ffaddf', Lime:'#aff16a'}
 
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''
@@ -501,6 +501,7 @@ function finishQuickStart() {
   $('rules').close()
   $('rules-close').disabled=$('rules-menu').disabled=$('lesson-back').disabled=false
   $('play-now').disabled=false
+  $('play-now').removeAttribute('aria-busy')
   $('play-now').textContent='Play now'
 }
 $('rules').oncancel=event=>{ if (quickStart) event.preventDefault() }
@@ -542,7 +543,7 @@ function showRules() {
   $('switch-room').textContent=code?'Starting a new game leaves room '+code+'.':''
   resetRules()
   pageDialog('rules')
-  $('read-rules').focus()
+  $('watch-tutorial').focus()
   $('rules').scrollTop=0
   track('rules_opened')
   $('instructions').scrollTop=0
@@ -550,11 +551,12 @@ function showRules() {
 $('how').onclick=showRules
 $('play-now').onclick=async()=>{
   if (busy || leaving || quickStart || !profile) return
-  if ($('rules-play').hidden) return
+  if ($('rules-play').hidden || $('play-now').disabled) return
   const tutorial=!$('lesson').hidden
   const request=quickStart={from:code}
   $('rules-close').disabled=$('rules-menu').disabled=$('lesson-back').disabled=true
   $('play-now').disabled=true
+  $('play-now').setAttribute('aria-busy','true')
   $('play-now').textContent='Starting…'
   if (code && !await leaveRoom()) return finishQuickStart()
   if (request!==quickStart) return
@@ -2816,6 +2818,15 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch(()=>console.warn('Offline reload unavailable.'))
 }
 const offlineRequest=new URLSearchParams(location.search).get('offline')==='1'
+// Guest identities, local games, offline installs and preferences belong to
+// their original origin. Send only new online visitors to the primary host.
+function newVisitorOnFirebase() {
+  if (!['dualidad-1cd03.web.app','dualidad-1cd03.firebaseapp.com'].includes(location.hostname)) return false
+  if (location.hash.includes('solo-') || matchMedia('(display-mode: standalone)').matches || navigator.standalone) return false
+  try { return localStorage.length===0 } catch { return false }
+}
+
 if (offlineRequest) history.replaceState(null,'','/')
-if (navigator.onLine && !offlineRequest) connect().catch(startOffline)
-else startOffline()
+if (!navigator.onLine || offlineRequest) startOffline()
+else if (newVisitorOnFirebase()) location.replace('https://dualitygame.app/'+location.search+location.hash)
+else connect().catch(startOffline)

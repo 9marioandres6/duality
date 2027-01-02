@@ -2,9 +2,9 @@
 
 ## Verify collection
 
-Open [the debug link](https://dualidad-1cd03.web.app/?analytics_debug=1) on the published site.
+Open [the debug link](https://dualitygame.app/?analytics_debug=1) on the published site.
 If you previously opted out, open **Privacy Policy**, choose **Allow analytics** and close the policy.
-Select **How to play**, then **Play now**. Turn on the robot to finish a round and
+Select **How to play**, **Read instructions**, then **Play now**. Turn on the robot to finish a round and
 select **Round 2**. In Firebase for `dualidad-1cd03`, check **Analytics → DebugView**
 for `page_view`, `room_created`, `game_started`, `autoplay_enabled`,
 `game_completed`, then another `game_started` with `rematch_started`. Quick creation
@@ -13,7 +13,7 @@ and the first start can arrive in either order. A first visit does not send
 If the dashboard stays empty, check that Firebase has a linked GA4 **web** stream
 for this web app and that the browser allows Google Analytics scripts and cookies.
 
-Use the [regular site](https://dualidad-1cd03.web.app/) without the debug flag
+Use the [regular site](https://dualitygame.app/) without the debug flag
 for a normal session and check **Realtime Analytics**. Debug events may be
 filtered. The debug flag labels events, it does not by itself exclude them from
 reports. Local and preview hosts never initialize the SDK.

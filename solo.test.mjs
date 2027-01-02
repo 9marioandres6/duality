@@ -228,13 +228,17 @@ test('the scoring lesson accepts legal covers, counts the top and resets after a
     const g=exampleGame()
     const target=g.board[to][0]
     targets.add(target)
-    assert.equal(move.capture,'add')
+    assert.equal(move.capture,target?'add':undefined)
     assert.ok(act(g,move.from,to,move))
-    assert.deepEqual(g.board[to],[target,'Violet'])
-    assert.equal(scores(g)[0],target==='Mint'?-2:0)
+    assert.deepEqual(g.board[to],target?[target,'Violet']:['Violet'])
+    assert.equal(scores(g)[0],target==='Mint'?-2:target==='Coral'?0:-1)
     assert.deepEqual(exampleGame(),example)
   }
-  assert.deepEqual(targets,new Set(['Mint','Coral']))
+  assert.deepEqual(targets,new Set(['Mint','Coral',undefined]))
+  const {moves}=await import('./public/game.js')
+  const choices=scoringChoices(example)
+  for (const m of moves(example)) if (m.from===null) assert.ok(choices.has(m.to))
+  assert.ok(!choices.has(2)) // empty but too far from a free Violet token
 })
 
 test('Play now after the lesson starts an empty Level 1 with the same five seats',async()=>{

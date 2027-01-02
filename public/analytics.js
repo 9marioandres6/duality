@@ -1,5 +1,5 @@
 // Only this project's production hosts report data. Local tests use a fake SDK.
-const hosts=['dualidad-1cd03.web.app','dualidad-1cd03.firebaseapp.com']
+const hosts=['dualitygame.app','dualidad-1cd03.web.app','dualidad-1cd03.firebaseapp.com']
 const preference='duality.analytics.v1'
 export function setupAnalytics(app,load=()=>import('https://www.gstatic.com/firebasejs/11.10.0/firebase-analytics.js')) {
   const silent=()=>{}

@@ -93,7 +93,7 @@ test('analytics starts once after the notice, omits room links and respects refu
   await tick()
   assert.equal(loads,0)
   saved=null
-  location.hostname='dualidad-1cd03.web.app'
+  location.hostname='dualitygame.app'
   const {track,acceptNotice}=setupAnalytics(app,load)
   track('rules_opened')
   assert.equal(saved,null)

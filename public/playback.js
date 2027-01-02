@@ -1,5 +1,5 @@
-import {onlyMove} from './game.js?v=49'
-import {automatic,botDelay,replay} from './spark.js?v=49'
+import {onlyMove} from './game.js?v=50'
+import {automatic,botDelay,replay} from './spark.js?v=50'
 
 // A single clock for the open board. The model may already be several
 // revisions ahead (Firestore or a second tab). Keep only the newest log,

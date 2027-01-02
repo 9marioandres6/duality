@@ -22,6 +22,8 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+      - name: Check production domain and Google login configuration
+        run: node tools/check-hosting.mjs
       - run: bash check-spark.sh
 
   publish:
@@ -61,9 +63,9 @@ jobs:
       - name: Check the published game
         run: |
           # A Hosting edge may still serve the previous version just after deploy.
-          for file in index.html app.js analytics.js community.js language.js phrases.js scoring.webp game.js spark.js solo.js bots.js portraits.js sw.js style.css favicon.svg landing.webp; do
+          for file in index.html app.js tutorial.js playback.js analytics.js community.js language.js phrases.js scoring.webp game.js spark.js solo.js bots.js portraits.js sw.js style.css favicon.svg landing.webp; do
             for attempt in 1 2 3 4 5; do
-              if curl --fail --silent --show-error --retry 3 "https://dualidad-1cd03.web.app/$file?v=$GITHUB_SHA-$attempt" | cmp - "public/$file"; then
+              if curl --fail --silent --show-error --retry 3 "https://dualitygame.app/$file?v=$GITHUB_SHA-$attempt" | cmp - "public/$file"; then
                 break
               fi
               if [ "$attempt" -eq 5 ]; then exit 1; fi

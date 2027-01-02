@@ -1,5 +1,5 @@
-import {chooseBot,observeMove,levelsFor} from './bots.js?v=51'
-import {start, diamondVersion, enableMining, miningModes, colors, captureModes, botLevels, trainedLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, winnerColors, selectTurn, paused, usesAutoFill, finishAlone} from './game.js?v=51'
+import {chooseBot,observeMove,levelsFor} from './bots.js?v=52'
+import {start, diamondVersion, enableMining, miningModes, colors, captureModes, botLevels, trainedLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, winnerColors, selectTurn, paused, usesAutoFill, finishAlone} from './game.js?v=52'
 
 export const roomDefaults={shape:'square',capacity:3,captureMode:'add',botLevel:'basic',diagonals:true}
 export const targets=[6,9,12,15]

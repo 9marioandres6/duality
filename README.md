@@ -82,14 +82,15 @@ The landing page appears once per player per tab, unless a room is already
 open. Guests can enter a code, select How to play or follow Playing Rooms to Main to create a room.
 
 How to play and Rules both offer Read instructions and Watch tutorial.
-The interactive lesson uses a temporary board with the same position as the
-written rules. Players can retry the capture without recording a move, opening
-a room or changing career points. Step 6 replaces the wheel with the score
-calculation. Cover a neighbor or place an adjacent token. Any attempt
+The five-step lesson uses a temporary 6 × 6 board. Five Minty tokens add
+five points and four Coral tokens subtract four. The last step keeps the
+wheel visible and shows the calculation under the board. Players can
+cover a neighbor or place an adjacent token, then retry without recording
+a move, opening a room or changing career points. Any attempt
 unlocks Play now, including after a retry. Starting from the tutorial opens
 an empty Level 1 board with the same five colors and Violet moving first.
 
-Play now is immediately available in the written instructions and
+Play now appears at the end of the written instructions and
 starts an 8 × 8 square game with two adaptive bots. The first round follows
 the scoring example when there are no previous rooms, with Violet moving
 first, Minty on the left and Coral on the right. Later quick starts vary the

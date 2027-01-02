@@ -1,26 +1,24 @@
-import {setupRules} from './tutorial.js?v=51'
-import {t,setupLanguage,countries,countryName,flag,deviceCountry} from './language.js?v=51'
-import {followAudience,postChat,chatBadge,isCommentOwner,submitComment} from './community.js?v=51'
-import {canWatch,stageBoard,nextStage,initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=51'
-import {progression,diamondColors, moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=51'
-import {setupAnalytics,observeRound,settings} from './analytics.js?v=51'
-import {personalities,levelsFor,startingLevel} from './bots.js?v=51'
-import {avatar} from './portraits.js?v=51'
-import {isSolo,openSoloStore} from './solo.js?v=51'
-import {boardPlayback} from './playback.js?v=51'
+import {setupRules} from './tutorial.js?v=52'
+import {t,setupLanguage,countries,countryName,flag,deviceCountry} from './language.js?v=52'
+import {followAudience,postChat,chatBadge,isCommentOwner,submitComment} from './community.js?v=52'
+import {canWatch,stageBoard,nextStage,initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=52'
+import {progression,diamondColors, moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=52'
+import {setupAnalytics,observeRound,settings} from './analytics.js?v=52'
+import {personalities,levelsFor,startingLevel} from './bots.js?v=52'
+import {avatar} from './portraits.js?v=52'
+import {isSolo,openSoloStore} from './solo.js?v=52'
+import {boardPlayback} from './playback.js?v=52'
 
 let track=()=>{}, acceptNotice=()=>{}
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('brand') && location.search!=='?v=51') location.replace('/?v=51')
+if (!$('brand') && location.search!=='?v=52') location.replace('/?v=52')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#3478fa', Pink:'#ffaddf', Lime:'#aff16a'}
 
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''
-const resetRules=setupRules({wheel,token,names:personalities})
 const play = $('play')
 // Preserve the English template for new room forms after a language switch.
 const playNotice=$('play-notice').innerHTML
-setupLanguage()
 let uid, profile, db, fs, cloudCommand, anonymous
 let soloStore,localStart,offlineMode=false
 const lastPlayer='duality.lastPlayer'
@@ -37,6 +35,8 @@ let googlePicture=null
 const personIcon=`<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
   <circle cx="12" cy="8" r="4"/><path d="M4 21a8 7 0 0 1 16 0Z"/>
 </svg>`
+const resetRules=setupRules({wheel,token,names:personalities,palette,avatar,personIcon})
+setupLanguage()
 const botIcon=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
   <path d="M12 3v4M2 12v4m20-4v4"/><circle cx="12" cy="3" r="1" fill="currentColor"/>
   <rect x="4.5" y="7" width="15" height="13" rx="4"/>

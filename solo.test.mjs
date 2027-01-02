@@ -218,11 +218,14 @@ test('solo defaults start at Level 1, keep attempts and advance only on a top sc
   assert.equal(state().room.stage,undefined)
 })
 
-test('the scoring lesson accepts legal covers, counts the top and resets after a mistake',async()=>{
+test('the scoring lesson offers every legal move and scores Coral, Minty and empty squares',async()=>{
   const {exampleGame,scoringChoices}=await import('./public/tutorial.js')
   const {scores,act}=await import('./public/game.js')
   const example=exampleGame()
-  assert.equal(scores(example)[0],-1)
+  assert.equal(example.size,6)
+  assert.equal(example.board.filter(c=>c.at(-1)==='Mint').length,5)
+  assert.equal(example.board.filter(c=>c.at(-1)==='Coral').length,4)
+  assert.equal(scores(example)[0],1)
   const targets=new Set()
   for (const [to,move] of scoringChoices(example)) {
     const g=exampleGame()
@@ -231,13 +234,13 @@ test('the scoring lesson accepts legal covers, counts the top and resets after a
     assert.equal(move.capture,target?'add':undefined)
     assert.ok(act(g,move.from,to,move))
     assert.deepEqual(g.board[to],target?[target,'Violet']:['Violet'])
-    assert.equal(scores(g)[0],target==='Mint'?-2:target==='Coral'?0:-1)
+    assert.equal(scores(g)[0],target==='Mint'?0:target==='Coral'?2:1)
     assert.deepEqual(exampleGame(),example)
   }
   assert.deepEqual(targets,new Set(['Mint','Coral',undefined]))
   const {moves}=await import('./public/game.js')
   const choices=scoringChoices(example)
-  for (const m of moves(example)) if (m.from===null) assert.ok(choices.has(m.to))
+  assert.deepEqual(new Set(choices.keys()),new Set(moves(example).map(m=>m.to)))
   assert.ok(!choices.has(2)) // empty but too far from a free Violet token
 })
 

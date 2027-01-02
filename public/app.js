@@ -1,18 +1,18 @@
-import {setupRules} from './tutorial.js?v=53'
-import {t,setupLanguage,countries,countryName,flag,deviceCountry} from './language.js?v=53'
-import {followAudience,postChat,chatBadge,isCommentOwner,submitComment} from './community.js?v=53'
-import {canWatch,stageBoard,nextStage,initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=53'
-import {progression,diamondColors, moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=53'
-import {setupAnalytics,observeRound,settings} from './analytics.js?v=53'
-import {personalities,levelsFor,startingLevel} from './bots.js?v=53'
-import {avatar} from './portraits.js?v=53'
-import {isSolo,openSoloStore} from './solo.js?v=53'
-import {boardPlayback} from './playback.js?v=53'
+import {setupRules} from './tutorial.js?v=54'
+import {t,setupLanguage,countries,countryName,flag,deviceCountry} from './language.js?v=54'
+import {followAudience,postChat,chatBadge,isCommentOwner,submitComment} from './community.js?v=54'
+import {canWatch,stageBoard,nextStage,initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=54'
+import {progression,diamondColors, moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=54'
+import {setupAnalytics,observeRound,settings} from './analytics.js?v=54'
+import {personalities,levelsFor,startingLevel} from './bots.js?v=54'
+import {avatar} from './portraits.js?v=54'
+import {isSolo,openSoloStore} from './solo.js?v=54'
+import {boardPlayback} from './playback.js?v=54'
 
 let track=()=>{}, acceptNotice=()=>{}
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('brand') && location.search!=='?v=53') location.replace('/?v=53')
+if (!$('brand') && location.search!=='?v=54') location.replace('/?v=54')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#3478fa', Pink:'#ffaddf', Lime:'#aff16a'}
 
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''
@@ -499,7 +499,7 @@ function finishQuickStart() {
   if (!quickStart) return
   quickStart=null
   $('rules').close()
-  $('rules-close').disabled=$('rules-menu').disabled=$('lesson-back').disabled=false
+  $('rules-close').disabled=$('lesson-next').disabled=$('lesson-back').disabled=false
   $('play-now').disabled=false
   $('play-now').removeAttribute('aria-busy')
   $('play-now').textContent='Play now'
@@ -543,24 +543,22 @@ function showRules() {
   $('switch-room').textContent=code?'Starting a new game leaves room '+code+'.':''
   resetRules()
   pageDialog('rules')
-  $('watch-tutorial').focus()
+  $('lesson-next').focus({preventScroll:true})
   $('rules').scrollTop=0
   track('rules_opened')
-  $('instructions').scrollTop=0
 }
 $('how').onclick=showRules
 $('play-now').onclick=async()=>{
   if (busy || leaving || quickStart || !profile) return
   if ($('rules-play').hidden || $('play-now').disabled) return
-  const tutorial=!$('lesson').hidden
   const request=quickStart={from:code}
-  $('rules-close').disabled=$('rules-menu').disabled=$('lesson-back').disabled=true
+  $('rules-close').disabled=$('lesson-next').disabled=$('lesson-back').disabled=true
   $('play-now').disabled=true
   $('play-now').setAttribute('aria-busy','true')
   $('play-now').textContent='Starting…'
   if (code && !await leaveRoom()) return finishQuickStart()
   if (request!==quickStart) return
-  if (!await send('quick',{tutorial}) && request===quickStart) {
+  if (!await send('quick',{tutorial:true}) && request===quickStart) {
     finishQuickStart()
     if (!code && !$('learn') && !$('rooms')) home()
   }

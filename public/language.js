@@ -1,6 +1,6 @@
 // Local dictionaries are available offline. Other languages use the browser's
 // on-device Translator API when supported. No content goes to a translation site.
-import {lines,lessons} from './phrases.js?v=53'
+import {lines} from './phrases.js?v=54'
 
 const codes='en es pt fr de it ru zh ja ko hi id'.split(' ')
 const extra='ar bg bn cs da el fa fi he hr hu kn lt mr ms nl no pl ro sk sl sv ta te th tr uk vi zh-Hant'.split(' ')
@@ -56,13 +56,26 @@ export function deviceLanguage(locales,zone) {
 }
 
 let language='en',translator=null
+// Keep the same title in the header, tab and translated UI strings.
+const titles={
+  en:'Duality',es:'Dualidad',pt:'Dualidade',fr:'Dualité',de:'Dualität',it:'Dualità',
+  ru:'Дуальность',zh:'二元性',ja:'二元性',ko:'이중성',hi:'द्वैत',id:'Dualitas',
+  ar:'ازدواجية',bg:'Двойственост',bn:'দ্বৈততা',cs:'Dualita',da:'Dualitet',el:'Δυαδικότητα',
+  fa:'دوگانگی',fi:'Kaksinaisuus',he:'דואליות',hr:'Dvojnost',hu:'Kettősség',kn:'ದ್ವೈತ',
+  lt:'Dvilypumas',mr:'द्वैत',ms:'Dualiti',nl:'Dualiteit',no:'Dualitet',pl:'Dwoistość',
+  ro:'Dualitate',sk:'Dualita',sl:'Dvojnost',sv:'Dualitet',ta:'இருமை',te:'ద్వంద్వత్వం',
+  th:'ทวิภาวะ',tr:'İkilik',uk:'Двоїстість',vi:'Tính hai mặt','zh-Hant':'二元性'
+}
+export const gameName=code=>titles[code]??titles.en
 const originals=new WeakMap()
 const translated=new Map()
 const preference='duality.language'
 const attrs=['aria-label','title','placeholder','alt']
-const lookup=s=>catalog.get(s)?.[codes.indexOf(language)] || translated.get(s) || s
+const branded=s=>s.replaceAll('Duality',gameName(language))
+const lookup=s=>branded(catalog.get(s)?.[codes.indexOf(language)] || translated.get(s) || s)
 export function t(s) {
   if (language==='en') return s
+  if (s==='Duality') return gameName(language)
   if (catalog.has(s) || translated.has(s)) return lookup(s)
   if (/^Level [1-9]$/.test(s)) return lookup('Level')+' '+s.at(-1)
   if (s==='Full Board') return lookup('Full board')
@@ -90,7 +103,7 @@ function localize(node,attr='') {
   const raw=previous?.result===value?previous.source:value
   const key=raw.trim()
   const apply=result=>{
-    const display=raw.replace(key,()=>result)
+    const display=raw.replace(key,()=>key.includes('Duality')?branded(result):result)
     store.set(attr,{source:raw,result:display})
     if (display!==read()) {
       if (attr) node.setAttribute(attr,display)
@@ -108,7 +121,7 @@ function localize(node,attr='') {
     return text
   }).catch(()=>key))
   tasks.get(key).then(text=>{
-    if (active===translator && node.isConnected && read()===raw) apply(text)
+    if (active===translator && node.isConnected && read()===store.get(attr)?.result && store.get(attr)?.source===raw) apply(text)
   })
 }
 
@@ -121,30 +134,6 @@ function visit(root) {
   if (root.nodeType!==1 || root.closest(skip)) return
   for (const attr of attrs) if (root.hasAttribute(attr)) localize(root,attr)
   for (const child of root.childNodes) visit(child)
-}
-
-function renderLesson() {
-  const steps=document.querySelectorAll('.steps>li')
-  const intro=steps[0].querySelectorAll('p,ul>li')
-  const targets=[...intro,...Array.from(steps).slice(1),document.querySelector('#rules-goal strong')]
-  const copy=lessons[language]
-  for (const [i,el] of targets.entries()) {
-    if (!el.original) el.original=Array.from(el.childNodes)
-    if (!copy) {
-      el.removeAttribute('translate')
-      el.replaceChildren(...el.original)
-      continue
-    }
-    el.translate=false
-    const parts=copy[i].split('*')
-    el.replaceChildren(...parts.map((part,j)=>{
-      if (j%2===0) return part
-      const bold=document.createElement('b')
-      bold.className=i===0?(j===1?'plus':'minus'):i===1?'plus':i===2?'minus':part==='Minty'?'mint':part==='Coral'?'coral':''
-      bold.textContent=part
-      return bold
-    }))
-  }
 }
 
 export function setupLanguage() {
@@ -181,7 +170,7 @@ export function setupLanguage() {
     select.options[0].textContent=t('Automatic')+' '+symbol(automatic)
     document.getElementById('language-flag').textContent=symbol(code)
     if (!codes.includes(code)) select.value=code===automatic && saved==='auto'?'auto':code
-    renderLesson()
+    document.title=gameName(code)
     visit(document.body)
     observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:attrs})
   }

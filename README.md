@@ -68,8 +68,7 @@ accounts and a bot in the same room.
 
 The header menu offers automatic language selection and a saved override.
 Automatic mode uses the device's region, preferred languages and time zone.
-It makes no IP lookup or geolocation request. The main interface, interactive scoring tutorial and
-five-step instructions ship with English, Spanish, Portuguese, French, German,
+It makes no IP lookup or geolocation request. The game name, main interface and interactive tutorial ship with English, Spanish, Portuguese, French, German,
 Italian, Russian, Chinese, Japanese, Korean, Hindi and Indonesian.
 Additional languages and text outside the dictionaries depend on the
 browser's on-device Translator API. The browser may need to download
@@ -81,22 +80,19 @@ Player messages and comments are excluded from translation.
 The landing page appears once per player per tab, unless a room is already
 open. Guests can enter a code, select How to play or follow Playing Rooms to Main to create a room.
 
-How to play and Rules both offer Read instructions and Watch tutorial.
+How to play and Rules open the interactive tutorial directly.
 The seven-step tutorial opens with five players around a 6 × 6 board.
 Two scoring questions keep their seats fixed and reveal the contributing
-tokens after an answer. The separate wheel and board then show the
-Minty and Coral contributions to the original score. In the final step,
+tokens after an answer. Two laps demonstrate turn order on the wheel
+with a placement every second. The next step requires the player to
+capture the indicated Coral token to form a stack. In the final step,
 the score calculation appears under the practice board. Players can
 cover a neighbor or place an adjacent token, then retry without recording
 a move, opening a room or changing career points. Any attempt
 unlocks Play now, including after a retry. Starting from the tutorial opens
 an empty Level 1 board with the same five colors and Violet moving first.
 
-Play now appears at the end of the written instructions and
-starts an 8 × 8 square game with two adaptive bots. The first round follows
-the scoring example when there are no previous rooms, with Violet moving
-first, Minty on the left and Coral on the right. Later quick starts vary the
-player and bot colors. Create and Join shuffle available colors. Live lobby
+Create and Join shuffle available colors. Live lobby
 updates preserve a selection while it remains available. Rules stays open until the board is ready.
 
 Hash routes keep the same entry point online and offline. The landing page

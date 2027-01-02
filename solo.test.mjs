@@ -165,25 +165,21 @@ test('a public lobby handed to the offline engine stays private',async()=>{
   assert.equal(saved.doc.isPublic,undefined)
 })
 
-test('regional defaults, matching UI dictionaries and complete five-step lessons',async()=>{
-  const {deviceLanguage}=await import('./public/language.js')
-  const {lessons,lines}=await import('./public/phrases.js')
+test('regional defaults, localized titles and the direct tutorial',async()=>{
+  const {deviceLanguage,gameName}=await import('./public/language.js')
+  const {lines}=await import('./public/phrases.js')
   assert.equal(deviceLanguage(['en-US'],'America/Argentina/Buenos_Aires'),'es')
   assert.equal(deviceLanguage(['pt-BR'],'UTC'),'pt')
   assert.equal(deviceLanguage(['en-US'],'Asia/Tokyo'),'ja')
   assert.equal(deviceLanguage(['zh-Hant-TW'],'Asia/Taipei'),'zh')
   assert.equal(deviceLanguage(['ko-KR'],'Asia/Seoul'),'ko')
   assert.equal(deviceLanguage(['en-GB'],'Europe/London'),'en')
-  assert.equal(Object.keys(lessons).length,11)
-  for (const copy of Object.values(lessons)) {
-    assert.equal(copy.length,9)
-    assert.ok(copy[0].includes('*+*') && copy[0].includes('*−*'))
-    assert.match(copy[3],/\*Minty\*.*4.*\*Coral\*.*5/)
-    assert.ok(!copy[3].includes('−1'))
-    assert.ok(copy[3].indexOf('Minty')<copy[3].indexOf('Coral'))
-  }
+  assert.equal(gameName('en'),'Duality')
+  assert.equal(gameName('es'),'Dualidad')
+  assert.equal(gameName('fr'),'Dualité')
+  assert.equal(gameName('ja'),'二元性')
   const html=await readFile(new URL('./public/index.html',import.meta.url),'utf8')
-  assert.match(html,/class="example-score".*4<\/b> − .*5<\/b> = <b>−1<\/b>/)
+  assert.doesNotMatch(html,/id="(rules-menu|rules-options|read-rules|watch-tutorial|instructions|lesson-retry)"/)
   for (const line of lines.trim().split('\n')) assert.ok(line.split('|').every(x=>x.trim()))
 })
 
@@ -223,8 +219,10 @@ test('both score questions use distinct boards with fixed seats and exactly one 
   const {scores}=await import('./public/game.js')
   const {lines}=await import('./public/phrases.js')
   const messages=new Set(lines.trim().split('\n').map(row=>row.split('|')[0]))
-  assert.deepEqual(steps.map(s=>s.focus),['table','table','table','table','Mint','Coral','quiz'])
-  for (const {message} of steps) assert.ok(messages.has(message),message)
+  assert.deepEqual(steps.map(s=>s.focus),['table','table','table','table','demo','capture','quiz'])
+  for (const key of [...steps.map(s=>s.message),steps[5].after,'Congratulations!','Maybe next time…']) {
+    assert.ok(messages.has(key),key)
+  }
   const first=exampleGame()
   const questions=steps.filter(s=>s.options)
   assert.equal(questions.length,2)
@@ -241,6 +239,27 @@ test('both score questions use distinct boards with fixed seats and exactly one 
     assert.equal(new Set(options).size,4)
     assert.equal(options.filter(n=>n===score).length,1)
   }
+})
+
+test('the turn demo ends in a single legal Coral capture that forms a Violet stack',async()=>{
+  const {demonstration,captureTarget,scoringChoices}=await import('./public/tutorial.js')
+  const {scores,act}=await import('./public/game.js')
+  const g=demonstration()
+  for (let i=1;i<=10;i++) {
+    const frame=demonstration(i)
+    assert.equal(frame.board.flat().length,i)
+    assert.equal(frame.lastMove.color,g.seats[(i-1)%5])
+    assert.equal(frame.board[frame.lastMove.to].length,1)
+  }
+  assert.deepEqual(g.board,demonstration(10).board)
+  assert.equal(g.seats[g.turn],'Violet')
+  assert.equal(scores(g)[0],0)
+  const captures=[...scoringChoices(g).values()].filter(m=>m.capture)
+  assert.deepEqual(captures.map(m=>m.to),[captureTarget])
+  const move=captures[0]
+  assert.ok(act(g,move.from,move.to,move))
+  assert.deepEqual(g.board[captureTarget],['Coral','Violet'])
+  assert.equal(scores(g)[0],1)
 })
 
 test('the scoring lesson offers every legal move and scores Coral, Minty and empty squares',async()=>{

@@ -11,9 +11,9 @@
 <meta name="theme-color" content="#0d0e1c">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=53">
-<link rel="stylesheet" href="style.css?v=53">
-<link rel="preload" href="landing.webp?v=53" as="image">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=54">
+<link rel="stylesheet" href="style.css?v=54">
+<link rel="preload" href="landing.webp?v=54" as="image">
 <body>
 <section id="app">
   <header>
@@ -22,7 +22,7 @@
       <circle cx="30" cy="10" r="8" fill="#5ceac7"/>
       <circle cx="10" cy="30" r="8" fill="#ff867d"/>
       <rect x="22" y="22" width="16" height="16" rx="5" fill="#b699ff"/>
-    </svg>Duality <span id="room-number"></span></strong></a>
+    </svg><span id="game-name">Duality</span><span id="room-number"></span></strong></a>
     <div id="actions">
       <button id="donate" aria-haspopup="dialog" aria-controls="support" aria-label="Support Duality" title="Support Duality">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M12 21 3.4 12.6C-2 7.2 5.6-.9 12 5.5 18.4-.9 26 7.2 20.6 12.6Z"/></svg>
@@ -248,36 +248,10 @@
   </dialog>
   <dialog id="rules" aria-label="Rules">
     <form method="dialog" class="rules-heading">
-      <button type="button" id="rules-menu" aria-label="Rules" hidden>‹</button>
-      <h2 id="rules-title">Choose how to learn</h2>
+      <h2 id="rules-title">How to play</h2>
       <button id="rules-close" aria-label="Close">×</button>
     </form>
-    <div id="rules-options">
-      <button id="watch-tutorial">
-        <svg aria-hidden="true" viewBox="0 0 96 80" fill="none">
-          <g transform="translate(48 40) rotate(-90)" stroke-width="11">
-            <circle r="30" stroke="#bc82ff" stroke-dasharray="35 154"/>
-            <circle r="30" stroke="#ff867d" stroke-dasharray="35 154" transform="rotate(72)"/>
-            <circle r="30" stroke="#ffcc55" stroke-dasharray="35 154" transform="rotate(144)"/>
-            <circle r="30" stroke="#62e6c7" stroke-dasharray="35 154" transform="rotate(216)"/>
-            <circle r="30" stroke="#5893ff" stroke-dasharray="35 154" transform="rotate(288)"/>
-          </g>
-          <path d="M43 29L59 40 43 51Z" stroke="#fff" stroke-width="4" stroke-linejoin="round" fill="#fff"/>
-        </svg>
-        <span>Watch tutorial</span>
-      </button>
-      <button id="read-rules">
-        <svg aria-hidden="true" viewBox="0 0 96 80" stroke-linejoin="round">
-          <path d="M48 23Q30 12 6 20V68Q30 60 48 71Q66 60 90 68V20Q66 12 48 23" fill="#805aca"/>
-          <path d="M48 18Q33 7 10 14V60Q30 53 48 65Z" fill="#f5efff"/>
-          <path d="M48 18Q63 7 86 14V60Q66 53 48 65Z" fill="#c5affe"/>
-          <path d="M19 37Q29 34 39 39M19 46Q29 43 39 48M57 29Q66 24 77 26M57 39Q66 34 77 36M57 49Q66 44 73 46" fill="none" stroke="#7653b2" stroke-width="3.5" stroke-linecap="round"/>
-          <path d="M19 9H32V30L25.5 25 19 30Z" fill="#48dabb"/>
-        </svg>
-        <span>Read instructions</span>
-      </button>
-    </div>
-    <section id="lesson" aria-labelledby="rules-title" hidden>
+    <section id="lesson" aria-labelledby="rules-title">
       <div id="lesson-progress"></div>
       <div id="lesson-wheel"></div>
       <div class="lesson-prompt" role="status" aria-atomic="true">
@@ -298,7 +272,6 @@
       <div id="lesson-result" role="status" aria-atomic="true" hidden>
         <span id="lesson-reaction" role="img" hidden></span>
         <div id="lesson-equation" hidden></div>
-        <button id="lesson-retry" type="button" hidden>Try again</button>
       </div>
       <div class="lesson-actions">
         <button id="lesson-back">Back</button>
@@ -306,37 +279,6 @@
         <button id="lesson-next" class="primary">Next</button>
       </div>
     </section>
-    <div id="instructions" tabindex="0" hidden>
-      <figure id="score-wheel">
-        <img width="1024" height="1536" src="scoring.webp?v=53" alt="You are violet, with Minty on your left and Coral on your right.">
-        <span class="your-label" aria-hidden="true">You</span>
-      </figure>
-      <ol class="steps">
-        <li>
-          <p>See the wheel above with all the players, including you. Note the <b class="plus">+</b> on your left and the <b class="minus">−</b> on your right.</p>
-          <ul>
-            <li>For each token placed on the board by the opponent to your <b class="plus">left</b>, you gain one point.</li>
-            <li>For each token placed on the board by the opponent to your <b class="minus">right</b>, you lose one point.</li>
-          </ul>
-          <p>On the board below, <b class="mint">Minty</b> has 4 tokens and <b class="coral">Coral</b> has 5. Then your score is:</p>
-          <figure id="score-example" role="img" aria-label="Minty has four tokens and Coral has five. Your score is minus one.">
-            <div class="example-score" aria-hidden="true"><b class="mint">4</b> − <b class="coral">5</b> = <b>−1</b></div>
-            <div class="board square" style="--width:8;--height:8" aria-hidden="true"></div>
-          </figure>
-          <dl class="score-guide">
-            <dt>Player on your left</dt><dd class="plus">+1 per token</dd>
-            <dt>Player on your right</dt><dd class="minus">−1 per token</dd>
-            <dt>Your own tokens</dt><dd>0 points</dd>
-            <dt>All other players</dt><dd>0 points</dd>
-          </dl>
-        </li>
-        <li>Players take turns placing one token at a time.</li>
-        <li>After your first move, you can only place a token next to one of your own.</li>
-        <li>If an opponent’s token is next to yours, you can eat it.</li>
-        <li>Eating a token forms a stack. A stack cannot move or be used to make another move.</li>
-      </ol>
-      <p id="rules-goal"><strong>Your goal is to finish with the highest score. But remember rule number 1: your own tokens are worth nothing!</strong></p>
-    </div>
     <footer id="rules-play" hidden>
       <p id="switch-room" hidden></p>
       <button class="primary" id="play-now" aria-describedby="play-notice">Play now</button>
@@ -347,6 +289,6 @@
   </dialog>
 </section>
 <div id="notice" role="alert"></div>
-<script type="module" src="app.js?v=53"></script>
+<script type="module" src="app.js?v=54"></script>
 </body>
 </html>

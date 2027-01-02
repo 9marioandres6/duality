@@ -1,18 +1,12 @@
-import {start,act,moves,scores,geometry,boardActions} from './game.js?v=53'
-import {t} from './language.js?v=53'
+import {start,act,moves,scores,geometry,boardActions} from './game.js?v=54'
+import {t} from './language.js?v=54'
 
-// The written rules keep their own 8×8 example. Stacks are bottom first.
-const written=[
-  'g..cc...', 'g..c.cc.', 'gg...v..', 'g.....v.',
-  '......v.', '...m.m.v', '....mbbv', '...mB.Vb'
-]
 // The three violet pieces can reach both scoring neighbors and empty cells.
 // Return to this position after the second scoring question.
 const practice=['gg..bb','g.cc.b','gc..cb','..vv.m','..v.mm','...mm.']
 const secondBoard=['.cc.gg','c..mg.','cc.m.g','..v.m.','.vv.bb','.v.bb.']
 const seats=['Violet','Mint','Blue','Gold','Coral']
-const pieces={g:['Gold'],c:['Coral'],m:['Mint'],v:['Violet'],b:['Blue'],
-  B:['Mint','Blue'],V:['Coral','Violet']}
+const pieces={g:['Gold'],c:['Coral'],m:['Mint'],v:['Violet'],b:['Blue']}
 function position(rows) {
   return Array.from(rows.join(''),ch=>[...(pieces[ch]??[])])
 }
@@ -33,10 +27,21 @@ export const steps=[
   {focus:'table',signs:true,message:'Note the + on your left and the − on your right.'},
   {focus:'table',options:[-1,0,1,9],message:'Looking at this board, how many points do you think you have?'},
   {focus:'table',options:[-2,0,2,8],rows:secondBoard,message:'Let’s try again. How many points do you think you have?'},
-  {focus:'Mint',message:'Minty is on your left. Each Minty token on the board adds 1 point.'},
-  {focus:'Coral',message:'Coral is on your right. Each Coral token on the board costs you 1 point.'},
+  {focus:'demo',message:'The wheel above represents the circle around the board. Players take turns placing one token at a time.'},
+  {focus:'capture',message:'If an opponent’s token is next to yours, you can eat it.',
+    after:'Eating a token forms a stack. A stack cannot move or be used to make another move.'},
   {focus:'quiz',message:'Where would you place your next token to get the highest possible score?'}
 ]
+
+// Two laps end with Coral directly above Violet. Use the same position even
+// when the player skips ahead before the last placement.
+export const captureTarget=13
+const placements=[19,29,5,0,8,25,28,11,6,captureTarget]
+export function demonstration(count=placements.length) {
+  const game=exampleGame(Array(6).fill('......'))
+  for (const to of placements.slice(0,count)) act(game,null,to)
+  return game
+}
 
 const signed=n=>String(n).replace('-','−')
 
@@ -44,10 +49,9 @@ export function setupRules({wheel,token,names,palette,avatar,personIcon}) {
   const $=id=>document.getElementById(id)
   const dialog=$('rules'),board=$('lesson-board'),back=$('lesson-back'),next=$('lesson-next')
   const footer=$('rules-play'),lesson=$('lesson')
-  const numbers=$('lesson-numbers'),retry=$('lesson-retry')
-  let step,game,answer,attempted,guess
-  $('score-example').querySelector('.board').innerHTML=position(written).map(cell=>
-    `<span class="cell${cell.length>1?' full':''}">${token(cell.at(-1))}</span>`).join('')
+  const numbers=$('lesson-numbers')
+  let step,game,answer,attempted,timer
+  const guesses=new Map()
 
   // The arcs follow the same order as the live wheel, starting at the bottom.
   const players=$('lesson-seats')
@@ -61,113 +65,112 @@ export function setupRules({wheel,token,names,palette,avatar,personIcon}) {
   board.style.setProperty('--width',practice.length)
   board.style.setProperty('--height',practice.length)
 
-  function view(mode) {
-    dialog.dataset.view=mode
-    attempted=false
-    $('play-now').disabled=false
-    $('rules-options').hidden=mode!=='menu'
-    $('instructions').hidden=mode!=='read'
-    $('rules-menu').hidden=mode==='menu'
-    // The written rules scroll through the shared play controls, too.
-    const controlsParent=mode==='read'?$('instructions'):dialog
-    if (footer.parentElement!==controlsParent) controlsParent.append(footer)
-    footer.hidden=mode!=='read'
-    lesson.hidden=mode!=='lesson'
-    $('rules-title').textContent=mode==='menu'?'Choose how to learn':mode==='read'?'Learn to play in 5 steps':'Your score'
-    dialog.scrollTop=$('instructions').scrollTop=0
-    if (mode==='lesson') show(0)
-    else if (mode==='read') $('instructions').focus()
-    else if (dialog.open) $('watch-tutorial').focus()
-  }
-
   function show(index) {
+    clearTimeout(timer)
     step=index
-    game=exampleGame(steps[step].rows)
-    guess=null
+    const {focus,rows}=steps[step]
+    game=focus==='capture'?demonstration():exampleGame(rows)
     answer=null
-    render()
+    if (focus==='demo') {
+      let count=0
+      function place() {
+        if (!dialog.open || steps[step].focus!=='demo') return
+        game=demonstration(++count)
+        render(count>1)
+        if (count<placements.length) timer=setTimeout(place,1000)
+      }
+      place()
+    } else render()
   }
 
-  function render() {
-    const {focus,message,options,signs}=steps[step]
-    const revealed=guess!==null
-    const quiz=focus==='quiz',intro=focus==='table'
-    const choices=quiz && !answer?scoringChoices(game):new Map()
+  function render(tick=false) {
+    const {focus,message,options,signs,after}=steps[step]
+    const revealed=guesses.has(step)
+    const quiz=focus==='quiz',intro=focus==='table',capture=focus==='capture'
+    const choices=(quiz || capture) && !answer?scoringChoices(game):new Map()
     const count=c=>game.board.filter(cell=>cell.at(-1)===c).length
     const mint=count('Mint'),coral=count('Coral')
-    const score=scores(game)[0]
-    const display=signed(focus==='Mint'?mint:focus==='Coral'?-coral:score)
-    const copy=!answer?message:answer.from===null?'Try again. You can make a better move.':
+    const score=scores(game)[0],right=guesses.get(step)===score
+    let copy=message
+    if (revealed) copy=right?'Congratulations!':'Maybe next time…'
+    if (capture && answer) copy=after
+    if (quiz && answer) copy=answer.from===null?'Try again. You can make a better move.':
       score===2?'Congratulations! Your total score is now 2.':
       'Not sure that was a good choice. Your total score is now 0.'
     lesson.dataset.focus=focus
     $('lesson-step').textContent=`${step+1} / ${steps.length}`
     $('lesson-progress').style.setProperty('--progress',100*(step+1)/steps.length+'%')
-    $('lesson-text').textContent=copy
+    if (!tick) $('lesson-text').textContent=copy
     $('lesson-signs').hidden=!signs
     lesson.classList.toggle('show-signs',!!signs)
     const face=$('lesson-face')
-    face.hidden=!answer?.capture
+    face.hidden=!quiz || !answer?.capture
     face.textContent=face.hidden?'':score===2?'😊':'😞'
     const ring=$('lesson-wheel'),equation=$('lesson-equation')
     players.hidden=!intro
     ring.hidden=intro
     if (!intro) {
-      ring.innerHTML=wheel('Violet',[display,'','','',''],[],{...game,turn:-1},1,c=>names[c].name)
-      ring.querySelector(`.slice[data-color="${focus}"]`)?.classList.add('emphasis')
+      ring.innerHTML=wheel('Violet',[signed(score),'','','',''],[],{...game,turn:-1},1,c=>names[c].name)
+      if (focus==='demo') ring.querySelector(`.slice[data-color="${game.lastMove.color}"]`).classList.add('emphasis')
     }
     numbers.hidden=!options || revealed
     numbers.innerHTML=numbers.hidden?'':options.map(n=>
       `<button type="button" data-score="${n}">${signed(n)}</button>`).join('')
     $('lesson-result').hidden=equation.hidden=!(quiz || revealed)
-    retry.hidden=!revealed
     const reaction=$('lesson-reaction')
     reaction.hidden=!revealed
     if (revealed) {
-      const right=guess===score
       reaction.textContent=right?'😊':'😞'
       reaction.setAttribute('aria-label',t(right?'Correct!':'Incorrect'))
     }
     equation.textContent=''
     if (quiz || revealed) equation.innerHTML=`<b>${mint}</b> − <b>${coral}</b> = <b>${signed(score)}</b>`
     const {cells}=geometry(game)
+    const changed=focus==='demo'?game.lastMove.to:answer?.to
     board.innerHTML=game.board.map((cell,i)=>{
       const top=cell.at(-1),piece=token(top)
-      if (choices.has(i)) return `<button class="cell dot" type="button" data-index="${i}" aria-label="${top?names[top].name:t('Choose an empty cell')} ${cells[i].label}">${piece}</button>`
-      const highlight=top===focus || (revealed && (top==='Mint' || top==='Coral'))
-      return `<span class="cell${cell.length>1?' full':''}${highlight?' marked':''}${i===answer?.to?' changed':''}" aria-hidden="true">${piece}</span>`
+      if (capture && !answer && i===captureTarget) return `<button class="cell guided" type="button" data-index="${i}" aria-label="${names[top].name} ${cells[i].label}">${piece}</button>`
+      if (quiz && choices.has(i)) return `<button class="cell dot" type="button" data-index="${i}" aria-label="${top?names[top].name:t('Choose an empty cell')} ${cells[i].label}">${piece}</button>`
+      const highlight=revealed && (top==='Mint' || top==='Coral')
+      return `<span class="cell${cell.length>1?' full':''}${highlight?' marked':''}${i===changed?' changed':''}" aria-hidden="true">${piece}</span>`
     }).join('')
+    if (tick) return
+    back.hidden=step===0
     next.hidden=quiz && !answer
-    next.disabled=!!options && !revealed
-    next.textContent=answer?'Try again':'Next'
+    next.disabled=(!!options && !revealed) || (capture && !answer)
+    next.textContent=quiz && answer?'Try again':'Next'
     footer.hidden=!quiz
     $('play-now').disabled=quiz && !attempted
     if (!revealed) dialog.scrollTop=lesson.scrollTop=0
-    const control=choices.size?board.querySelector('button'):next.disabled?numbers.firstElementChild:next
+    const control=board.querySelector('button') || numbers.firstElementChild || next
     control.focus({preventScroll:true})
     if (revealed) next.scrollIntoView({block:'nearest'})
   }
 
   numbers.onclick=event=>{
     const button=event.target.closest('button[data-score]')
-    if (!button || guess!==null) return
-    guess=Number(button.dataset.score)
+    if (!button || guesses.has(step)) return
+    guesses.set(step,Number(button.dataset.score))
     render()
   }
-  retry.onclick=()=>show(step)
   board.onclick=event=>{
     const pick=event.target.closest('button[data-index]')
-    if (!pick || answer || steps[step].focus!=='quiz') return
-    const move=scoringChoices(game).get(Number(pick.dataset.index))
+    const {focus}=steps[step]
+    if (!pick || answer) return
+    const index=Number(pick.dataset.index)
+    if (focus!=='quiz' && !(focus==='capture' && index===captureTarget)) return
+    const move=scoringChoices(game).get(index)
     if (!move || !act(game,move.from,move.to,move)) return
-    attempted=true
+    if (focus==='quiz') attempted=true
     answer=move
     render()
   }
-  back.onclick=()=>step?show(step-1):view('menu')
-  next.onclick=()=>show(answer?step:step+1)
-  $('rules-menu').onclick=()=>view('menu')
-  $('read-rules').onclick=()=>view('read')
-  $('watch-tutorial').onclick=()=>view('lesson')
-  return ()=>view('menu')
+  back.onclick=()=>{ if (step>0) show(step-1) }
+  next.onclick=()=>show(steps[step].focus==='quiz'?step:step+1)
+  dialog.addEventListener('close',()=>clearTimeout(timer))
+  return ()=>{
+    attempted=false
+    guesses.clear()
+    show(0)
+  }
 }

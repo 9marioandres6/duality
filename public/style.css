@@ -15,7 +15,18 @@ header,strong,.field,.primary,.counts,.colors,.toggle,.roster div,#copy {display
 header {height:var(--bar);justify-content:space-between;padding:0 16px}
 strong {gap:12px;font-size:26px;letter-spacing:-1.1px}
 #actions {position:relative;z-index:2;display:flex;gap:9px;align-items:center}
-#brand {color:inherit;text-decoration:none;display:flex;align-items:center;min-height:44px;border-radius:6px}
+#brand {flex:1;min-width:0;container-type:inline-size;color:inherit;text-decoration:none;display:flex;align-items:center;min-height:44px;border-radius:6px}
+#brand strong {gap:8px}
+#game-name {font-size:min(1em,15cqw);white-space:nowrap}
+@container (max-width:180px) {
+  #brand strong {gap:4px}
+  #brand svg {width:26px}
+  #game-name {font-size:min(1em,13cqw)}
+}
+@container (max-width:140px) {
+  #brand svg {display:none}
+  #game-name {font-size:min(1em,15cqw)}
+}
 #register {background:none;border:0;padding:10px 5px;font-size:15px;color:#cfbcff}
 #register:hover {color:white}
 @media (max-width:410px) {
@@ -53,7 +64,7 @@ body:has(.landing) {
 #play:has(.landing) {position:relative;isolation:isolate;overflow:hidden;padding:78px 24px 90px}
 #play:has(.landing)::before {
   content:'';position:absolute;top:56%;left:50%;height:min(100%,198vw,1040px);aspect-ratio:941/1672;
-  transform:translate(-50%,-50%) rotate(-11deg) scale(1.2);background:url('landing.webp?v=53') center/contain no-repeat;
+  transform:translate(-50%,-50%) rotate(-11deg) scale(1.2);background:url('landing.webp?v=54') center/contain no-repeat;
   mask-image:linear-gradient(transparent,#000 6%,#000 94%,transparent),linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);
   mask-composite:intersect;z-index:-2;opacity:.84
 }
@@ -192,6 +203,11 @@ legend {text-align:left;font-size:15px;font-weight:600;color:#d2cce6;margin-bott
 .table>.conditions {display:flex;justify-content:space-between;line-height:1.25;margin:0;padding:0}
 #room-number {font-size:.8em;color:#c5bfd9;font-weight:520;font-variant-numeric:tabular-nums;letter-spacing:.02em}
 #room-number:empty {display:none}
+#room-number {white-space:nowrap}
+@container (max-width:230px) {
+  #brand strong:has(#room-number:not(:empty)) {flex-direction:column;align-items:start;line-height:1.1;gap:2px}
+  #brand strong:has(#room-number:not(:empty)) svg {display:none}
+}
 #again {min-height:44px;width:min(56%,180px);margin:0;font-size:16px}
 #rename {margin-top:28px}
 #name-error {color:#ffa6a3}
@@ -354,57 +370,12 @@ dialog:not([open]) {display:none}
 #rules .rules-heading {float:none;position:static;display:flex;align-items:center;justify-content:space-between;
   padding:17px 20px 10px;gap:8px}
 #rules h2 {margin:0;font-size:clamp(20px,5.7vw,25px);letter-spacing:-.035em}
-.steps {list-style:none;margin:10px 0 2px;padding:0;counter-reset:step;color:#e2ddf1;font-size:19px}
-.steps>li {counter-increment:step;margin-bottom:20px}
-.steps ul {list-style:disc;padding-inline-start:1.15em;margin:0 0 12px}
-.steps ul li+li {margin-top:6px}
-.steps ul li:first-child::marker {color:#68ecd0}
-.steps ul li:last-child::marker {color:#ff938c}
-.steps>li:not(:first-child)::before,.steps>li:first-child p:first-child::before {
-  content:counter(step);display:inline-grid;place-items:center;margin-right:8px;vertical-align:1px;
-  width:26px;height:26px;background:#bca6ff;color:#1c1436;font-weight:750;font-size:15px;border-radius:50%}
-.steps .coral {color:#ff938c}
-.steps .mint {color:#68ecd0}
-.steps b {color:#f3eeff;white-space:nowrap}
-#rules .steps p {color:inherit;margin:0 0 12px}
-@media(max-width:360px) {
-  .steps {font-size:18px}
-  #rules .rules-heading {padding-inline:14px}
-  #instructions .score-guide {font-size:16px}
-}
-#instructions {overflow-y:auto;overscroll-behavior:contain;min-height:0;padding:0 20px 14px;scrollbar-width:thin;scrollbar-color:#71668a transparent}
-#instructions #rules-play {margin:0 -20px -14px}
-#instructions:focus-visible {outline-offset:-3px}
 #rules footer {flex:none;padding:12px 20px 16px;border-top:1px solid #ffffff12;background:#201e37}
 #rules #play-now {margin:0;min-height:50px;font-size:20px}
 #play-now:disabled:not([aria-busy]) {opacity:.45;box-shadow:none}
 #play-now[aria-busy]:before {content:'';height:15px;width:15px;border-radius:50%;border:2px solid #30154740;border-top-color:currentColor;animation:spin .75s linear infinite}
 #rules #switch-room {font-size:15px;margin:0 0 10px;text-align:center}
-/* Show the two parts of the same illustration around the scoring rule. */
-#score-wheel,#score-example {container-type:inline-size;width:70%;margin:14px auto 18px;position:relative;overflow:hidden;border-radius:16px}
-#score-wheel {width:84%;aspect-ratio:1024/564;margin:4px auto 14px;isolation:isolate}
-/* Only tint the two pale names in the existing wheel artwork. */
-#score-wheel::before,#score-wheel::after {content:"";position:absolute;top:12%;height:11%;z-index:1;mix-blend-mode:darken}
-#score-wheel::before {left:8%;width:24%;background:#71adff}
-#score-wheel::after {right:14%;width:18%;background:#ffcc55}
-#score-wheel img {display:block;width:100%;height:auto;position:absolute}
-#score-example .board {--gap:2px;box-shadow:none}
-#score-example .example-score {text-align:center;font-size:clamp(21px,10cqw,29px);font-weight:700;word-spacing:.12em;padding-bottom:8px}
-#score-example .example-score b:last-child {color:#d59aff}
-.steps>li:first-child>p:first-child b {display:inline-flex;align-items:center;justify-content:center;
-  background:#100f20;border:1.8px solid;border-radius:50%;width:1.15em;height:1.15em;vertical-align:middle;line-height:1;transform:translateY(-.06em)}
-#rules .steps .plus {color:#68ecd0}
-#rules .steps .minus {color:#ff938c}
-#rules #rules-goal {font-size:19px;line-height:1.5;color:#e8deff}
 #rules p {margin:8px 0 12px;color:#d5d1e6}
-.score-guide {display:grid;grid-template-columns:1fr auto;gap:7px 12px;color:#d5d1e6;background:#141329;border-radius:12px;padding:14px;margin:0 0 16px}
-.score-guide dd {margin:0;font-weight:650;text-align:right;font-variant-numeric:tabular-nums}
-.score-guide .plus {color:#72ebcf}
-.score-guide .minus {color:#ff948d}
-@media (max-width:480px) {
-  .score-guide {font-size:18px;padding:10px;column-gap:6px}
-}
-
 /* Room setup */
 #config legend:has(#cell-count) {width:100%}
 #cell-count {float:right;font-size:14px;font-weight:450;color:var(--accent)}
@@ -495,7 +466,6 @@ button.text-link:hover {background:none;color:white}
 @media(max-height:450px) {
   #play:has(.landing) {padding-block:10px}
   #rules[open] {overflow-y:auto}
-  #rules #instructions {overflow:visible;flex:none}
 }
 #rules .agreement,.agreement {font-size:13px;letter-spacing:-.015em;line-height:1.45;color:#d5d1e6;
   text-align:center;text-wrap:balance;margin:10px 0 0}
@@ -679,15 +649,12 @@ header:has(#room-number:not(:empty)) #actions {gap:3px}
 #language-flag {font-size:21px;line-height:1.2}
 #language {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font:inherit;color:#faf9ff;background:#211e38}
 #menu {max-height:calc(100dvh - 80px);overflow-y:auto}
-#rules-goal strong {display:inline;font-size:inherit;letter-spacing:normal}
 :lang(es) #brand strong,:lang(pt) #brand strong {gap:5px}
 html:not(:lang(en)) .counts span {font-size:16px;padding-inline:3px;overflow-wrap:anywhere}
 html:not(:lang(en)) .counts label {min-width:0}
 html:not(:lang(en)) .room-card {overflow-wrap:anywhere}
 html:not(:lang(en)) .match .conditions {font-size:12px}
 html:not(:lang(en)) #register {font-size:13px}
-.your-label {display:none}
-html:not(:lang(en)) .your-label {position:absolute;display:grid;place-items:center;left:35%;top:84%;width:30%;height:14%;color:#d798ff;background:#19132e;font-size:4.6cqw;font-weight:700;border-radius:10px}
 #config .win .full-choice {font-size:14px;line-height:1.2;min-height:49px;display:grid;place-items:center;padding:2px;overflow-wrap:anywhere}
 #config .win {align-items:stretch}
 #config .win span {height:100%}
@@ -723,23 +690,11 @@ button.wheel-profile:hover {text-decoration-color:currentColor}
 #public-country {color:#c6bedc}
 #public-about {color:#f0ebff;white-space:pre-wrap;margin:18px 0 0;padding:16px;text-align:start;background:#15132a;border-radius:12px}
 
-/* Rule 1 uses the same wheel and cells as the live board. */
-#rules-title {flex:1}
-#rules:not([data-view=menu]) #rules-title {text-align:center}
+/* Tutorial */
+#rules-title {flex:1;text-align:center}
+#rules .rules-heading::before {content:'';flex:0 0 38px}
 #rules .rules-heading button {flex:none;width:38px;height:38px;padding:0;line-height:1}
-#rules #rules-menu {font-size:30px;padding-bottom:5px}
-#rules-options {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:10px 18px 22px}
-#rules-options button {display:grid;grid-template-rows:55% 1fr;justify-items:center;align-items:center;
-  width:100%;aspect-ratio:1;padding:9% 4% 5%;font-size:clamp(14px,4.1vw,17px);line-height:1.18;
-  text-align:center;text-wrap:balance;background:linear-gradient(155deg,#38345a,#292643);border:1px solid #ffffff25;border-radius:18px}
-#rules-options button:hover {background:#41396a;border-color:var(--accent)}
-#rules-options svg {width:64%;max-height:100%;filter:drop-shadow(0 5px 6px #0b082b52)}
-#rules-options span {align-self:center}
-@media(max-width:355px) {
-  #rules-options {gap:9px;padding:8px 12px 16px}
-  #rules[data-view=menu] #rules-title {font-size:19px}
-}
-#rules[data-view=lesson] {height:min(94dvh,860px);overflow-y:auto;scrollbar-width:thin}
+#rules {height:min(94dvh,860px);overflow-y:auto;scrollbar-width:thin}
 #lesson {display:flex;flex-direction:column;align-items:stretch;flex:1 0 auto;padding:0 18px 12px;text-align:center}
 #lesson>* {flex:none}
 #lesson .round-number {display:none}
@@ -766,10 +721,14 @@ button.wheel-profile:hover {text-decoration-color:currentColor}
 #lesson-board .dot::after {opacity:1;width:18%;left:41%}
 #lesson-board .dot:has(i)::after {background:#1b1535}
 #lesson-board .cell:focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
+#lesson-board .guided {z-index:1}
+#lesson-board .guided i {box-shadow:0 0 12px var(--color),inset 0 2px 3px #fff9}
+#lesson-board .guided::after {content:"";position:absolute;pointer-events:none;top:20%;left:105%;width:80%;height:60%;
+  background:#f8f6ff;clip-path:polygon(0 50%,46% 0,46% 32%,100% 32%,100% 68%,46% 68%,46% 100%)}
 #lesson-board .changed i {box-shadow:0 0 10px #bd8fff,inset 0 2px 3px #fff9}
 
 /* A single overhead view places the same board inside the five colored seats. */
-#rules[data-view=lesson]:has(#lesson-seats:not([hidden])) {height:fit-content}
+#rules:has(#lesson-seats:not([hidden])) {height:fit-content}
 #lesson[data-focus=table] .lesson-grid {order:-1;flex:none;min-height:0;container-type:normal;margin-block:8px}
 #lesson[data-focus=table] #lesson-progress {order:-2}
 #lesson[data-focus=table] #lesson-table {width:100%;container-type:inline-size}
@@ -801,30 +760,37 @@ button.wheel-profile:hover {text-decoration-color:currentColor}
 #lesson-result {display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:10px;margin-top:8px}
 #lesson-result #lesson-equation {margin:0}
 #lesson-reaction {font-size:29px;line-height:1}
-#lesson-retry {font-size:15px;color:var(--accent);padding:7px 10px;min-height:44px;border-color:#ffffff30}
 #lesson[data-focus=table] #lesson-equation {font-size:clamp(19px,5.5vw,24px);word-spacing:1px}
 .lesson-actions {display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;margin-top:12px}
 .lesson-actions button {font-size:16px;border-radius:13px;min-height:44px;padding:7px 10px;margin:0}
 #lesson-next:disabled {opacity:.42}
 #lesson-back {border-color:#ffffff36}
-#lesson-step {color:#d1c5fa;font-size:14px;font-variant-numeric:tabular-nums;padding:0 7px}
+#lesson-step {grid-column:2;color:#d1c5fa;font-size:14px;font-variant-numeric:tabular-nums;padding:0 7px}
 @media (prefers-reduced-motion:no-preference) {
   #lesson.show-signs #lesson-seats b {animation:lesson-pulse .7s ease-in-out 2 alternate}
   #lesson-progress::before {transition:width .3s}
+  #lesson-board .guided::after {animation:lesson-point .7s ease-in-out infinite alternate}
   #lesson-board .marked i {animation:lesson-pulse 1.1s ease-in-out infinite alternate}
   #lesson-board .changed i,#lesson-face {animation:lesson-place .42s ease-out}
 }
+@keyframes lesson-point {to {transform:translateX(-18%)}}
 @keyframes lesson-pulse {from {scale:1} to {scale:1.13}}
 @keyframes lesson-place {from {scale:0}}
 @media(max-height:860px) {
-  #rules[data-view=lesson] .rules-heading {padding-block:8px 5px}
+  #rules .rules-heading {padding-block:8px 5px}
   #lesson {padding-bottom:7px}
   #lesson-progress {margin-bottom:4px}
   #lesson .lesson-prompt {margin:5px 0 8px;padding:7px 8px}
   #lesson .lesson-actions {margin-top:7px}
-  #rules[data-view=lesson] footer {padding-block:6px 8px}
-  #rules[data-view=lesson] #play-now {min-height:44px;padding-block:5px}
-  #rules[data-view=lesson] .agreement {margin-top:5px;line-height:1.3}
+  #rules footer {padding-block:6px 8px}
+  #rules #play-now {min-height:44px;padding-block:5px}
+  #rules .agreement {margin-top:5px;line-height:1.3}
+}
+@media (max-height:740px) {
+  #lesson-wheel {max-width:max(210px,37dvh)}
+  #lesson-wheel .seat-name {font-size:23px}
+  #lesson:is([data-focus=demo],[data-focus=capture]) .lesson-grid {min-height:188px}
+  #lesson .lesson-prompt p {font-size:15px}
 }
 @media (max-width:375px) {
   #lesson {padding-inline:10px}

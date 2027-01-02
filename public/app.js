@@ -1,18 +1,18 @@
-import {setupRules} from './tutorial.js?v=50'
-import {t,setupLanguage,countries,countryName,flag,deviceCountry} from './language.js?v=50'
-import {followAudience,postChat,chatBadge,isCommentOwner,submitComment} from './community.js?v=50'
-import {canWatch,stageBoard,nextStage,initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=50'
-import {progression,diamondColors, moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=50'
-import {setupAnalytics,observeRound,settings} from './analytics.js?v=50'
-import {personalities,levelsFor,startingLevel} from './bots.js?v=50'
-import {avatar} from './portraits.js?v=50'
-import {isSolo,openSoloStore} from './solo.js?v=50'
-import {boardPlayback} from './playback.js?v=50'
+import {setupRules} from './tutorial.js?v=51'
+import {t,setupLanguage,countries,countryName,flag,deviceCountry} from './language.js?v=51'
+import {followAudience,postChat,chatBadge,isCommentOwner,submitComment} from './community.js?v=51'
+import {canWatch,stageBoard,nextStage,initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=51'
+import {progression,diamondColors, moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=51'
+import {setupAnalytics,observeRound,settings} from './analytics.js?v=51'
+import {personalities,levelsFor,startingLevel} from './bots.js?v=51'
+import {avatar} from './portraits.js?v=51'
+import {isSolo,openSoloStore} from './solo.js?v=51'
+import {boardPlayback} from './playback.js?v=51'
 
 let track=()=>{}, acceptNotice=()=>{}
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('brand') && location.search!=='?v=50') location.replace('/?v=50')
+if (!$('brand') && location.search!=='?v=51') location.replace('/?v=51')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#3478fa', Pink:'#ffaddf', Lime:'#aff16a'}
 
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''
@@ -2733,6 +2733,14 @@ async function connect() {
   const existing=$('existing-account')
   $('stay-guest').onclick=()=>existing.close()
   existing.onclose=()=>{ $('sign-in').onclick=null }
+  function loginError(error,message) {
+    if (error.code==='auth/popup-closed-by-user') return
+    if (error.code==='auth/unauthorized-domain' && location.hostname==='dualitygame.app') {
+      $('signin-domain').showModal()
+      return
+    }
+    notice(error.code==='auth/popup-blocked'?'Allow pop-ups to register with Google.':message)
+  }
   async function googleLogin(provider,credential) {
     if (credential) await authSDK.signInWithCredential(auth,credential)
     else await authSDK.signInWithPopup(auth,provider)
@@ -2767,7 +2775,7 @@ async function connect() {
           try {
             await googleLogin(provider,credential)
           } catch(error) {
-            if (error.code!=='auth/popup-closed-by-user') notice('Could not sign in. Please try again.')
+            loginError(error,'Could not sign in. Please try again.')
           } finally {
             button.disabled=false
           }
@@ -2786,9 +2794,7 @@ async function connect() {
       }
       if (uid===user.uid && $('learn')) home()
     } catch(err) {
-      if (err.code!=='auth/popup-closed-by-user') {
-        notice(err.code==='auth/popup-blocked'?'Allow pop-ups to register with Google.':'Could not finish registration. Please try again.')
-      }
+      loginError(err,'Could not finish registration. Please try again.')
     } finally {
       button.disabled=false
     }
@@ -2822,6 +2828,7 @@ const offlineRequest=new URLSearchParams(location.search).get('offline')==='1'
 // their original origin. Send only new online visitors to the primary host.
 function newVisitorOnFirebase() {
   if (!['dualidad-1cd03.web.app','dualidad-1cd03.firebaseapp.com'].includes(location.hostname)) return false
+  if (new URLSearchParams(location.search).get('signin')==='1') return false
   if (location.hash.includes('solo-') || matchMedia('(display-mode: standalone)').matches || navigator.standalone) return false
   try { return localStorage.length===0 } catch { return false }
 }

@@ -1,5 +1,5 @@
-import {start,act,moves,scores,scoringNeighbors} from './game.js?v=50'
-import {t} from './language.js?v=50'
+import {start,act,moves,scores,scoringNeighbors} from './game.js?v=51'
+import {t} from './language.js?v=51'
 
 // The written rules and the interactive lesson share one five-player Add position.
 // Stack colors are listed bottom first. Only the top contributes to the score.
@@ -46,6 +46,9 @@ export function setupRules({wheel,token,names}) {
     $('rules-options').hidden=mode!=='menu'
     $('instructions').hidden=mode!=='read'
     $('rules-menu').hidden=mode==='menu'
+    // The written rules scroll through the shared play controls, too.
+    const controlsParent=mode==='read'?$('instructions'):dialog
+    if (footer.parentElement!==controlsParent) controlsParent.append(footer)
     footer.hidden=mode!=='read'
     lesson.hidden=mode!=='lesson'
     $('rules-title').textContent=mode==='menu'?'Choose how to learn':mode==='read'?'Learn to play in 5 steps':'Your score'
@@ -78,12 +81,10 @@ export function setupRules({wheel,token,names}) {
     $('lesson-progress').style.setProperty('--progress',100*(step+1)/steps.length+'%')
     $('lesson-text').textContent=copy
     const ring=$('lesson-wheel'),equation=$('lesson-equation')
-    ring.hidden=quiz
+    ring.innerHTML=wheel('Violet',[display,'','','',''],[],{...game,turn:-1},1,c=>names[c].name)
+    if (color) ring.querySelector('.slice[data-color="'+color+'"]').classList.add('emphasis')
     equation.hidden=!quiz
-    if (!quiz) {
-      ring.innerHTML=wheel('Violet',[display,'','','',''],[],{...game,turn:-1},1,c=>names[c].name)
-      ring.querySelector('.slice[data-color="'+color+'"]').classList.add('emphasis')
-    } else equation.innerHTML=`<b>${count('Mint')}</b> − <b>${count('Coral')}</b> = <b>${display}</b>`
+    if (quiz) equation.innerHTML=`<b>${count('Mint')}</b> − <b>${count('Coral')}</b> = <b>${display}</b>`
     let arrow=step===1 || step===3 || step===4
     board.innerHTML=game.board.map((cell,i)=>{
       const top=cell.at(-1),piece=token(top)
@@ -97,7 +98,7 @@ export function setupRules({wheel,token,names}) {
     next.textContent=answer?'Try again':'Next'
     footer.hidden=!quiz
     $('play-now').disabled=quiz && !attempted
-    lesson.scrollTop=0
+    dialog.scrollTop=lesson.scrollTop=0
     if (choices.size) board.querySelector('button').focus({preventScroll:true})
     else next.focus({preventScroll:true})
   }

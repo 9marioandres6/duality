@@ -53,7 +53,7 @@ body:has(.landing) {
 #play:has(.landing) {position:relative;isolation:isolate;overflow:hidden;padding:78px 24px 90px}
 #play:has(.landing)::before {
   content:'';position:absolute;top:56%;left:50%;height:min(100%,198vw,1040px);aspect-ratio:941/1672;
-  transform:translate(-50%,-50%) rotate(-11deg) scale(1.2);background:url('landing.webp?v=50') center/contain no-repeat;
+  transform:translate(-50%,-50%) rotate(-11deg) scale(1.2);background:url('landing.webp?v=51') center/contain no-repeat;
   mask-image:linear-gradient(transparent,#000 6%,#000 94%,transparent),linear-gradient(90deg,transparent,#000 7%,#000 93%,transparent);
   mask-composite:intersect;z-index:-2;opacity:.84
 }
@@ -373,6 +373,7 @@ dialog:not([open]) {display:none}
   #instructions .score-guide {font-size:16px}
 }
 #instructions {overflow-y:auto;overscroll-behavior:contain;min-height:0;padding:0 20px 14px;scrollbar-width:thin;scrollbar-color:#71668a transparent}
+#instructions #rules-play {margin:0 -20px -14px}
 #instructions:focus-visible {outline-offset:-3px}
 #rules footer {flex:none;padding:12px 20px 16px;border-top:1px solid #ffffff12;background:#201e37}
 #rules #play-now {margin:0;min-height:50px;font-size:20px}
@@ -490,7 +491,7 @@ button.text-link:hover {background:none;color:white}
 .legal-body:focus-visible {outline-offset:-3px}
 .legal-body h3 {font-size:17px;margin:18px 0 4px}
 .legal-body p {font-size:15px;line-height:1.55;margin:0;color:#ddd8ee}
-.legal-body a {color:#d3bbff;text-underline-offset:3px}
+.legal-body a,#signin-domain a {color:#d3bbff;text-underline-offset:3px}
 @media(max-height:450px) {
   #play:has(.landing) {padding-block:10px}
   #rules[open] {overflow-y:auto}
@@ -753,7 +754,7 @@ button.wheel-profile:hover {text-decoration-color:currentColor}
 #lesson-wheel .slice[data-color=Coral]+foreignObject span,#lesson-equation b:nth-child(2) {color:#ff938c}
 #lesson-wheel .slice[data-color=Mint]+foreignObject span,#lesson-equation b:first-child {color:#68ecd0}
 #lesson-wheel .self+foreignObject span,#lesson-equation b:last-child {color:#d59aff}
-#lesson-wheel .slice:not(.emphasis,.self) {opacity:.45}
+#lesson:not([data-focus=quiz]) #lesson-wheel .slice:not(.emphasis,.self) {opacity:.45}
 #lesson-wheel .emphasis path {stroke:#fff;stroke-width:3px}
 #lesson-wheel .emphasis+foreignObject span {font-weight:800}
 #lesson[data-step="0"] #lesson-wheel::after,#lesson[data-step="2"] #lesson-wheel::after,#lesson-board .pointer::after {
@@ -822,4 +823,12 @@ button.wheel-profile:hover {text-decoration-color:currentColor}
   #rules[data-view=lesson] #play-now {min-height:44px;padding-block:5px}
   #rules[data-view=lesson] .agreement {margin-top:5px;line-height:1.3}
   #lesson[data-focus=quiz] .lesson-grid {min-height:165px}
+}
+
+#lesson[data-focus=quiz] #lesson-wheel {width:min(100%,28dvh,265px)}
+#lesson[data-focus=quiz] .seat-name {font-size:24px}
+@media (min-height:501px) and (max-height:710px) {
+  #rules[data-view=lesson]:has(#lesson[data-focus=quiz]) {overflow-y:auto}
+  #lesson[data-focus=quiz] {overflow:visible;flex:none}
+  #lesson[data-focus=quiz] .lesson-grid {height:min(63vw,252px);flex:none}
 }

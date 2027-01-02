@@ -16,6 +16,12 @@ try {
   const {authorizedDomains}=await auth.json()
   if (authorizedDomains.includes(host)) console.log('Firebase Auth authorized domain verified for '+host)
   else console.log('::warning::Add '+host+' in Firebase Authentication settings under Authorized domains.')
+  const helper=config.authDomain
+  if (helper==='dualidad-1cd03.firebaseapp.com' || helper===host) {
+    const handler=await get('https://'+helper+'/__/auth/handler')
+    assert.match(await handler.text(),/handler(?:\.js|\.mjs)|firebase-auth/i)
+    console.log('Firebase Auth sign-in helper verified on '+helper)
+  } else console.log('::warning::Unexpected Firebase Auth helper domain.')
 } catch {
-  console.log('::warning::Could not verify the Firebase Auth authorized domains using public configuration.')
+  console.log('::warning::Could not complete public Firebase Auth checks.')
 }

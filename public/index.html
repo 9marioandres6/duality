@@ -11,9 +11,9 @@
 <meta name="theme-color" content="#0d0e1c">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=52">
-<link rel="stylesheet" href="style.css?v=52">
-<link rel="preload" href="landing.webp?v=52" as="image">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=53">
+<link rel="stylesheet" href="style.css?v=53">
+<link rel="preload" href="landing.webp?v=53" as="image">
 <body>
 <section id="app">
   <header>
@@ -283,7 +283,10 @@
       <div class="lesson-prompt" role="status" aria-atomic="true">
         <span id="lesson-face" aria-hidden="true" hidden></span>
         <p id="lesson-text"></p>
-        <p id="lesson-right" hidden>For each token placed on the board by the opponent to your right, you lose one point.</p>
+        <div id="lesson-signs" hidden>
+          <p>For each token placed on the board by the opponent to your left, you gain one point.</p>
+          <p>For each token placed on the board by the opponent to your right, you lose one point.</p>
+        </div>
       </div>
       <div class="lesson-grid">
         <div id="lesson-table">
@@ -291,7 +294,12 @@
           <div class="board square" id="lesson-board"></div>
         </div>
       </div>
-      <div id="lesson-equation" hidden></div>
+      <div id="lesson-numbers" role="group" aria-labelledby="lesson-text" hidden></div>
+      <div id="lesson-result" role="status" aria-atomic="true" hidden>
+        <span id="lesson-reaction" role="img" hidden></span>
+        <div id="lesson-equation" hidden></div>
+        <button id="lesson-retry" type="button" hidden>Try again</button>
+      </div>
       <div class="lesson-actions">
         <button id="lesson-back">Back</button>
         <span id="lesson-step"></span>
@@ -300,7 +308,7 @@
     </section>
     <div id="instructions" tabindex="0" hidden>
       <figure id="score-wheel">
-        <img width="1024" height="1536" src="scoring.webp?v=52" alt="You are violet, with Minty on your left and Coral on your right.">
+        <img width="1024" height="1536" src="scoring.webp?v=53" alt="You are violet, with Minty on your left and Coral on your right.">
         <span class="your-label" aria-hidden="true">You</span>
       </figure>
       <ol class="steps">
@@ -339,6 +347,6 @@
   </dialog>
 </section>
 <div id="notice" role="alert"></div>
-<script type="module" src="app.js?v=52"></script>
+<script type="module" src="app.js?v=53"></script>
 </body>
 </html>

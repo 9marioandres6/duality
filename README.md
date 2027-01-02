@@ -82,9 +82,11 @@ The landing page appears once per player per tab, unless a room is already
 open. Guests can enter a code, select How to play or follow Playing Rooms to Main to create a room.
 
 How to play and Rules both offer Read instructions and Watch tutorial.
-The five-step lesson uses a temporary 6 × 6 board. Five Minty tokens add
-five points and four Coral tokens subtract four. The last step keeps the
-wheel visible and shows the calculation under the board. Players can
+The seven-step tutorial opens with five players around a 6 × 6 board.
+Two scoring questions keep their seats fixed and reveal the contributing
+tokens after an answer. The separate wheel and board then show the
+Minty and Coral contributions to the original score. In the final step,
+the score calculation appears under the practice board. Players can
 cover a neighbor or place an adjacent token, then retry without recording
 a move, opening a room or changing career points. Any attempt
 unlocks Play now, including after a retry. Starting from the tutorial opens

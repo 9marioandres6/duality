@@ -218,6 +218,31 @@ test('solo defaults start at Level 1, keep attempts and advance only on a top sc
   assert.equal(state().room.stage,undefined)
 })
 
+test('both score questions use distinct boards with fixed seats and exactly one correct option',async()=>{
+  const {exampleGame,steps}=await import('./public/tutorial.js')
+  const {scores}=await import('./public/game.js')
+  const {lines}=await import('./public/phrases.js')
+  const messages=new Set(lines.trim().split('\n').map(row=>row.split('|')[0]))
+  assert.deepEqual(steps.map(s=>s.focus),['table','table','table','table','Mint','Coral','quiz'])
+  for (const {message} of steps) assert.ok(messages.has(message),message)
+  const first=exampleGame()
+  const questions=steps.filter(s=>s.options)
+  assert.equal(questions.length,2)
+  for (const [i,{options,rows}] of questions.entries()) {
+    const g=exampleGame(rows)
+    assert.deepEqual(g.seats,first.seats)
+    assert.equal(g.board.length,36)
+    if (i) assert.notDeepEqual(g.board,first.board)
+    else assert.deepEqual(g.board,first.board)
+    const counts=['Mint','Coral'].map(c=>g.board.filter(cell=>cell.at(-1)===c).length)
+    assert.deepEqual(counts,i?[3,5]:[5,4])
+    const score=scores(g)[0]
+    assert.equal(score,i?-2:1)
+    assert.equal(new Set(options).size,4)
+    assert.equal(options.filter(n=>n===score).length,1)
+  }
+})
+
 test('the scoring lesson offers every legal move and scores Coral, Minty and empty squares',async()=>{
   const {exampleGame,scoringChoices}=await import('./public/tutorial.js')
   const {scores,act}=await import('./public/game.js')

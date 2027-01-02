@@ -1,5 +1,5 @@
-import {chooseBot,observeMove,levelsFor} from './bots.js?v=48'
-import {start, diamondVersion, enableMining, miningModes, colors, captureModes, botLevels, trainedLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, winnerColors, selectTurn, paused, usesAutoFill, finishAlone} from './game.js?v=48'
+import {chooseBot,observeMove,levelsFor} from './bots.js?v=49'
+import {start, diamondVersion, enableMining, miningModes, colors, captureModes, botLevels, trainedLevels, boardSizes, defaultSize, act, randomMove, botMove, leaveSeat, scores, winnerColors, selectTurn, paused, usesAutoFill, finishAlone} from './game.js?v=49'
 
 export const roomDefaults={shape:'square',capacity:3,captureMode:'add',botLevel:'basic',diagonals:true}
 export const targets=[6,9,12,15]
@@ -427,8 +427,9 @@ export function commands(fs,db,uid,historyFor=()=>[]) {
   const handle = name=>fs.doc(db,'sparkHandles','handle-'+name)
   return async data => {
     const quick=data.action==='quick'
-    const intro=quick && !data.repeat
-    if (quick) data={level:data.level,action:'create',color:intro?'Violet':shuffled(colors)[0],botLevel:'basic',size:8}
+    const tutorial=quick && fs.local && data.tutorial===true
+    const intro=quick && (!data.repeat || tutorial)
+    if (quick) data={level:data.level,action:'create',capacity:tutorial?5:roomDefaults.capacity,color:intro?'Violet':shuffled(colors)[0],botLevel:'basic',size:8}
     const {action,name,capacity=roomDefaults.capacity,hidden=false,target=0,
       captureMode=roomDefaults.captureMode,botLevel=roomDefaults.botLevel,diagonals=roomDefaults.diagonals,
       shape=roomDefaults.shape,size=defaultSize(shape)}=data
@@ -627,7 +628,8 @@ export function commands(fs,db,uid,historyFor=()=>[]) {
         requireThat(colors.includes(data.color),'Choose your color.')
         if (action==='create') {
           requireThat(!doc,'Code collision. Try again.')
-          const seed=roomSeed(quick,data.color,intro)
+          // Reproduce the lesson wheel on an empty board with Violet moving first.
+          const seed=tutorial?2594:roomSeed(quick,data.color,intro)
           requireThat(Number.isInteger(capacity) && capacity>=3 && capacity<=7 && typeof hidden==='boolean' && typeof diagonals==='boolean','Invalid game settings.')
           requireThat(typeof shape==='string' && Object.hasOwn(boardSizes,shape) && boardSizes[shape].includes(size),'Invalid board shape or size.')
           requireThat(target===0 || targets.includes(target),'Choose a target of 6, 9, 12 or 15.')

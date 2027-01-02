@@ -1,27 +1,22 @@
-import {t,setupLanguage,countries,countryName,flag,deviceCountry} from './language.js?v=48'
-import {followAudience,postChat,chatBadge,isCommentOwner,submitComment} from './community.js?v=48'
-import {canWatch,stageBoard,nextStage,initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=48'
-import {progression,diamondColors, moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=48'
-import {setupAnalytics,observeRound,settings} from './analytics.js?v=48'
-import {personalities,levelsFor,startingLevel} from './bots.js?v=48'
-import {avatar} from './portraits.js?v=48'
-import {isSolo,openSoloStore} from './solo.js?v=48'
-import {boardPlayback} from './playback.js?v=48'
+import {setupRules} from './tutorial.js?v=49'
+import {t,setupLanguage,countries,countryName,flag,deviceCountry} from './language.js?v=49'
+import {followAudience,postChat,chatBadge,isCommentOwner,submitComment} from './community.js?v=49'
+import {canWatch,stageBoard,nextStage,initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=49'
+import {progression,diamondColors, moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=49'
+import {setupAnalytics,observeRound,settings} from './analytics.js?v=49'
+import {personalities,levelsFor,startingLevel} from './bots.js?v=49'
+import {avatar} from './portraits.js?v=49'
+import {isSolo,openSoloStore} from './solo.js?v=49'
+import {boardPlayback} from './playback.js?v=49'
 
 let track=()=>{}, acceptNotice=()=>{}
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('brand') && location.search!=='?v=48') location.replace('/?v=48')
+if (!$('brand') && location.search!=='?v=49') location.replace('/?v=49')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#3478fa', Pink:'#ffaddf', Lime:'#aff16a'}
 
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''
-// A position from a five-player Add game. Uppercase means a stack.
-const exampleColors={g:'Gold',c:'Coral',m:'Mint',v:'Violet',b:'Blue'}
-$('score-example').querySelector('.board').innerHTML=[
-  'g..cc...', 'g..c.cc.', 'gg...v..', 'g.....v.',
-  '......v.', '...m.m.v', '....mbbv', '...mB.Vb'
-].join('').split('').map(ch=>
-  `<span class="cell${/[A-Z]/.test(ch)?' full':''}">${token(exampleColors[ch.toLowerCase()])}</span>`).join('')
+const resetRules=setupRules({wheel,token,names:personalities})
 const play = $('play')
 // Preserve the English template for new room forms after a language switch.
 const playNotice=$('play-notice').innerHTML
@@ -504,7 +499,7 @@ function finishQuickStart() {
   if (!quickStart) return
   quickStart=null
   $('rules').close()
-  $('rules').querySelector('button').disabled=false
+  $('rules-close').disabled=$('rules-menu').disabled=$('lesson-back').disabled=false
   $('play-now').disabled=false
   $('play-now').textContent='Play now'
 }
@@ -545,7 +540,9 @@ window.addEventListener('storage',event=>{
 function showRules() {
   $('switch-room').hidden=!code
   $('switch-room').textContent=code?'Starting a new game leaves room '+code+'.':''
+  resetRules()
   pageDialog('rules')
+  $('read-rules').focus()
   $('rules').scrollTop=0
   track('rules_opened')
   $('instructions').scrollTop=0
@@ -553,13 +550,15 @@ function showRules() {
 $('how').onclick=showRules
 $('play-now').onclick=async()=>{
   if (busy || leaving || quickStart || !profile) return
+  if ($('rules-play').hidden) return
+  const tutorial=!$('lesson').hidden
   const request=quickStart={from:code}
-  $('rules').querySelector('button').disabled=true
+  $('rules-close').disabled=$('rules-menu').disabled=$('lesson-back').disabled=true
   $('play-now').disabled=true
   $('play-now').textContent='Starting…'
   if (code && !await leaveRoom()) return finishQuickStart()
   if (request!==quickStart) return
-  if (!await send('quick') && request===quickStart) {
+  if (!await send('quick',{tutorial}) && request===quickStart) {
     finishQuickStart()
     if (!code && !$('learn') && !$('rooms')) home()
   }
@@ -1923,7 +1922,8 @@ function wheel(me,points,winners,match=game,round=room.round+1,nameFor=playerNam
   const step=2*Math.PI/seats.length
   const origin=seats.indexOf(me)
   const playing=!over && !paused(match)
-  const displayRound=room.stage??round
+  const stage=match===game?room.stage:null
+  const displayRound=stage??round
   const prior=round>1 ? (watching?room.prior:roomTotals(rooms.get(code).history,round-1)) : null
   const rim=match===game?'wheel-rim':'example-rim'
   const angleFor=i=>Math.PI/2+(i-origin)*step
@@ -1973,7 +1973,7 @@ function wheel(me,points,winners,match=game,round=room.round+1,nameFor=playerNam
       ${winners.map(color=>`<path class="needle" transform="rotate(${angleFor(seats.indexOf(color))*180/Math.PI})"
         d="M0 -2 L22 -2 22 -5 33 0 22 5 22 2 0 2Z"><title>${nameFor(color)}</title></path>`).join('')}
       <circle r="4"/>
-    </g>`:`<text class="round-number" aria-label="${room.stage?'Level':'Round'} ${displayRound}" font-size="${displayRound<100?25:18}">${displayRound}</text>`}
+    </g>`:`<text class="round-number" aria-label="${stage?'Level':'Round'} ${displayRound}" font-size="${displayRound<100?25:18}">${displayRound}</text>`}
     <g class="signs">
       ${[-1,1].map(side=>`<g class="sign" transform="translate(${side*80*Math.sin(step/2)},${80*Math.cos(step/2)})">
         <circle r="11"/><text>${side<0?'+':'−'}</text>

@@ -8,9 +8,9 @@
 <meta name="theme-color" content="#0d0e1c">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/svg+xml" href="favicon.svg?v=48">
-<link rel="stylesheet" href="style.css?v=48">
-<link rel="preload" href="landing.webp?v=48" as="image">
+<link rel="icon" type="image/svg+xml" href="favicon.svg?v=49">
+<link rel="stylesheet" href="style.css?v=49">
+<link rel="preload" href="landing.webp?v=49" as="image">
 <body>
 <section id="app">
   <header>
@@ -239,12 +239,37 @@
   </dialog>
   <dialog id="rules" aria-label="Rules">
     <form method="dialog" class="rules-heading">
-      <h2>Learn to play in 5 steps</h2>
-      <button aria-label="Close">×</button>
+      <button type="button" id="rules-menu" aria-label="Rules" hidden>‹</button>
+      <h2 id="rules-title">Rules</h2>
+      <button id="rules-close" aria-label="Close">×</button>
     </form>
-    <div id="instructions" tabindex="0">
+    <div id="rules-options">
+      <button id="read-rules">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg>
+        Read instructions
+      </button>
+      <button id="watch-tutorial">
+        <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path fill="currentColor" d="M10 8l6 4-6 4Z"/></svg>
+        Watch tutorial
+      </button>
+    </div>
+    <section id="lesson" aria-labelledby="rules-title" hidden>
+      <div id="lesson-progress"></div>
+      <div id="lesson-wheel"></div>
+      <div class="lesson-prompt" role="status" aria-atomic="true">
+        <p id="lesson-text"></p>
+        <div id="lesson-equation"></div>
+      </div>
+      <div class="lesson-grid"><div class="board square" style="--width:8;--height:8" id="lesson-board"></div></div>
+      <div class="lesson-actions">
+        <button id="lesson-back">Back</button>
+        <span id="lesson-step"></span>
+        <button id="lesson-next" class="primary">Next</button>
+      </div>
+    </section>
+    <div id="instructions" tabindex="0" hidden>
       <figure id="score-wheel">
-        <img width="1024" height="1536" src="scoring.webp?v=48" alt="You are violet, with Minty on your left and Coral on your right.">
+        <img width="1024" height="1536" src="scoring.webp?v=49" alt="You are violet, with Minty on your left and Coral on your right.">
         <span class="your-label" aria-hidden="true">You</span>
       </figure>
       <ol class="steps">
@@ -273,7 +298,7 @@
       </ol>
       <p id="rules-goal"><strong>Your goal is to finish with the highest score. But remember rule number 1: your own tokens are worth nothing!</strong></p>
     </div>
-    <footer>
+    <footer id="rules-play" hidden>
       <p id="switch-room" hidden></p>
       <button class="primary" id="play-now" aria-describedby="play-notice">Play now</button>
       <p class="agreement" id="play-notice">By playing, you accept the
@@ -283,6 +308,6 @@
   </dialog>
 </section>
 <div id="notice" role="alert"></div>
-<script type="module" src="app.js?v=48"></script>
+<script type="module" src="app.js?v=49"></script>
 </body>
 </html>

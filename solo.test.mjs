@@ -78,7 +78,7 @@ test('local and online rooms are sorted together by activity',()=>{
 
 test('all versioned shell assets are available to the offline worker',async()=>{
   const worker=await readFile('public/sw.js','utf8')
-  const sources=await Promise.all(['index.html','app.js','playback.js','solo.js','spark.js','style.css','language.js'].map(path=>readFile('public/'+path,'utf8')))
+  const sources=await Promise.all(['index.html','app.js','playback.js','tutorial.js','solo.js','spark.js','style.css','language.js'].map(path=>readFile('public/'+path,'utf8')))
   const version=worker.match(/\?v=(\d+)/)[1]
   for (const [,file,release] of sources.join('\n').matchAll(/([\w.]+)\?v=(\d+)/g)) {
     assert.ok(worker.includes("'"+file+"'"),file)
@@ -216,4 +216,41 @@ test('solo defaults start at Level 1, keep attempts and advance only on a top sc
   const {send,state}=client()
   await send('create',{color:'Pink',tournament:false})
   assert.equal(state().room.stage,undefined)
+})
+
+test('the scoring lesson accepts legal covers, counts the top and resets after a mistake',async()=>{
+  const {exampleGame,scoringChoices}=await import('./public/tutorial.js')
+  const {scores,act}=await import('./public/game.js')
+  const example=exampleGame()
+  assert.equal(scores(example)[0],-1)
+  const targets=new Set()
+  for (const [to,move] of scoringChoices(example)) {
+    const g=exampleGame()
+    const target=g.board[to][0]
+    targets.add(target)
+    assert.equal(move.capture,'add')
+    assert.ok(act(g,move.from,to,move))
+    assert.deepEqual(g.board[to],[target,'Violet'])
+    assert.equal(scores(g)[0],target==='Mint'?-2:0)
+    assert.deepEqual(exampleGame(),example)
+  }
+  assert.deepEqual(targets,new Set(['Mint','Coral']))
+})
+
+test('Play now after the lesson starts an empty Level 1 with the same five seats',async()=>{
+  const {exampleGame}=await import('./public/tutorial.js')
+  for (const repeat of [false,true]) {
+    const {state,send}=client()
+    await send('quick',{tutorial:true,repeat})
+    const {game,room}=state()
+    assert.equal(room.stage,1)
+    assert.equal(room.shape,'square')
+    assert.equal(room.captureMode,'add')
+    assert.equal(game.board.length,64)
+    assert.ok(game.board.every(cell=>!cell.length))
+    assert.equal(game.bots.size,4)
+    assert.deepEqual(game.seats,exampleGame().seats)
+    assert.equal(game.seats[game.turn],'Violet')
+    assert.ok(!automatic(game))
+  }
 })

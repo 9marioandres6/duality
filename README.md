@@ -61,8 +61,8 @@ accounts and a bot in the same room.
 
 The header menu offers automatic language selection and a saved override.
 Automatic mode uses the device's region, preferred languages and time zone.
-It makes no IP lookup or geolocation request. The main interface and
-five-step lesson ship with English, Spanish, Portuguese, French, German,
+It makes no IP lookup or geolocation request. The main interface, interactive scoring tutorial and
+five-step instructions ship with English, Spanish, Portuguese, French, German,
 Italian, Russian, Chinese, Japanese, Korean, Hindi and Indonesian.
 Additional languages and text outside the dictionaries depend on the
 browser's on-device Translator API. The browser may need to download
@@ -72,7 +72,15 @@ Player messages and comments are excluded from translation.
 ## Getting started
 
 The landing page appears once per player per tab, unless a room is already
-open. Guests can enter a code, select How to play or follow Playing Rooms to Main to create a room. Play now
+open. Guests can enter a code, select How to play or follow Playing Rooms to Main to create a room.
+
+How to play and Rules both offer Read instructions and Watch tutorial.
+The interactive lesson uses a temporary board with the same position as the
+written rules. Players can retry the capture without recording a move, opening
+a room or changing career points. Completing it unlocks Play now, which starts
+an empty Level 1 board with the same five colors and Violet moving first.
+
+Play now is immediately available in the written instructions and
 starts an 8 × 8 square game with two adaptive bots. The first round follows
 the scoring example when there are no previous rooms, with Violet moving
 first, Minty on the left and Coral on the right. Later quick starts vary the

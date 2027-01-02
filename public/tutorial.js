@@ -1,5 +1,5 @@
-import {start,act,moves,scores,geometry,boardActions} from './game.js?v=54'
-import {t} from './language.js?v=54'
+import {start,act,moves,scores,geometry,boardActions} from './game.js?v=55'
+import {t} from './language.js?v=55'
 
 // The three violet pieces can reach both scoring neighbors and empty cells.
 // Return to this position after the second scoring question.
@@ -30,13 +30,17 @@ export const steps=[
   {focus:'demo',message:'The wheel above represents the circle around the board. Players take turns placing one token at a time.'},
   {focus:'capture',message:'If an opponent’s token is next to yours, you can eat it.',
     after:'Eating a token forms a stack. A stack cannot move or be used to make another move.'},
-  {focus:'quiz',message:'Where would you place your next token to get the highest possible score?'}
+  {focus:'quiz',message:'Your strategy here is to *neutralize* Coral’s tokens and *protect* Minty’s tokens. Where would you place your next token?'}
 ]
 
-// Two laps end with Coral directly above Violet. Use the same position even
+// Three laps end with Coral directly above Violet. Use the same position even
 // when the player skips ahead before the last placement.
 export const captureTarget=13
-const placements=[19,29,5,0,8,25,28,11,6,captureTarget]
+const placements=[
+  19,29,5,0,8,
+  25,28,11,1,7,
+  26,22,10,2,captureTarget
+]
 export function demonstration(count=placements.length) {
   const game=exampleGame(Array(6).fill('......'))
   for (const to of placements.slice(0,count)) act(game,null,to)
@@ -94,18 +98,27 @@ export function setupRules({wheel,token,names,palette,avatar,personIcon}) {
     let copy=message
     if (revealed) copy=right?'Congratulations!':'Maybe next time…'
     if (capture && answer) copy=after
-    if (quiz && answer) copy=answer.from===null?'Try again. You can make a better move.':
-      score===2?'Congratulations! Your total score is now 2.':
+    const success=quiz && answer?.target==='Coral'
+    if (quiz && answer) copy=!answer.target?'Try again. You can make a better move.':
+      success?'Congratulations! Your total score is now 2.':
       'Not sure that was a good choice. Your total score is now 0.'
     lesson.dataset.focus=focus
     $('lesson-step').textContent=`${step+1} / ${steps.length}`
     $('lesson-progress').style.setProperty('--progress',100*(step+1)/steps.length+'%')
-    if (!tick) $('lesson-text').textContent=copy
+    if (quiz && !answer) {
+      // Translate the whole question first so emphasis follows local word order.
+      $('lesson-text').replaceChildren(...t(copy).split('*').map((part,i)=>{
+        if (i%2===0) return part
+        const emphasis=document.createElement('em')
+        emphasis.textContent=part
+        return emphasis
+      }))
+    } else if (!tick) $('lesson-text').textContent=copy
     $('lesson-signs').hidden=!signs
     lesson.classList.toggle('show-signs',!!signs)
     const face=$('lesson-face')
     face.hidden=!quiz || !answer?.capture
-    face.textContent=face.hidden?'':score===2?'😊':'😞'
+    face.textContent=face.hidden?'':success?'😊':'😞'
     const ring=$('lesson-wheel'),equation=$('lesson-equation')
     players.hidden=!intro
     ring.hidden=intro
@@ -136,15 +149,16 @@ export function setupRules({wheel,token,names,palette,avatar,personIcon}) {
     }).join('')
     if (tick) return
     back.hidden=step===0
-    next.hidden=quiz && !answer
+    next.hidden=quiz && (!answer || success)
     next.disabled=(!!options && !revealed) || (capture && !answer)
     next.textContent=quiz && answer?'Try again':'Next'
     footer.hidden=!quiz
     $('play-now').disabled=quiz && !attempted
     if (!revealed) dialog.scrollTop=lesson.scrollTop=0
-    const control=board.querySelector('button') || numbers.firstElementChild || next
+    const control=board.querySelector('button') || numbers.firstElementChild || (success?$('play-now'):next)
     control.focus({preventScroll:true})
     if (revealed) next.scrollIntoView({block:'nearest'})
+    if (success) lesson.querySelector('.lesson-prompt').scrollIntoView({block:'start'})
   }
 
   numbers.onclick=event=>{
@@ -160,9 +174,11 @@ export function setupRules({wheel,token,names,palette,avatar,personIcon}) {
     const index=Number(pick.dataset.index)
     if (focus!=='quiz' && !(focus==='capture' && index===captureTarget)) return
     const move=scoringChoices(game).get(index)
-    if (!move || !act(game,move.from,move.to,move)) return
+    if (!move) return
+    const target=game.board[index].at(-1)
+    if (!act(game,move.from,move.to,move)) return
     if (focus==='quiz') attempted=true
-    answer=move
+    answer={...move,target}
     render()
   }
   back.onclick=()=>{ if (step>0) show(step-1) }

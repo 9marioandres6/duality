@@ -241,17 +241,26 @@ test('both score questions use distinct boards with fixed seats and exactly one 
   }
 })
 
-test('the turn demo ends in a single legal Coral capture that forms a Violet stack',async()=>{
+test('three laps of adjacent placements end in one legal Coral capture that forms a Violet stack',async()=>{
   const {demonstration,captureTarget,scoringChoices}=await import('./public/tutorial.js')
   const {scores,act}=await import('./public/game.js')
   const g=demonstration()
-  for (let i=1;i<=10;i++) {
+  const last=new Map()
+  for (let i=1;i<=15;i++) {
     const frame=demonstration(i)
+    const {to,color}=frame.lastMove
+    if (last.has(color)) {
+      const prior=last.get(color)
+      const dx=Math.abs(to%6-prior%6)
+      const dy=Math.abs(Math.floor(to/6)-Math.floor(prior/6))
+      assert.equal(dx+dy,1)
+    }
+    last.set(color,to)
     assert.equal(frame.board.flat().length,i)
     assert.equal(frame.lastMove.color,g.seats[(i-1)%5])
     assert.equal(frame.board[frame.lastMove.to].length,1)
   }
-  assert.deepEqual(g.board,demonstration(10).board)
+  assert.deepEqual(g.board,demonstration(15).board)
   assert.equal(g.seats[g.turn],'Violet')
   assert.equal(scores(g)[0],0)
   const captures=[...scoringChoices(g).values()].filter(m=>m.capture)

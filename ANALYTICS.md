@@ -4,8 +4,8 @@
 
 Open [the debug link](https://dualitygame.app/?analytics_debug=1) on the published site.
 If you previously opted out, open **Privacy Policy**, choose **Allow analytics** and close the policy.
-Select **How to play**, **Read instructions**, then **Play now**. Turn on the robot to finish a round and
-select **Round 2**. In Firebase for `dualidad-1cd03`, check **Analytics → DebugView**
+Select **How to play**, complete the tutorial through a practice move, then select **Play now**.
+Turn on the robot to finish a round and start the next level or play again. In Firebase for `dualidad-1cd03`, check **Analytics → DebugView**
 for `page_view`, `room_created`, `game_started`, `autoplay_enabled`,
 `game_completed`, then another `game_started` with `rematch_started`. Quick creation
 and the first start can arrive in either order. A first visit does not send
@@ -67,7 +67,7 @@ this game stream to avoid automatic tracking of room navigation and forms.
   parameters. The page URL is set to the site root and the referrer is cleared.
 - `login` is an explicit Google sign-in. `sign_up` is guest linking. Anonymous
   sessions and restored authentication do not emit either. `first_visit` is
-  automatic. There is no separate tutorial completion step in the current game.
+  automatic. The current game sends no separate tutorial completion event.
 - New local games use the same game events while online. In an offline-only
   session the Analytics SDK is not loaded and no event backlog is uploaded.
 - `room_created` includes quick play and custom solo starts. `room_joined` is a successful invite join.

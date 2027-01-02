@@ -83,12 +83,13 @@ open. Guests can enter a code, select How to play or follow Playing Rooms to Mai
 How to play and Rules open the interactive tutorial directly.
 The seven-step tutorial opens with five players around a 6 × 6 board.
 Two scoring questions keep their seats fixed and reveal the contributing
-tokens after an answer. Two laps demonstrate turn order on the wheel
-with a placement every second. The next step requires the player to
+tokens after an answer. Three laps demonstrate turn order on the wheel
+with a placement every second, each next to that player’s previous token
+after the first lap. The next step requires the player to
 capture the indicated Coral token to form a stack. In the final step,
 the score calculation appears under the practice board. Players can
-cover a neighbor or place an adjacent token, then retry without recording
-a move, opening a room or changing career points. Any attempt
+cover a neighbor or place an adjacent token. Capturing Coral ends the
+exercise. Other moves allow a retry. Practice never changes career points. Any attempt
 unlocks Play now, including after a retry. Starting from the tutorial opens
 an empty Level 1 board with the same five colors and Violet moving first.
 

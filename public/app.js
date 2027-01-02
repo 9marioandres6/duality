@@ -1,18 +1,18 @@
-import {setupRules} from './tutorial.js?v=54'
-import {t,setupLanguage,countries,countryName,flag,deviceCountry} from './language.js?v=54'
-import {followAudience,postChat,chatBadge,isCommentOwner,submitComment} from './community.js?v=54'
-import {canWatch,stageBoard,nextStage,initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=54'
-import {progression,diamondColors, moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=54'
-import {setupAnalytics,observeRound,settings} from './analytics.js?v=54'
-import {personalities,levelsFor,startingLevel} from './bots.js?v=54'
-import {avatar} from './portraits.js?v=54'
-import {isSolo,openSoloStore} from './solo.js?v=54'
-import {boardPlayback} from './playback.js?v=54'
+import {setupRules} from './tutorial.js?v=55'
+import {t,setupLanguage,countries,countryName,flag,deviceCountry} from './language.js?v=55'
+import {followAudience,postChat,chatBadge,isCommentOwner,submitComment} from './community.js?v=55'
+import {canWatch,stageBoard,nextStage,initializePerformance,settleSolo,careerScore,roomDirectory,publicDirectory,shuffled,commands, replay, RoomError, available, retiredHexagon, removeRetiredRoom, archived, automatic, botDelay, defaultName, guestName, cardSeats, roomCards, roomTotals, standings, finalScores, readRound, targets, roomDefaults, rematchRequester, googlePhoto, validPhoto} from './spark.js?v=55'
+import {progression,diamondColors, moves, onlyMove, finishStep, copyPosition, boardActions, scoringNeighbors, scores, winnerColors, colors, captureModes, paused, waitingFor, geometry, boardSizes, defaultSize} from './game.js?v=55'
+import {setupAnalytics,observeRound,settings} from './analytics.js?v=55'
+import {personalities,levelsFor,startingLevel} from './bots.js?v=55'
+import {avatar} from './portraits.js?v=55'
+import {isSolo,openSoloStore} from './solo.js?v=55'
+import {boardPlayback} from './playback.js?v=55'
 
 let track=()=>{}, acceptNotice=()=>{}
 const $ = id => document.getElementById(id)
 // An older cached HTML shell can still request the unversioned script.
-if (!$('brand') && location.search!=='?v=54') location.replace('/?v=54')
+if (!$('brand') && location.search!=='?v=55') location.replace('/?v=55')
 const palette = {Violet:'#bc52ff', Coral:'#ff7169', Mint:'#40e1bb', Gold:'#ffcc55', Blue:'#3478fa', Pink:'#ffaddf', Lime:'#aff16a'}
 
 const token = color => color ? `<i style="--color:${palette[color]}"></i>` : ''
